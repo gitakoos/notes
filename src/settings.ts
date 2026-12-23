@@ -30,7 +30,7 @@ export interface Settings {
   assistant: AssistantSettings;
 }
 
-const KEY = "passnotes.settings";
+const KEY = "notes.settings";
 const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: "http://localhost:11434/v1", localModel: "" };
 const DEFAULTS: Omit<Settings, "language"> = { theme: "system", vault: null, account: null, recentVaults: [], onlyWithNotes: true, previews: false, noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT };
 const MAX_RECENT_VAULTS = 20;

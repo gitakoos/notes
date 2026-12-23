@@ -21,6 +21,9 @@ const POLL: Duration = Duration::from_millis(15);
 /// Names `item update` takes for the note itself, so an extra field cannot have them.
 const OWN_FIELDS: [&str; 4] = ["title", "note", "notes", "name"];
 
+/// The CLI asks for no newer version and sends no usage events.
+const QUIET: [(&str, &str); 2] = [("PROTON_PASS_NO_UPDATE_CHECK", "1"), ("PROTON_PASS_DISABLE_TELEMETRY", "1")];
+
 pub type Args = Result<Vec<String>, String>;
 
 #[derive(Serialize)]
@@ -48,14 +51,16 @@ fn cli_path() -> OsString {
 /// The CLI, ready to be given its arguments.
 #[cfg(not(target_os = "android"))]
 fn program() -> Result<Command, String> {
-    Ok(Command::new(cli_path()))
+    let mut command = Command::new(cli_path());
+    command.envs(QUIET);
+    Ok(command)
 }
 
 /// The CLI that comes with the app; what it keeps is encrypted with a key of the phone.
 #[cfg(target_os = "android")]
 fn program() -> Result<Command, String> {
     let mut command = Command::new(crate::phone::cli_path()?);
-    command.envs(crate::phone::cli_settings()?);
+    command.envs(QUIET).envs(crate::phone::cli_settings()?);
     Ok(command)
 }
 
@@ -505,6 +510,12 @@ mod tests {
     }
 
     #[cfg(windows)]
+    #[test]
+    fn the_cli_runs_without_telemetry() {
+        let command = program().unwrap();
+        assert!(command.get_envs().any(|(name, value)| name == "PROTON_PASS_DISABLE_TELEMETRY" && value.is_some()));
+    }
+
     #[test]
     fn a_program_that_does_not_end_is_stopped() {
         let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();

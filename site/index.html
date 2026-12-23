@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171717" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ececec" />
+    <meta name="description" content="An app for Windows and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking." />
+    <link rel="canonical" href="https://notes.akoos.eu/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Notes" />
+    <meta property="og:title" content="Notes, an app for your Proton Pass notes" />
+    <meta property="og:description" content="An app for Windows and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking." />
+    <meta property="og:url" content="https://notes.akoos.eu/" />
+    <meta property="og:image" content="https://notes.akoos.eu/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A note open in the app" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Notes",
+        "description": "An app for Windows and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking.",
+        "operatingSystem": "Windows 10, Windows 11, Android 8.0+",
+        "applicationCategory": "ProductivityApplication",
+        "url": "https://notes.akoos.eu/",
+        "downloadUrl": "https://github.com/gitakoos/notes/releases/latest",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Organization", "name": "Akoos", "url": "https://akoos.eu" }
+      }
+    </script>
+    <title>Notes, an app for your Proton Pass notes</title>
+  </head>
+  <body>
+    <header id="site-header" class="site-header"></header>
+    <section id="showcase" aria-label="Pictures of the app"></section>
+    <main class="home">
+      <section id="download" aria-labelledby="download-title">
+        <h2 id="download-title">Download</h2>
+        <div id="download-card" class="download-card"></div>
+      </section>
+      <section id="features" aria-labelledby="features-title">
+        <h2 id="features-title">Features</h2>
+        <table id="feature-table"></table>
+      </section>
+    </main>
+    <footer id="site-footer" class="site-footer"></footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 # Architecture
 
-PassNotes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different on a phone is in [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
+Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different on a phone is in [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
 
 ```
 page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli  --> Proton
@@ -13,7 +13,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 - `src/pass/api.ts` the only place that calls the host (`invoke`), and the kinds of failure: offline, signed out, refused. Outside the app (the browser while developing) it answers from `src/pass/demo.ts`.
 - `src/assistant/` the assistant: `question.ts` (what is sent), `answer.ts` (the stream, and the answer in the marks of a note), `files.ts` (a file made ready for a question), `ask.ts` (asks, stops, words the errors).
 - `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
-- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar says. `src/keeping.ts` writes and reads the encrypted copy.
+- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar says. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
 - `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language, lists and the vaults used last. `src/text.ts` every word of the window in both languages.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
@@ -23,7 +23,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 
 ## The Rust host
 
-`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `phone.rs` and `http_phone.rs` what is different on Android, `single.rs` lets only one PassNotes run at a time, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
+`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `phone.rs` and `http_phone.rs` what is different on Android, `single.rs` lets only one Notes run at a time, `pages.rs` the two web pages it can open, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
 
 | Command | Runs |
 |---|---|
@@ -44,6 +44,8 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
 | `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
 | `clipboard_read`, `clipboard_copy_secret` | no CLI, the Windows clipboard |
+| `open_page` | no CLI, opens akoos.eu or the source code in the browser; the page names one of the two and cannot give an address |
+| `stay_awake` | no CLI, only on a phone: starts and stops the service that keeps the app awake while it saves |
 | `take_errand`, `set_widget_place` | no CLI, only on a phone: what a widget on the home screen asked for; the vault and folder where it puts today's notes, with the name it shows |
 | `show_keyboard` | no CLI, only on a phone: the keyboard for a field that got the cursor without a tap |
 | `take_opened_file` | no CLI, a file another app asked to open (Android) |
@@ -60,13 +62,26 @@ A changed text and a new field's value are on the command line of `pass-cli` whi
 
 ## What is stored and where
 
-- `%LOCALAPPDATA%\app.passnotes.desktop\kept\<account>.bin`: the vaults, folders, notes and notes not saved yet, encrypted with Windows DPAPI, so only the same Windows user can read it. Hidden values and one-time code secrets are left out. A file that cannot be read is set aside under another name, never overwritten. Signing out deletes the copy, but not one that was set aside.
-- `%LOCALAPPDATA%\app.passnotes.desktop\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
-- `localStorage`, key `passnotes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last.
-- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\passnotes-files`; what a crash left there is deleted at the next start.
+- `%LOCALAPPDATA%\eu.akoos.notes\kept\<account>.bin`: the vaults, folders, notes and notes not saved yet, encrypted with Windows DPAPI, so only the same Windows user can read it. Hidden values and one-time code secrets are left out. A file that cannot be read is set aside under another name, never overwritten. Signing out deletes the copy, but not one that was set aside.
+- `%LOCALAPPDATA%\eu.akoos.notes\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
+- `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last.
+- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
 - A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and when the app closes, unless something else was copied since.
 - The Proton session lives in `pass-cli`'s own store. The app never sees a password or a token.
 - The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
+
+## Which addresses are used
+
+| Address | Who calls it | When |
+|---|---|---|
+| `pass-api.proton.me` | `pass-cli` | the notes and the session |
+| `account.proton.me` | the browser | the sign-in |
+| `lumo-api.proton.me` | the host | only with the user's key: a question to Lumo, and its list of models when the key is added or the settings are opened |
+| `localhost`, `127.0.0.1`, `[::1]` | the host | a question to a model on the same computer |
+| `dns.google`, `dns.quad9.net` | `pass-cli` | only when Proton cannot be reached directly: it asks for another way to it (Proton's alternative routing) |
+| `akoos.eu`, `github.com` | the browser | when a link in the settings is clicked |
+
+The host starts `pass-cli` with `PROTON_PASS_DISABLE_TELEMETRY` and `PROTON_PASS_NO_UPDATE_CHECK`, so it sends no usage statistics and does not look for updates. The Android web view has its safe browsing and its metrics turned off. The app does not look for updates of its own.
 
 ## The assistant
 

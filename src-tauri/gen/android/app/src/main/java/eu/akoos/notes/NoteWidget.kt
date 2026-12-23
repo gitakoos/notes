@@ -1,4 +1,4 @@
-package app.passnotes
+package eu.akoos.notes
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -30,7 +30,7 @@ enum class Errand(val word: String) {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
   companion object {
-    private const val ACTIONS = "app.passnotes."
+    private const val ACTIONS = "eu.akoos.notes."
 
     fun of(intent: Intent?): Errand? = entries.find { ACTIONS + it.name == intent?.action }
   }

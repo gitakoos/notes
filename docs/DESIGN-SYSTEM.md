@@ -60,7 +60,7 @@ Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a 
 
 ```
 ┌───────────────────────────────────────────────── ─ □ ✕ ┐
-│ PassNotes                                              │
+│ Notes                                                  │
 ├──────────────────┬─────────────────────────────────────┤
 │ Work ⌄           │ ← Work › Linux › Title ⌄       mode … │
 │──────────────────│─────────────────────────────────────│
@@ -110,6 +110,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Question box | `.ask-box`, `.ask-chip` | one line that grows, attach and send at its right; what goes with the question stands above it as chips that can be taken off |
 | Assistant in a note | `.ask-pill`, `.ask-name` | where `@lumo` was typed: the name as a filled pill, the question box beside it, the answer growing under it until it takes the pill's place |
 | Files held over the window | `.is-files` | a dashed line inside what takes them |
+| About | `.about` | last in the settings: the version, then akoos.eu and the source code as links in `--fg-dim`, and one line that the app is not Proton's and collects nothing |
 | Toast | `.toast`, `.toast-error`, `.toast-busy` | 3.5 s, bottom centre; a file on its way stays until it is done |
 | Loading | `.skeleton` | rows in the shape of what comes, and one line at the head of the page that says what is read |
 
@@ -127,6 +128,10 @@ Without an open vault the whole window is the vault page: title and number with 
 ### Widget
 
 One widget with two parts, the search and today's note, each with an icon and words; under "today's note" stands the place it goes to. Four cells wide and one high: beside each other. From 120 dp of height: under each other. Its colours are `--bg` for the frame, `--surface` (light) or `--menu` (dark) for the parts, `--fg` and `--fg-dim` for the words, after the system's theme; the corners are the system's, 24 and 16 dp before Android 12. The values are in `res/values/widget.xml` and `values-night`.
+
+## Website
+
+`site/` imports `tokens.css`, so it has the same greys, type and corners, light and dark after the system. Its own sizes stand at the top of `site/src/style.css`. A header that stays, the pictures of the app one at a time with a title and one line beside them (under them below 56.25 rem), then download, features and the footer. The highlighter shows only in the pictures and the icon. Every picture has a dark and a light version, made from the sample data, 1180 × 760 for a window and 360 × 660 for a phone.
 
 ## App icon
 

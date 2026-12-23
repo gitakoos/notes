@@ -1,4 +1,4 @@
-package app.passnotes
+package eu.akoos.notes
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager

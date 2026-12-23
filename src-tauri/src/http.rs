@@ -6,7 +6,7 @@ use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::GetLastError;
 use windows_sys::Win32::Networking::WinHttp::*;
 
-const AGENT: &str = "PassNotes";
+const AGENT: &str = "Notes";
 const CONNECT_MS: i32 = 15_000;
 /// A model on this computer can take minutes to load before it says anything.
 static ANSWER_MS: i32 = 300_000;

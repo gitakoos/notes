@@ -1,4 +1,4 @@
-package app.passnotes
+package eu.akoos.notes
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -39,12 +39,12 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlin.concurrent.thread
 
 private const val KEY_STORE = "AndroidKeyStore"
-private const val KEY_NAME = "passnotes"
+private const val KEY_NAME = "notes"
 private const val CIPHER = "AES/GCM/NoPadding"
 private const val IV_BYTES = 12
 private const val TAG_BITS = 128
 private const val KEY_BYTES = 32
-private const val SECRET_LABEL = "PassNotes"
+private const val SECRET_LABEL = "Notes"
 /** Where `phone.rs` lets the CLI keep its session. */
 private const val CLI_FOLDER = "pass"
 private const val MAX_STEM_CHARS = 100
@@ -54,8 +54,13 @@ private const val MAX_OPENED_BYTES = 100_000_000L
 private const val SIGN_IN_HOST = "account.proton.me"
 
 @InvokeArg
-class SignInArgs {
+class PageArgs {
   lateinit var url: String
+}
+
+@InvokeArg
+class AwakeArgs {
+  var isSaving: Boolean = false
 }
 
 @InvokeArg
@@ -131,21 +136,44 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun signInOver(invoke: Invoke) {
-    activity.stopService(Intent(activity, SignInService::class.java))
+    AwakeService.stop(activity, Work.SIGN_IN)
     invoke.resolve()
   }
 
   @Command
   fun openSignIn(invoke: Invoke) {
-    val page = Uri.parse(invoke.parseArgs(SignInArgs::class.java).url)
+    val page = Uri.parse(invoke.parseArgs(PageArgs::class.java).url)
     if (page.scheme != "https" || page.host != SIGN_IN_HOST) return invoke.reject("not a sign-in page")
     try {
-      activity.startService(Intent(activity, SignInService::class.java))
+      AwakeService.start(activity, Work.SIGN_IN)
       // (a full tab in the browser's own task stays while the user looks up a password or a code in another app)
       activity.startActivity(Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       invoke.resolve()
     } catch (_: ActivityNotFoundException) {
       invoke.reject("no browser")
+    }
+  }
+
+  @Command
+  fun openPage(invoke: Invoke) {
+    val page = Uri.parse(invoke.parseArgs(PageArgs::class.java).url)
+    if (page.scheme != "https") return invoke.reject("not a web page")
+    try {
+      activity.startActivity(Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      invoke.resolve()
+    } catch (_: ActivityNotFoundException) {
+      invoke.reject("no browser")
+    }
+  }
+
+  /** While the last changes are on their way to Proton. */
+  @Command
+  fun stayAwake(invoke: Invoke) {
+    try {
+      if (invoke.parseArgs(AwakeArgs::class.java).isSaving) AwakeService.start(activity, Work.SAVING) else AwakeService.stop(activity, Work.SAVING)
+      invoke.resolve()
+    } catch (_: IllegalStateException) {
+      invoke.reject("already in the background")
     }
   }
 

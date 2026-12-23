@@ -1,10 +1,12 @@
-import { message } from "../app-store";
+import { message, notify } from "../app-store";
 import type { Model } from "../assistant/answer";
 import { assistantError, hasKey, isKeyTaken, listModels, setKey } from "../assistant/ask";
 import { ICONS } from "../icons";
 import { isPhone } from "../phone";
 import { applyTheme, changeAssistant, changeSettings, settings, type Language, type Service, type Theme } from "../settings";
 import { TEXT } from "../text";
+import { version } from "../../package.json";
+import { openPage, type WebPage } from "../pass/api";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
 import { button, el, iconButton } from "./dom";
@@ -124,6 +126,18 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
   return node;
 }
 
+/** What this app is, whose, and where its code is. */
+function about(): HTMLElement {
+  const link = (label: string, words: string, page: WebPage): HTMLElement =>
+    el("div", "setting", [el("span", "", [label]), button("pill", words, () => void openPage(page).catch(() => notify("error", TEXT.noBrowser)))]);
+  return el("section", "about", [
+    el("div", "setting", [el("span", "", [TEXT.version]), el("span", "setting-value", [`${TEXT.app} ${version}`])]),
+    link(TEXT.author, "akoos.eu", "author"),
+    link(TEXT.source, "github.com/gitakoos/notes", "source"),
+    el("p", "hint", [TEXT.aboutHint]),
+  ]);
+}
+
 export function openSettings(actions: Actions, menu: ContextMenu, onClose: () => void = () => undefined): void {
   const { theme, language, onlyWithNotes, previews } = settings();
   const themes: [Theme, string][] = [
@@ -155,6 +169,7 @@ export function openSettings(actions: Actions, menu: ContextMenu, onClose: () =>
       actions.redraw();
     }),
     assistantSettings(menu),
+    about(),
     el("div", "dialog-actions", [
       button("pill pill-danger", TEXT.signOut, () => {
         dialog.close();

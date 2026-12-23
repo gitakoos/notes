@@ -6,7 +6,7 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 - Android starts programs only from the folder of an app's native libraries. The CLI is in the APK as `libpasscli.so` and is unpacked at installation (`useLegacyPackaging`).
 - `src-tauri/src/phone.rs` tells it where to write (`PROTON_PASS_SESSION_DIR`, the app's private files) and the key it encrypts its session with (`PROTON_PASS_ENCRYPTION_KEY`).
-- It prints the sign-in page, and `PhonePlugin.kt` opens it as a normal tab of the default browser, only on `https://account.proton.me`. The page does not send the user back: the CLI asks Proton every ten seconds whether the sign-in is done. Android cuts the network of an app in the background, so a foreground service (`SignInService.kt`) runs until the sign-in ends. Its notification shows only up to Android 12, because the app does not ask for the right to notify.
+- It prints the sign-in page, and `PhonePlugin.kt` opens it as a normal tab of the default browser, only on `https://account.proton.me`. The page does not send the user back: the CLI asks Proton every ten seconds whether the sign-in is done. Android cuts the network of an app in the background, so a foreground service (`AwakeService.kt`) runs until the sign-in ends. Its notification shows only up to Android 12, because the app does not ask for the right to notify.
 - No other call runs during the sign-in: one that finds nobody signed in deletes the session the sign-in is working on.
 - It cannot lock its session file on Android, so the host runs one call at a time. A large attachment on its way holds up the saving of notes until it is done.
 
@@ -22,9 +22,9 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 - A model on the same device is not offered, only Lumo.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
-- PassNotes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
+- Notes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
 - The widget (`NoteWidget.kt`) only opens the app and says what for; it reads no notes. `WidgetSetupActivity.kt` answers the launcher when the widget's settings are opened, and the app then asks for the place.
-- Notes are saved when the app goes to the background, and what could not go is sent when it is back. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
+- Notes are saved when the app goes to the background, and the same foreground service keeps the app awake until they are in Proton. When the app is swiped away before that, the encrypted copy has the text and it is sent at the next start. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
 
 ## Build
 

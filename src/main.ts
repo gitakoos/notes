@@ -1,8 +1,9 @@
 import "./styles/tokens.css";
 import "./styles/app.css";
+import { saveAway } from "./away";
 import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
 import { readKeyState, setKey } from "./assistant/ask";
-import { backgroundDone } from "./background";
+import { backgroundDone, track, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
 import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
@@ -24,10 +25,12 @@ import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
 const CLOSE_WAIT_MS = { kept: 4_000, lost: 20_000 };
+/** How long after a refused closing the next one closes at once. */
+const CLOSE_AGAIN_MS = 60_000;
 const MAX_RECENT = 12;
 const NOTHING_SELECTED: ReadonlySet<string> = new Set();
 
-let closeRefused = false;
+let refusedAt = -Infinity;
 
 /** Before the open note is left: takes over what is being typed, saves it, and drops a note nothing was written in. */
 function leaveNote(): void {
@@ -318,18 +321,24 @@ const actions: ConstructorParameters<typeof App>[1] = {
     store.set({ selected: NOTHING_SELECTED });
     void trashNotes(ids, lossy);
   },
-  async addField(id, kind, name, value) {
-    const { shareId, itemId } = await savedNote(id);
-    await saves.after(id, () => addField(shareId, itemId, kind, name, value));
-    await readAgain(shareId);
+  addField(id, kind, name, value) {
+    const add = async (): Promise<void> => {
+      const { shareId, itemId } = await savedNote(id);
+      await saves.after(id, () => addField(shareId, itemId, kind, name, value));
+      await readAgain(shareId);
+    };
+    return track(add(), true);
   },
   pickFile,
   async attach(id, fileId, name) {
-    try {
+    const send = async (): Promise<void> => {
       const { shareId, itemId } = await savedNote(id);
       await busy(TEXT.attaching, () => saves.after(id, () => attachFile(shareId, itemId, fileId, name)));
       forgetFiles(id);
       await readAgain(shareId);
+    };
+    try {
+      await track(send(), true);
       notify("ok", TEXT.attached);
     } catch (error) {
       notify("error", `${TEXT.attachFailed} ${message(error)}`);
@@ -388,8 +397,7 @@ document.addEventListener("visibilitychange", () => {
     return;
   }
   app.commit();
-  void keepNow();
-  void saves.flushAll();
+  void saveAway();
 });
 
 followLook();
@@ -398,12 +406,16 @@ if (inApp() && !isPhone) {
   windowControls.beforeClose(async () => {
     app.commit();
     const isKept = await keepNow();
-    await Promise.race([Promise.all([saves.flushAll(), backgroundDone()]), new Promise((resolve) => setTimeout(resolve, isKept && !store.current.changing.size ? CLOSE_WAIT_MS.kept : CLOSE_WAIT_MS.lost))]);
-    const isSafe = (await keepNow()) || !countUnsaved(store.current);
-    const close = isSafe || closeRefused;
-    closeRefused = !isSafe;
-    if (!close) notify("error", TEXT.closeUnsaved);
-    return close;
+    if (performance.now() - refusedAt < CLOSE_AGAIN_MS) return true;
+    const canStop = isKept && !wouldBeCutOff();
+    const finish = async (): Promise<void> => void (await Promise.race([Promise.all([saves.flushAll(), backgroundDone()]), new Promise((resolve) => setTimeout(resolve, canStop ? CLOSE_WAIT_MS.kept : CLOSE_WAIT_MS.lost))]));
+    await (canStop ? finish() : busy(TEXT.closing, finish));
+    const isCutOff = wouldBeCutOff();
+    const isSafe = !isCutOff && ((await keepNow()) || !countUnsaved(store.current));
+    if (isSafe) return true;
+    refusedAt = performance.now();
+    notify("error", isCutOff ? TEXT.closeCutOff : TEXT.closeUnsaved);
+    return false;
   });
 }
 

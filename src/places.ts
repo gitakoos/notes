@@ -1,5 +1,5 @@
 import { findFolder, message, notify, patchFolder, patchVault, setFolders, store } from "./app-store";
-import { inBackground } from "./background";
+import { inBackground, track } from "./background";
 import { keepNow } from "./keeping";
 import { createFolder, createVault, deleteFolder, listVaults, moveFolder as sendMove, OfflineError, readContent, renameFolder } from "./pass/api";
 import { byName, type Folder, type Vault, type VaultContent } from "./pass/model";
@@ -44,17 +44,19 @@ function retrySoon(): void {
 function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed") => void, work: () => Promise<string>): Promise<string> {
   const earlier = running.get(id);
   if (earlier) return earlier;
-  const job = work()
-    .catch((error) => {
-      mark("failed");
-      if (isFirst) notify("error", `${TEXT.placeFailed} ${message(error)}`);
-      if (error instanceof OfflineError) {
-        store.set({ offline: true });
-        retrySoon();
-      }
-      throw error;
-    })
-    .finally(() => running.delete(id));
+  const job = track(
+    work()
+      .catch((error) => {
+        mark("failed");
+        if (isFirst) notify("error", `${TEXT.placeFailed} ${message(error)}`);
+        if (error instanceof OfflineError) {
+          store.set({ offline: true });
+          retrySoon();
+        }
+        throw error;
+      })
+      .finally(() => running.delete(id)),
+  );
   running.set(id, job);
   mark("pending");
   return job;
@@ -204,7 +206,7 @@ function sendChange(shareId: string, id: string, known: FolderChange, change: Pa
       if (!--state.count) changing.delete(id);
       store.set({ changing: new Set(changing.keys()) });
     }
-  });
+  }, true);
 }
 
 function changeFolder(folderId: string, change: Partial<FolderChange>): void {
@@ -241,7 +243,7 @@ export function dropFolder(folderId: string): void {
   lastChange = inBackground(async () => {
     await before;
     await deleteFolder(here.shareId, id);
-  }).then(
+  }, true).then(
     () => notify("ok", TEXT.folderDeleted),
     (error) => {
       goneFolders.delete(id);

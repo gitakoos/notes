@@ -1,7 +1,7 @@
 import { settings } from "./settings";
 
 const HU = {
-  app: "PassNotes",
+  app: "Notes",
   signInTitle: "Belépés a Proton Passba",
   signInHint: "A belépés a böngészőben történik, a jelszavadat ez az app nem látja.",
   signIn: "Belépés",
@@ -146,6 +146,8 @@ const HU = {
   keepFailed: "A helyi titkosított mentés nem működik:",
   saveFailed: "Nem sikerült menteni, titkosítva megőriztem ezen az eszközön.",
   tooLong: "A jegyzet túl hosszú, ekkorát a Proton Pass CLI nem tud módosítani. Oszd ketté.",
+  closing: "Bezárás, amint minden mentve van…",
+  closeCutOff: "Valami még úton van a Protonhoz. Ha most újra bezárod, félbemarad.",
   closeUnsaved: "Van el nem mentett jegyzet. Ha most újra bezárod, elvész.",
   trash: "Törlés",
   trashAsk: "A Proton Pass Kukájába kerül, onnan visszaállítható.",
@@ -185,6 +187,11 @@ const HU = {
   off: "Ki",
   account: "Fiók",
   signOut: "Kijelentkezés",
+  version: "Verzió",
+  author: "Készítő",
+  source: "Forráskód",
+  aboutHint: "Nem a Proton terméke. Nincs saját szervere, és nem gyűjt adatot.",
+  noBrowser: "A böngésző nem nyílt meg.",
   signOutAsk: "Ami még vár, előbb a Protonba kerül, addig nem léptet ki. Utána az eszközön őrzött titkosított másolat és a Lumo-kulcs törlődik. A jegyzetek a Protonban maradnak.",
   signOutUnsaved: "Előbb menteni kell, van olyan jegyzet, ami még nincs a Protonban.",
   assistant: "Asszisztens",
@@ -241,7 +248,7 @@ const HU = {
 };
 
 const EN: typeof HU = {
-  app: "PassNotes",
+  app: "Notes",
   signInTitle: "Sign in to Proton Pass",
   signInHint: "You sign in in the browser. This app never sees your password.",
   signIn: "Sign in",
@@ -386,6 +393,8 @@ const EN: typeof HU = {
   keepFailed: "Encrypted saving on this device does not work:",
   saveFailed: "Could not save. The note is kept encrypted on this device.",
   tooLong: "The note is too long for the Proton Pass CLI to change. Split it in two.",
+  closing: "Closing when everything is saved…",
+  closeCutOff: "Something is still on its way to Proton. Close again to stop it.",
   closeUnsaved: "Some notes are not saved. Close again to lose them.",
   trash: "Delete",
   trashAsk: "It goes to the trash in Proton Pass, where it can be restored.",
@@ -425,6 +434,11 @@ const EN: typeof HU = {
   off: "Off",
   account: "Account",
   signOut: "Sign out",
+  version: "Version",
+  author: "Made by",
+  source: "Source code",
+  aboutHint: "Not made by Proton. It has no server of its own and collects no data.",
+  noBrowser: "The browser did not open.",
   signOutAsk: "What still waits is saved to Proton first; until then you stay signed in. After that the encrypted copy and the Lumo key on this device are deleted. The notes stay in Proton.",
   signOutUnsaved: "Some notes are not in Proton yet. They have to be saved first.",
   assistant: "Assistant",

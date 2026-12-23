@@ -2,6 +2,7 @@ mod assistant;
 mod cli;
 mod clipboard;
 mod files;
+mod pages;
 #[cfg(windows)]
 mod http;
 #[cfg(target_os = "android")]
@@ -343,6 +344,22 @@ async fn hide_app() -> Result<(), String> {
     Ok(())
 }
 
+/// Keeps a phone from stopping the app in the background while something is being saved.
+#[tauri::command]
+async fn stay_awake(is_saving: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    blocking(move || phone::stay_awake(is_saving)).await?;
+    #[cfg(not(target_os = "android"))]
+    let _ = is_saving;
+    Ok(())
+}
+
+/// Opens one of the app's own web pages in the browser.
+#[tauri::command]
+async fn open_page(page: pages::WebPage) -> Result<(), String> {
+    blocking(move || pages::open(page)).await
+}
+
 fn store_file(app: &AppHandle, account: &str) -> Result<PathBuf, String> {
     if !cli::valid_id(account) {
         return Err("invalid account id".into());
@@ -388,7 +405,7 @@ fn lumo_key(service: assistant::Service, file: &Path) -> Result<Option<String>, 
     if service == assistant::Service::Lumo { store::read(file) } else { Ok(None) }
 }
 
-/// A file another app asked PassNotes to open; `None` when there is none, and always on a computer.
+/// A file another app asked the app to open; `None` when there is none, and always on a computer.
 #[tauri::command]
 async fn take_opened_file(picked: State<'_, Picked>) -> Result<Option<PickedFile>, String> {
     #[cfg(target_os = "android")]
@@ -589,6 +606,8 @@ pub fn run() {
             clipboard_copy_secret,
             set_look,
             hide_app,
+            stay_awake,
+            open_page,
             take_errand,
             set_widget_place,
             show_keyboard,
@@ -598,7 +617,7 @@ pub fn run() {
             store_clear
         ])
         .build(tauri::generate_context!())
-        .expect("error while running PassNotes")
+        .expect("error while running Notes")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 #[cfg(not(target_os = "android"))]

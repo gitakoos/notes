@@ -1,8 +1,8 @@
-# PassNotes
+# Notes
 
 An app for Windows and Android for the notes in your Proton Pass account. You pick a vault, write in its folders and search all of it. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
 
-PassNotes is not made by Proton. It works through Proton's official command line tool, `pass-cli`.
+Notes is not made by Proton. It works through Proton's official command line tool, `pass-cli`.
 
 ![A note with a hidden value, a one-time code and an attached file](docs/images/note.png)
 
@@ -16,7 +16,7 @@ PassNotes is not made by Proton. It works through Proton's official command line
    ```
 
 3. Download the installer from the [releases](../../releases) and run it. It is not signed, so Windows may warn about an unknown publisher.
-4. Start PassNotes, sign in to Proton in your browser and choose a vault.
+4. Start Notes, sign in to Proton in your browser and choose a vault.
 
 The app is in English and Hungarian. You can change the language in the settings.
 
@@ -39,12 +39,13 @@ All of it is in [docs/FEATURES.md](docs/FEATURES.md), with what `pass-cli` canno
 
 ## Your data
 
-- You sign in on Proton's page. PassNotes never sees your password.
+- You sign in on Proton's page. The app never sees your password.
 - There is no server, no account and no tracking of its own.
 - The copy on your device is encrypted, for your Windows account or with a key of your phone, and leaves out hidden values and one-time code secrets. Signing out deletes it.
+- The usage statistics and the update check of `pass-cli` are turned off.
 - A language model gets only what you send with a question, never a hidden value or a code.
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says what is stored, where, and what each command runs.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says what is stored, where, what each command runs and which addresses are used.
 
 ## Build it yourself
 
@@ -57,6 +58,8 @@ npm run tauri build
 ```
 
 `npm run dev` opens the page alone in a browser with sample data, without Proton. The checks are `npm run typecheck`, `npm test`, and `cargo test --lib` in `src-tauri`.
+
+The website is in `site/`: `npm run site:dev` shows it, `npm run site:build` builds it. It takes its colours and the version from the app.
 
 ## License
 

@@ -26,8 +26,8 @@
   - `@lumo` typed in a note, or the right click, puts a pill there: what is asked in it is written in its place. Its files can be attached to the note too.
 - A copied hidden value or code does not get into the clipboard history and is taken off after a minute.
 - Search window (Ctrl+K) over all vaults: titles first, then the texts with the line that has the word. The filter beside the field, or Tab, chooses where to look. Ctrl+F looks in the open note and jumps to the match.
-- Saving 30 s after the last change, and at once when the note is left or the window is closed. Without a connection the note stays on this computer, encrypted, and is saved when Proton can be reached again. The bottom bar shows where saving stands.
-- Settings: theme (system, dark, light), language (Hungarian, English; at first the one of Windows), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret).
+- Saving 30 s after the last change, and at once when the note is left or the window is closed. Without a connection the note stays on this computer, encrypted, and is saved when Proton can be reached again. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
+- Settings: theme (system, dark, light), language (Hungarian, English; at first the one of Windows), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). At their end the version, with links to akoos.eu and to the source code.
 
 ## On a phone
 

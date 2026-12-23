@@ -49,7 +49,7 @@ pub struct Errand {
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("phone")
         .setup(|_, api| {
-            let handle = api.register_android_plugin("app.passnotes", "PhonePlugin")?;
+            let handle = api.register_android_plugin("eu.akoos.notes", "PhonePlugin")?;
             let _ = PLUGIN.set(handle);
             Ok(())
         })
@@ -97,13 +97,22 @@ pub fn cli_settings() -> Result<Vec<(&'static str, String)>, String> {
         ("PROTON_PASS_SESSION_DIR", text(&session)?),
         ("PROTON_PASS_KEY_PROVIDER", "env".into()),
         ("PROTON_PASS_ENCRYPTION_KEY", keys()?.cli.clone()),
-        ("PROTON_PASS_NO_UPDATE_CHECK", "1".into()),
     ])
 }
 
 /// Opens the sign-in page in the browser, and keeps the app and its network awake until `sign_in_over`.
 pub fn open_sign_in(url: &str) -> Result<(), String> {
     ask("openSignIn", json!({ "url": url }))
+}
+
+/// Opens a web page in the browser.
+pub fn open_page(url: &str) -> Result<(), String> {
+    ask("openPage", json!({ "url": url }))
+}
+
+/// Keeps the app and its network awake in the background while something is being saved.
+pub fn stay_awake(is_saving: bool) -> Result<(), String> {
+    ask("stayAwake", json!({ "isSaving": is_saving }))
 }
 
 pub fn sign_in_over() -> Result<(), String> {

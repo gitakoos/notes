@@ -20,7 +20,7 @@ pub fn send(to: &Address, path: &str, key: Option<&str>, body: Option<&[u8]>, mu
         .https_only(to.is_secure)
         .http_status_as_error(false)
         .max_redirects(0)
-        .user_agent("PassNotes")
+        .user_agent("Notes")
         .timeout_connect(Some(CONNECT))
         .timeout_recv_response(Some(ANSWER))
         .build()

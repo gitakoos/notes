@@ -1,5 +1,5 @@
 {
-  "name": "passnotes",
+  "name": "notes",
   "private": true,
   "version": "0.1.0",
   "license": "GPL-3.0-only",
@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "site:dev": "vite site",
+    "site:build": "tsc --noEmit -p site && vite build site",
     "tauri": "tauri"
   },
   "dependencies": {

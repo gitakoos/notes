@@ -39,7 +39,7 @@ fn cache_folder() -> Result<PathBuf, String> {
 }
 
 fn fetching_folder() -> Result<PathBuf, String> {
-    Ok(cache_folder()?.join("passnotes-files"))
+    Ok(cache_folder()?.join("eu.akoos.notes-files"))
 }
 
 /// A file on its way from Proton, in a folder of its own that goes away with this.
@@ -166,7 +166,7 @@ mod tests {
     fn a_saved_file_is_whole_and_replaces_the_old_one() {
         let fetched = Fetched::new().unwrap();
         fs::write(fetched.path(), b"new").unwrap();
-        let target = std::env::temp_dir().join(format!("passnotes-save-{}.txt", std::process::id()));
+        let target = std::env::temp_dir().join(format!("notes-save-{}.txt", std::process::id()));
         fs::write(&target, b"older one").unwrap();
         fetched.save_as(&target).unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     #[cfg(not(target_os = "android"))]
     fn a_file_saved_over_itself_stays_whole() {
-        let file = std::env::temp_dir().join(format!("passnotes-same-{}.txt", std::process::id()));
+        let file = std::env::temp_dir().join(format!("notes-same-{}.txt", std::process::id()));
         fs::write(&file, b"whole").unwrap();
         copy_to(&file, &file).unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"whole");

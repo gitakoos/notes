@@ -1,6 +1,6 @@
 import { dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
 import { keepNow } from "./keeping";
-import { inBackground } from "./background";
+import { inBackground, track } from "./background";
 import { createNote, moveNote, OfflineError, readContent, trashNote, updateNote } from "./pass/api";
 import { plainText } from "./pass/markdown";
 import { findSaved } from "./pass/merge";
@@ -106,7 +106,9 @@ async function trashOne(note: Note, lossy: boolean): Promise<boolean> {
 }
 
 /** Moves notes to Proton's trash. One Proton never had is simply gone. */
-export async function trashNotes(ids: readonly string[], lossy = false): Promise<void> {
+export const trashNotes = (ids: readonly string[], lossy = false): Promise<void> => track(trashEach(ids, lossy), true);
+
+async function trashEach(ids: readonly string[], lossy: boolean): Promise<void> {
   const notes = ids.map((id) => findNote(store.current, id)).filter((note) => note !== undefined);
   const count = (await Promise.all(notes.map((note) => trashOne(note, lossy)))).filter(Boolean).length;
   if (count) notify("ok", count === 1 ? TEXT.trashed : `${TEXT.trashedCount}: ${count}`);

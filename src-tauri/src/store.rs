@@ -121,7 +121,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn file(name: &str) -> PathBuf {
-        let folder = std::env::temp_dir().join(format!("passnotes-test-{}-{name}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("notes-test-{}-{name}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         folder.join("store.bin")
     }

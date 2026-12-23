@@ -1842,6 +1842,25 @@ kbd {
   gap: var(--space-4);
 }
 
+/* What the app is, under the settings */
+.about {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.about .setting {
+  min-height: var(--button);
+}
+
+.about .pill {
+  margin-right: calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+}
+
+.about .hint {
+  padding-bottom: 0;
+}
+
 /* Rows to choose from: search results */
 .choices {
   min-height: 0;

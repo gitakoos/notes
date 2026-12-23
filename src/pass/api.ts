@@ -152,7 +152,7 @@ export async function attachFile(shareId: string, itemId: string, fileId: number
 /** The bytes of a file the user chose or dropped, for a question. */
 export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_picked_file", { fileId })) : demo.readPicked(fileId));
 
-/** A file another app asked PassNotes to open, once. */
+/** A file another app asked the app to open, once. */
 export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("take_opened_file") : null);
 
 /** What a widget on the phone's home screen asks for: the search, today's note, or where that one belongs. */
@@ -216,6 +216,18 @@ export const setLook = (background: string, isDark: boolean): Promise<void> => i
 
 /** Puts the app in the background, as Android's back does at the first page of an app. */
 export const hideApp = async (): Promise<void> => (inApp() ? invoke("hide_app") : undefined);
+
+/** Keeps a phone from stopping the app in the background while something is being saved. When Android does not allow it, that goes at the next start. */
+export const stayAwake = async (isSaving: boolean): Promise<void> => {
+  if (inApp()) await invoke("stay_awake", { isSaving }).catch(() => undefined);
+};
+
+/** The pages the app can open in the browser. */
+export type WebPage = "author" | "source";
+
+export const openPage = async (page: WebPage): Promise<void> => {
+  if (inApp()) await invoke("open_page", { page });
+};
 
 type Asked = Exclude<Service, "off">;
 
