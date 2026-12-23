@@ -4,12 +4,12 @@ import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, 
 import { folderPath } from "../pass/tree";
 import { isPhone } from "../phone";
 import { settings } from "../settings";
-import { allNotes, findNote, isRead, openNote, type AppState } from "../state";
+import { allNotes, findNote, isRead, lastNotes, openNote, type AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, likelyVaults } from "../vaults";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
-import { button, el, icon, nameTile, takeWordsAsTyped } from "./dom";
+import { button, el, icon, iconButton, nameTile, takeWordsAsTyped } from "./dom";
 import type { ContextMenu, MenuItem } from "./popover";
 import { menuTool } from "./tool";
 
@@ -17,13 +17,15 @@ import { menuTool } from "./tool";
 const STEP = 20;
 const MAX_RECENT = 6;
 const MAX_VAULTS = 5;
+/** Without a word a phone lists this many notes, and nothing else. */
+const LAST_NOTES = 8;
 /** Places listed in the open note; with more than this the word is too common to look through. */
 const MAX_HITS = 200;
 
 /** Where the search looks: everywhere, only in titles, only in texts, or in the open note. */
 export type Scope = "all" | "title" | "text" | "note";
 
-/** The search over the window: without a word the last notes, the new notes and the vaults, with one what has it, the titles first. */
+/** The search over the window: without a word the last notes, the new notes and the vaults, with one what has it, the titles first. On a phone it is a page with one plain list. */
 export function openPalette(state: AppState, actions: Actions, menu: ContextMenu, firstScope: Scope, reveal: (range: Range) => void): void {
   const open = isPhone ? undefined : openNote(state);
   const scopes: { scope: Scope; label: string; ask: string }[] = [
@@ -40,6 +42,11 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
   input.type = "search";
   takeWordsAsTyped(input);
   const results = el("div", "choices");
+  const clear = iconButton(TEXT.clearWord, ICONS.close, () => {
+    input.value = "";
+    drawFromTop();
+    input.focus();
+  });
 
   const run = (action: () => void) => (): void => {
     dialog.close();
@@ -54,14 +61,21 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
   const vaultName = (shareId: string): string => state.vaults.find((vault) => vault.shareId === shareId)?.name ?? "";
   const placeOf = (note: Note): string => [vaultName(note.shareId), ...folderPath(state.contents[note.shareId]?.folders ?? [], note.folderId).map((folder) => folder.name)].join(" › ");
 
-  const noteRow = (note: Note): HTMLElement => row(icon(ICONS.note), note.title || TEXT.untitled, placeOf(note), run(() => actions.openNote(note.id)));
+  const noteRow = (note: Note): HTMLElement => {
+    const title = note.title || TEXT.untitled;
+    const open = run(() => actions.openNote(note.id));
+    if (!isPhone) return row(icon(ICONS.note), title, placeOf(note), open);
+    const b = row(icon(ICONS.note), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(note)])]), "", open);
+    b.classList.add("is-tall");
+    return b;
+  };
   const textRow = (note: Note): HTMLElement => {
     const snippet = snippetOf(note, input.value);
     const name = el("span", "choice-two", [el("span", "choice-name", [note.title || TEXT.untitled]), snippet && shown(snippet)]);
     const b = row(
       icon(ICONS.note),
       name,
-      placeOf(note),
+      isPhone ? "" : placeOf(note),
       run(() => {
         actions.openNote(note.id);
         const range = snippet && findRanges(note.text, snippet.hit)[0];
@@ -83,11 +97,12 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
       draw();
       point(at);
     };
-    return [el("h2", "group-name", [title]), ...items.slice(0, limit).map(toRow), ...(left > 0 ? [row(null, `${TEXT.showMore} (${left})`, "", more)] : [])];
+    return [...(isPhone ? [] : [el("h2", "group-name", [title])]), ...items.slice(0, limit).map(toRow), ...(left > 0 ? [row(null, `${TEXT.showMore} (${left})`, "", more)] : [])];
   };
 
   const start = (): HTMLElement[] => {
     if (scope === "note") return [];
+    if (isPhone) return lastNotes(state, LAST_NOTES).map(noteRow);
     const recent = state.recent.map((id) => findNote(state, id)).filter((note) => note !== undefined);
     const write = isRead(state) ? [row(icon(ICONS.noteAdd), TEXT.newNote, el("kbd", "", ["Ctrl+N"]), run(() => actions.newNote())), row(icon(ICONS.today), TEXT.dailyNote, el("kbd", "", ["Ctrl+D"]), run(() => actions.dailyNote()))] : [];
     return [
@@ -103,7 +118,9 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     if (scope === "text") return group(TEXT.inText, findInTexts(notes, query), textRow);
     const { inTitle, inText } = findNotes(notes, query);
     const titles = group(TEXT.inTitle, inTitle, noteRow);
-    return scope === "title" ? titles : [...titles, ...group(TEXT.vaults, findVaults(state.vaults, query), vaultRow, MAX_VAULTS), ...group(TEXT.inText, inText, textRow)];
+    if (scope === "title") return titles;
+    const vaults = group(TEXT.vaults, findVaults(state.vaults, query), vaultRow, MAX_VAULTS);
+    return [...(isPhone ? [vaults, titles] : [titles, vaults]).flat(), ...group(TEXT.inText, inText, textRow)];
   };
 
   const choices = (): HTMLElement[] => [...results.querySelectorAll<HTMLElement>(".choice")];
@@ -117,7 +134,9 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const query = input.value;
     const rows = query.trim() ? found(query) : start();
     const top = results.scrollTop;
-    results.replaceChildren(...(rows.length || !query.trim() ? rows : [el("p", "hint", [TEXT.noMatch])]));
+    clear.hidden = !query;
+    const isEmpty = !rows.length && (isPhone || query.trim() !== "");
+    results.replaceChildren(...(isEmpty ? [el("p", "hint", [query.trim() ? TEXT.noMatch : TEXT.noNotes])] : rows));
     results.scrollTop = top;
   };
   const drawFromTop = (): void => {
@@ -135,7 +154,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const tool = menuTool(menu, `${TEXT.filter} (Tab)`, ICONS.filter, items, value === "all" ? "" : label);
     tool.tabIndex = -1;
     tool.addEventListener("mousedown", (event) => event.preventDefault());
-    where.replaceChildren(tool);
+    if (!isPhone) where.replaceChildren(tool);
     input.placeholder = ask;
     input.setAttribute("aria-label", ask);
     drawFromTop();
@@ -159,6 +178,6 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const at = choices().indexOf((event.target as HTMLElement).closest<HTMLElement>(".choice")!);
     if (at >= 0 && at !== current) point(at);
   });
-  const dialog = openDialog("palette", [el("label", "palette-head", [icon(ICONS.search), input, where]), results]);
+  const dialog = openDialog("palette", [el(isPhone ? "div" : "label", "palette-head", isPhone ? [iconButton(TEXT.back, ICONS.back, () => dialog.close()), input, clear] : [icon(ICONS.search), input, where]), results]);
   choose(firstScope);
 }

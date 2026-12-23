@@ -1,9 +1,10 @@
-import { formatDate } from "../format";
+import { formatDate, formatShortDate } from "../format";
 import { ICONS } from "../icons";
 import { plainText } from "../pass/markdown";
 import type { Folder, Note } from "../pass/model";
 import { sortFolders, sortNotes } from "../pass/sort";
 import { childFolders, countNotes, notesIn } from "../pass/tree";
+import { isPhone } from "../phone";
 import { realId } from "../places";
 import { settings } from "../settings";
 import { isRead, openContent, openPath, openVault, type AppState } from "../state";
@@ -14,10 +15,10 @@ import { dragRow, takeDragged } from "./drag";
 import { Limits } from "./limits";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
-import type { ContextMenu } from "./popover";
+import type { ContextMenu, MenuItem } from "./popover";
 import { dropInto, folderItems, noteItems, trashNote, type NamingList } from "./prompts";
 import { withTools } from "./row-tools";
-import { noteSortTool } from "./sorting";
+import { noteSortItem, noteSortTool } from "./sorting";
 
 const SKELETON_ROWS = 4;
 const PREVIEW_CHARS = 200;
@@ -27,7 +28,7 @@ export const skeletonRows = (): HTMLElement[] => Array.from({ length: SKELETON_R
 
 const preview = (note: Note): string => plainText(note.text.slice(0, PREVIEW_CHARS)).trim().replace(/\s+/g, " ");
 
-/** What is in the open vault or folder. */
+/** What is in the open vault or folder. On a phone the bar above it has its name and tools. */
 export class PlaceView implements NamingList {
   readonly node = el("div", "place");
   private readonly list = el("div", "place-list");
@@ -44,11 +45,17 @@ export class PlaceView implements NamingList {
     this.sort = noteSortTool(menu, redraw);
   }
 
+  /** What the bar above the list offers on a phone. */
+  menuItems(): MenuItem[] {
+    const folderId = this.state?.folderId ?? null;
+    return [{ label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) }, noteSortItem(this.menu, this.redraw)];
+  }
+
   render(state: AppState): void {
     this.state = state;
-    const title = el("h1", "place-title", [openPath(state).at(-1)?.name ?? openVault(state)?.name ?? ""]);
+    const title = !isPhone && el("h1", "place-title", [openPath(state).at(-1)?.name ?? openVault(state)?.name ?? ""]);
     if (state.error) {
-      this.node.replaceChildren(title, el("p", "hint is-error", [TEXT.errorPrefix + state.error]), button("pill", TEXT.retry, () => this.actions.reload()));
+      this.node.replaceChildren(...(title ? [title] : []), el("p", "hint is-error", [TEXT.errorPrefix + state.error]), button("pill", TEXT.retry, () => this.actions.reload()));
       return;
     }
     if (!isRead(state)) {
@@ -62,6 +69,10 @@ export class PlaceView implements NamingList {
     const count = [inside.length ? `${inside.length} ${inside.length === 1 ? TEXT.oneFolder : TEXT.foldersCounted}` : "", here.length || !inside.length ? `${here.length} ${here.length === 1 ? TEXT.oneNote : TEXT.notesCounted}` : ""].filter(Boolean).join(", ");
     const rows = [...inside.map((folder) => this.folderRow(folder)), ...this.limits.rows(`${state.vaultId}/${state.folderId}`, here, (note) => this.noteRow(note))];
     this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [TEXT.noNotes])]));
+    if (isPhone) {
+      this.node.replaceChildren(this.list);
+      return;
+    }
     this.node.replaceChildren(
       el("div", "page-head", [el("div", "page-name", [title, el("p", "page-count", [count])]), this.sort]),
       el("div", "place-actions", [
@@ -109,7 +120,7 @@ export class PlaceView implements NamingList {
 
   private noteRow(note: Note): HTMLElement {
     const parts = [icon(ICONS.note), el("span", "row-title", [note.title || TEXT.untitled]), savingDot(note.moving ? "pending" : note.local)];
-    const open = button("place-open", [...parts, settings().previews && el("span", "row-preview", [preview(note)]), el("span", "row-meta", [formatDate(note.modified)])], () => this.actions.openNote(note.id));
+    const open = button("place-open", [...parts, settings().previews && el("span", "row-preview", [preview(note)]), el("span", "row-meta", [isPhone ? formatShortDate(note.modified) : formatDate(note.modified)])], () => this.actions.openNote(note.id));
     open.dataset.open = "";
     const row = el("div", "place-row", [open]);
     row.dataset.id = note.id;

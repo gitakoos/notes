@@ -103,6 +103,15 @@ export const isRead = (state: AppState): boolean => state.contents[state.vaultId
 
 export const allNotes = (state: AppState): Note[] => Object.values(state.contents).flatMap((content) => content.notes);
 
+/** The notes to go on with: the ones opened last, then the ones changed last. */
+export function lastNotes(state: AppState, limit: number): Note[] {
+  const changed = allNotes(state)
+    .filter((note) => note.local !== "draft")
+    .sort((a, b) => (a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0));
+  const opened = state.recent.map((id) => changed.find((note) => note.id === id)).filter((note) => note !== undefined);
+  return [...new Set([...opened, ...changed])].slice(0, limit);
+}
+
 export const findNote = (state: AppState, id: string): Note | undefined => allNotes(state).find((note) => note.id === id);
 
 /** The notes Proton does not have as they are here. */

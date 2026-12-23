@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatSize, formatTime } from "../src/format";
+import { formatDate, formatShortDate, formatSize, formatTime } from "../src/format";
 
 describe("formatDate", () => {
   it("reads the CLI's space-separated date", () => {
@@ -12,6 +12,28 @@ describe("formatDate", () => {
 
   it("gives an empty string for something that is not a date", () => {
     expect(formatDate("nem dátum")).toBe("");
+  });
+});
+
+describe("formatShortDate", () => {
+  const now = new Date(2026, 11, 23, 12, 0);
+
+  it("writes the time of a note changed today", () => {
+    expect(formatShortDate("2026-12-23 09:05:00", now)).toBe("09:05");
+  });
+
+  it("leaves the year out in this year", () => {
+    const short = formatShortDate("2026-12-22 23:59:00", now);
+    expect(short).toMatch(/22/);
+    expect(short).not.toMatch(/2026/);
+  });
+
+  it("writes the year of an older note", () => {
+    expect(formatShortDate("2025-12-23 09:05:00", now)).toMatch(/2025/);
+  });
+
+  it("gives an empty string for something that is not a date", () => {
+    expect(formatShortDate("nem dátum", now)).toBe("");
   });
 });
 

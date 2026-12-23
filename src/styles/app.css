@@ -212,7 +212,7 @@ input::-webkit-search-cancel-button {
 
 .full {
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 
 /* ======== Sidebar ======== */
@@ -757,20 +757,16 @@ kbd {
   color: var(--fg-mute);
 }
 
-.crumb-text {
-  display: grid;
-  min-width: 0;
-}
-
-.crumb-text .crumb-name {
+.crumb-here .crumb-name {
   font-weight: var(--weight-medium);
 }
 
-.crumb-where {
+/* Written from the right, so what is cut is its start */
+.crumb-above {
+  direction: rtl;
+  flex-shrink: 999;
+  min-width: 0;
   overflow: hidden;
-  color: var(--fg-mute);
-  font-size: var(--text-key);
-  line-height: var(--space-4);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2417,13 +2413,8 @@ kbd {
   kbd,
   .ask-grip,
   .ask-head .icon-button:not(:last-child),
-  .row-tools .row-tool:not(:last-child),
-  .place-actions .pill:first-child {
+  .row-tools .row-tool:not(:last-child) {
     display: none;
-  }
-
-  .place-actions .pill {
-    margin-left: calc(-1 * var(--space-2));
   }
 
   .panel {
@@ -2432,6 +2423,12 @@ kbd {
   }
 
   .crumbs {
+    gap: 0;
+    padding: 0 var(--space-1);
+  }
+
+  .crumb-here {
+    height: var(--row);
     padding: 0 var(--space-1);
   }
 
@@ -2446,7 +2443,18 @@ kbd {
   }
 
   .picker-head {
-    padding-top: var(--space-4);
+    padding: var(--space-3) 0 var(--space-2);
+    border: 0;
+  }
+
+  .picker-head .page-head {
+    align-items: center;
+    min-height: var(--tool);
+    margin: 0 calc(-1 * var(--space-3)) 0 0;
+  }
+
+  .place {
+    padding-top: var(--space-2);
   }
 
   .row-tools {
@@ -2492,6 +2500,10 @@ kbd {
     grid-column: 2 / -1;
   }
 
+  .row-preview + .row-meta {
+    grid-column: -2;
+  }
+
   .context-menu,
   .format-bar {
     inset: auto 0 0 !important;
@@ -2516,14 +2528,27 @@ kbd {
     }
   }
 
-  /* A filter beside a search is only a lit icon: its name has no room there */
-  :is(.picker-tools, .palette-head) .tool-value {
-    display: none;
+  /* The bar is the head of the page, unless a note with its own title is under it */
+  .crumbs.is-head {
+    border: 0;
   }
 
-  .crumb-here {
-    gap: var(--space-3);
-    height: calc(var(--row-tall) - var(--space-1));
+  .is-head .crumb-name {
+    font-size: var(--text-head);
+    font-weight: var(--weight-strong);
+  }
+
+  .crumbs:not(.is-head) .crumb-here {
+    gap: var(--space-1);
+    color: var(--fg-dim);
+  }
+
+  .crumbs:not(.is-head) .crumb-name {
+    font-weight: var(--weight-regular);
+  }
+
+  .palette {
+    background: var(--bg);
   }
 
   .format-bar {
@@ -2562,7 +2587,8 @@ kbd {
     overflow-y: auto;
   }
 
-  .dialog-file {
+  .dialog-file,
+  .palette {
     width: 100vw;
     max-width: none;
     height: 100vh;
@@ -2585,13 +2611,41 @@ kbd {
     gap: 0;
   }
 
-  .palette {
-    margin-top: var(--space-3);
+  .palette .dialog-body {
+    gap: 0;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
   }
 
-  .palette .dialog-body {
-    padding: var(--space-2);
-    overflow: hidden;
+  .palette-head {
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+
+  .palette-input {
+    align-self: stretch;
+  }
+
+  .palette .choices {
+    padding: var(--space-2) var(--space-1);
+    border-color: var(--line-soft);
+  }
+
+  .palette .choice {
+    background: none;
+  }
+
+  .palette .is-tall {
+    height: var(--row-note);
+  }
+
+  .palette .choice > .icon {
+    width: var(--space-5);
+  }
+
+  .palette .choice:active {
+    background: var(--hover);
   }
 
   .setting {

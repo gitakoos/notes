@@ -89,7 +89,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Vault button | `.vault-button` | the five vaults used last, "all vaults" and "new vault" right under it, as wide as the button |
 | Shortcut | `kbd` | a small key in code type, at the right of its action; in the sidebar only faint letters until the pointer is over the row |
 | Tree | `.tree-row`, `.current`, `.tree-mark` | folders first; under the pointer the quick icons show; notes and folders can be dragged onto a folder; the indent stops growing after eight levels, so the names stay readable |
-| Path | `.crumbs`, `.trail`, `.crumb`, `.crumb-here` | the arrow goes one step back; under the pointer it lists every place above, and so does the name at the end of the path. When there is no room the topmost steps go away. On a phone there is only the arrow and the name with its place under it, and both open the list |
+| Path | `.crumbs`, `.trail`, `.crumb`, `.crumb-here` | the arrow goes one step back; under the pointer it lists every place above, and so does the name at the end of the path. When there is no room the topmost steps go away. On a phone the arrow and the name open the list, see there |
 | Name typed in place | `.name-input` | Enter or leaving it takes it over, Escape does not |
 | Not in Proton yet | `.dot`, `.is-failed` | grey: on its way or waiting; red: refused, "try again" in the menu |
 | Selection | `.selected`, `.selection` | Ctrl or Shift with a click; the bar above the bottom bar moves, trashes or clears it |
@@ -100,7 +100,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
 | No connection | `.offline` | an empty dot and the words, with how many wait to be saved: beside the name in the title bar, on a phone a line at the bottom of every page. It is there only while Proton cannot be reached |
 | Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
-| Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note; on a phone it is only the icon, lit when it narrows the search |
+| Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note; on a phone it is a page, see there |
 | Search in a note, on a phone | `.find-bar`, `.is-found` | takes the place of the path, so the note stays in view: close, the word, which of the places is shown (`2/4`), the one before, the next. Every place is on `--mark`, the current one has an outline too |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
 | Shown file | `.dialog-file`, `.viewer-bar`, `.viewer` | one bar at the top: name and size, "…" with what can be done with it (save, attach, copy a text) and close; the picture, PDF, text, sound or video fills the rest up to the edges, without a frame; a kind it cannot show has an icon, the words and "save as" in the middle; on a phone it fills the screen and closes with an arrow at the left |
@@ -123,7 +123,11 @@ Without an open vault the whole window is the vault page: title and number with 
 - One column on `--bg`, without title bar, sidebar, panel corners, scrollbars or `kbd`.
 - The bar at the bottom (`--phone-bar`, 64 px) has an icon over a small label for each tool, all the same grey. It is hidden in a note.
 - Menus are sheets from the bottom with `--radius-panel` on top and `--backdrop` behind. The format bar is as wide as the screen and stands on the keyboard.
-- Rows show only "…"; the assistant fills the screen.
+- **Every name once.** In a vault or a folder the bar at the top is the head of the page: arrow, name (`--text-head`), "…". Under it comes the list, without a second title, a count or a row of buttons. In a note, whose title is in the page, the bar has the way to it instead, small: "Home › Flat". When there is no room the topmost names are cut, never the last.
+- **What is rare is behind "…".** The vault page has its title and "…": new vault, sort, show or hide the empty vaults. In a vault: new folder, sort. Sort is a sheet of its own.
+- **One search**, the one of the bottom bar. It fills the screen: arrow, field and, with a word in it, a cross in one bar, no filter. Without a word it has the last eight notes. With one it has a single list: vaults, then titles with their place under them, then texts with the line that has the word.
+- A row is an icon, a name and one number or date. Its menu opens on a long press; only a row that Proton refused shows "…". A date is the time for today, and has no year in this year.
+- The assistant fills the screen.
 - A sheet can ask a question: it stands over the choices in the style of a group name.
 
 ### Widget

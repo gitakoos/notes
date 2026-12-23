@@ -1,20 +1,21 @@
 import { ICONS } from "../icons";
 import type { Vault } from "../pass/model";
+import { isPhone } from "../phone";
 import { changeSettings, settings } from "../settings";
 import type { AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, noteCount, readingProgress, sortVaults, vaultsWithNotes } from "../vaults";
 import type { Actions } from "./actions";
-import { button, el, icon, nameTile, takeWordsAsTyped } from "./dom";
+import { button, el, icon, iconButton, nameTile, takeWordsAsTyped } from "./dom";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
 import { vaultItems } from "./prompts";
 import { withTools } from "./row-tools";
-import { vaultSortTool } from "./sorting";
+import { vaultSortItem, vaultSortTool } from "./sorting";
 import { menuTool } from "./tool";
 
-/** Choosing the vault to write in: a search, the order, only the ones with notes or all of them, and a new one. */
+/** Choosing the vault to write in: a search, the order, only the ones with notes or all of them, and a new one. On a phone the bar at the bottom has the search, and a menu the rest. */
 export class VaultPage {
   readonly node: HTMLElement;
   private readonly search = el("input", "search-input");
@@ -41,14 +42,30 @@ export class VaultPage {
       this.search.value = "";
       this.draw();
     });
+    const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, this.menuItems()));
+    const tools = el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]);
     this.node = el("div", "picker", [
       el("div", "picker-head", [
-        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())]),
-        el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]),
+        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), isPhone ? more : button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())]),
+        !isPhone && tools,
         this.progress,
       ]),
       this.list,
     ]);
+  }
+
+  private menuItems(): MenuItem[] {
+    const { state } = this;
+    if (!state) return [];
+    const some = vaultsWithNotes(state).length;
+    const { onlyWithNotes } = settings();
+    const showEmpty = { label: onlyWithNotes ? TEXT.showEmptyVaults : TEXT.hideEmptyVaults, icon: ICONS.filter, run: () => this.showOnlyWithNotes(!onlyWithNotes) };
+    return [{ label: TEXT.newVault, icon: ICONS.add, run: () => this.create() }, vaultSortItem(this.menu, () => this.draw()), ...(some > 0 && some < state.vaults.length ? [showEmpty] : [])];
+  }
+
+  private showOnlyWithNotes(onlyWithNotes: boolean): void {
+    changeSettings({ onlyWithNotes });
+    this.draw();
   }
 
   render(state: AppState): void {
@@ -88,6 +105,7 @@ export class VaultPage {
     const total = state.vaults.length;
     const progress = readingProgress(state);
     this.showProgress(progress ? progress.done / progress.total : null);
+    this.count.hidden = isPhone && !progress;
     this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? total : `${vaults.length} / ${total}`} ${total === 1 ? TEXT.oneVault : TEXT.vaultsCounted}`;
     this.filter.replaceChildren(menuTool(this.menu, TEXT.filter, ICONS.filter, () => this.filterItems(some.length, total), isFiltered && some.length < total ? TEXT.withNotes : ""));
     const { vaultSort, recentVaults } = settings();
@@ -106,14 +124,10 @@ export class VaultPage {
   }
 
   private filterItems(withNotes: number, total: number): MenuItem[] {
-    const choose = (onlyWithNotes: boolean) => (): void => {
-      changeSettings({ onlyWithNotes });
-      this.draw();
-    };
     const { onlyWithNotes } = settings();
     return [
-      { label: TEXT.withNotes, hint: String(withNotes), checked: onlyWithNotes, run: choose(true) },
-      { label: TEXT.all, hint: String(total), checked: !onlyWithNotes, run: choose(false) },
+      { label: TEXT.withNotes, hint: String(withNotes), checked: onlyWithNotes, run: () => this.showOnlyWithNotes(true) },
+      { label: TEXT.all, hint: String(total), checked: !onlyWithNotes, run: () => this.showOnlyWithNotes(false) },
     ];
   }
 

@@ -4,7 +4,7 @@ import { readClipboard } from "../pass/api";
 import type { Range } from "../pass/search";
 import { isPhone } from "../phone";
 import { offlineWords } from "../save-status";
-import { findNote, openContent, openNote, openPath, openVault, type AppState } from "../state";
+import { findNote, isRead, openContent, openNote, openPath, openVault, type AppState } from "../state";
 import { TEXT } from "../text";
 import { inApp, windowControls } from "../window";
 import type { Actions } from "./actions";
@@ -46,6 +46,12 @@ function fitTrail(trail: Element): void {
   const isTight = (): boolean => trail.scrollWidth > trail.clientWidth || (name.scrollWidth > name.clientWidth && last.clientWidth < LAST_CRUMB_PX);
   for (const crumb of above) if (isTight()) hide(crumb, true);
 }
+
+/** The places a note is in, for a phone; without room the topmost are cut, and the last stays. */
+const wayTo = (names: readonly string[]): HTMLElement[] => [
+  ...(names.length > 1 ? [el("span", "crumb-above", [el("bdi", "", [names.slice(0, -1).join(" › ")])]), el("span", "", ["›"])] : []),
+  el("span", "crumb-name", [names.at(-1) ?? ""]),
+];
 
 /** How deep the window is in the vaults: a page that is deeper than the one before comes from the right. */
 const depthOf = (state: AppState): number => (state.vaultId ? 1 : 0) + openPath(state).length + (state.noteId ? 1 : 0);
@@ -309,7 +315,7 @@ export class App {
     if (key === "j") run(() => this.askAbout());
     if (key === "o") run(() => this.actions.openOther());
     if (key === "k") run(() => this.search("all"));
-    if (key === "f") run(() => (this.state?.noteId ? this.search("note") : this.state?.vaultId ? this.search("all") : this.vaultPage.focusSearch()));
+    if (key === "f") run(() => (this.state?.noteId ? this.search("note") : this.state?.vaultId || isPhone ? this.search("all") : this.vaultPage.focusSearch()));
     if (key === "r") run(() => this.actions.reload());
   }
 
@@ -351,15 +357,17 @@ export class App {
     const here = steps.pop()!;
     this.ways = steps.map(({ name, lead, go }, depth) => ({ label: name, lead, depth, run: go }));
     const above = steps.slice(1);
-    const names = above.map(({ name }) => name).join(" › ");
     const crumbs = isPhone ? [] : above.flatMap(({ name, lead, go }) => [button("crumb", [lead.cloneNode(true), el("span", "crumb-name", [name])], go), icon(ICONS.chevronRight)]);
-    this.here.replaceChildren(here.lead, el("span", "crumb-text", [el("span", "crumb-name", [here.name]), isPhone && names ? el("span", "crumb-where", [names]) : null]), icon(ICONS.chevronDown));
+    const name = el("span", "crumb-name", [here.name]);
+    this.here.replaceChildren(...(!isPhone ? [here.lead, name, icon(ICONS.chevronDown)] : note ? wayTo(above.map((step) => step.name)) : [name]));
     this.here.setAttribute("aria-label", `${here.name}, ${TEXT.backTo.toLocaleLowerCase()}`);
     const trail = el("nav", "trail", [...crumbs, this.here]);
+    this.crumbs.classList.toggle("is-head", !note);
     if (this.crumbs.firstChild !== this.back) this.crumbs.replaceChildren(this.back);
     for (const old of [...this.crumbs.children].slice(1)) old.remove();
     this.crumbs.append(trail);
     if (note) this.crumbs.append(this.noteTools(state, note));
+    else if (isPhone && isRead(state)) this.crumbs.append(this.placeTools());
     fitTrail(trail);
   }
 
@@ -368,6 +376,12 @@ export class App {
     const view = this.note?.view;
     if (!isPhone || !view) return [];
     return [...(view.canUndo ? [{ label: TEXT.undo, icon: ICONS.undo, run: () => view.undo() }] : []), { label: TEXT.searchNote, icon: ICONS.search, run: () => this.search("note") }];
+  }
+
+  /** On a phone the bar is the head of the open vault or folder too. */
+  private placeTools(): HTMLElement {
+    const more = iconButton(TEXT.more, ICONS.more, () => this.menu.toggleUnder(more, this.place.menuItems()));
+    return el("div", "note-tools", [more]);
   }
 
   /** At the right of the path: one button that shows the mode and changes it, and the menu of the note. */
