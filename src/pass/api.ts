@@ -1,0 +1,201 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { AssistantSettings, Service } from "../settings";
+import type { ChatMessage } from "../assistant/question";
+import { demo } from "./demo";
+import { parseAccount, parseAttachments, parseCreatedId, parseFolders, parseNotes, parseVaults, type Account, type Attachment, type FieldKind, type Vault, type VaultContent } from "./model";
+
+interface CliResult {
+  ok: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+/** Proton cannot be reached: nothing is wrong with what was asked, it can go again later. */
+export class OfflineError extends Error {}
+
+/** Nobody is signed in to the CLI. */
+export class SignedOutError extends Error {}
+
+const OFFLINE = /error sending request|failed to connect|dns|timed? ?out|connection (?:closed|refused|reset)|network/i;
+const SIGNED_OUT = /requires an authenticated client|session has been invalidated/i;
+const ANSI = /\u001b\[[0-9;]*m/g;
+
+/** The CLI's complaint as an error with one line for the screen (it prints no note texts there); its `cause` has all of it. */
+export function failure(stderr: string): Error {
+  const words = stderr.replace(ANSI, "");
+  const lines = words
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const line = lines.find((l) => l.startsWith("Error:"))?.slice("Error:".length).trim() ?? lines[0] ?? "pass-cli failed";
+  if (SIGNED_OUT.test(words)) return new SignedOutError(line);
+  return OFFLINE.test(words) ? new OfflineError(line) : new Error(line, { cause: words });
+}
+
+const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
+
+async function run(command: string, args: Record<string, unknown> = {}): Promise<string> {
+  const result = await invoke<CliResult>(command, args);
+  if (!result.ok) throw failure(result.stderr);
+  return result.stdout;
+}
+
+/** The signed-in account; throws `SignedOutError` without one. */
+export const readAccount = async (): Promise<Account> => (inApp() ? parseAccount(await run("pass_info")) : demo.account);
+
+/** Ends the sign-in that waits for the browser; `signIn` then gives false. */
+export const giveUpSignIn = (): Promise<void> => invoke("pass_login_give_up");
+
+/** The web sign-in; false when it was given up or refused. */
+export const signIn = async (): Promise<boolean> => (inApp() ? invoke<boolean>("pass_login") : true);
+
+export async function signOut(): Promise<void> {
+  if (inApp()) await run("pass_logout");
+}
+
+export const listVaults = async (): Promise<Vault[]> => (inApp() ? parseVaults(await run("pass_vaults")) : demo.vaults());
+
+export const createVault = async (name: string): Promise<string | null> => (inApp() ? parseCreatedId(await run("pass_create_vault", { name })) : demo.createVault(name));
+
+/** Every note and folder of a vault, in one call. */
+export async function readContent(shareId: string): Promise<VaultContent> {
+  if (!inApp()) return demo.content(shareId);
+  const json = await run("pass_notes", { shareId });
+  return { notes: parseNotes(json), folders: parseFolders(json) };
+}
+
+export async function createFolder(shareId: string, parentId: string | null, name: string): Promise<string | null> {
+  return inApp() ? parseCreatedId(await run("pass_create_folder", { shareId, parentId, name })) : demo.createFolder(shareId, parentId, name);
+}
+
+export async function renameFolder(shareId: string, folderId: string, name: string): Promise<void> {
+  if (inApp()) await run("pass_rename_folder", { shareId, folderId, name });
+  else demo.renameFolder(shareId, folderId, name);
+}
+
+/** Moves a folder with everything in it into another one, or to the top of the vault. */
+export async function moveFolder(shareId: string, folderId: string, parentId: string | null): Promise<void> {
+  if (inApp()) await run("pass_move_folder", { shareId, folderId, parentId });
+  else demo.moveFolder(shareId, folderId, parentId);
+}
+
+export async function deleteFolder(shareId: string, folderId: string): Promise<void> {
+  if (inApp()) await run("pass_delete_folder", { shareId, folderId });
+  else demo.deleteFolder(shareId, folderId);
+}
+
+/** Makes a note and gives its Proton id, or null when the CLI did not print it. */
+export async function createNote(shareId: string, folderId: string | null, title: string, note: string): Promise<string | null> {
+  return inApp() ? parseCreatedId(await run("pass_create_note", { shareId, folderId, title, note })) : demo.createNote(shareId, folderId, title, note);
+}
+
+export async function updateNote(shareId: string, itemId: string, title: string, note: string): Promise<void> {
+  if (inApp()) await run("pass_update_note", { shareId, itemId, title, note });
+  else demo.updateNote(shareId, itemId, title, note);
+}
+
+export async function trashNote(shareId: string, itemId: string): Promise<void> {
+  if (inApp()) await run("pass_trash_note", { shareId, itemId });
+  else demo.trashNote(shareId, itemId);
+}
+
+export async function moveNote(shareId: string, itemId: string, folderId: string | null): Promise<void> {
+  if (inApp()) await run("pass_move_note", { shareId, itemId, folderId });
+  else demo.moveNote(shareId, itemId, folderId);
+}
+
+export async function addField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): Promise<void> {
+  if (inApp()) await run("pass_add_field", { shareId, itemId, kind, name, value });
+  else demo.addField(shareId, itemId, kind, name, value);
+}
+
+export async function listAttachments(shareId: string, itemId: string): Promise<Attachment[]> {
+  return inApp() ? parseAttachments(await run("pass_item", { shareId, itemId })) : demo.files(itemId);
+}
+
+/** What the host refuses comes as plain words, like the CLI's complaints. */
+const orFailure = (error: unknown): never => {
+  throw typeof error === "string" ? failure(error) : error;
+};
+
+/** A file the user chose or dropped on the window. */
+export interface PickedFile {
+  /** Its number in the host, which knows where it is. */
+  id: number;
+  name: string;
+  size: number;
+}
+
+/** Lets the user choose a file; null when nothing was chosen. */
+export const pickFile = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("pass_pick_file") : demo.picked);
+
+/** Attaches a chosen file under a name of its own. */
+export async function attachFile(shareId: string, itemId: string, fileId: number, name: string): Promise<void> {
+  if (inApp()) await run("pass_attach", { shareId, itemId, fileId, name });
+  else demo.attach(shareId, itemId, name);
+}
+
+/** The bytes of a file the user chose or dropped, for a question. */
+export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_picked_file", { fileId })) : demo.readPicked(fileId));
+
+/** Files from outside held over the window or dropped on it, in the window's pixels. */
+export interface FileDrag {
+  over(x: number, y: number): void;
+  dropped(x: number, y: number, files: PickedFile[]): void;
+  left(): void;
+}
+
+export function onFiles(drag: FileDrag): void {
+  if (!inApp()) return demo.onFiles(drag);
+  void listen<{ x: number; y: number }>("files-over", ({ payload }) => drag.over(payload.x, payload.y));
+  void listen<{ x: number; y: number; files: PickedFile[] }>("files-dropped", ({ payload }) => drag.dropped(payload.x, payload.y, payload.files));
+  void listen("files-left", () => drag.left());
+}
+
+/** The bytes of an attached file, only in memory. */
+export async function readFile(shareId: string, itemId: string, attachmentId: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (!inApp()) return demo.read(attachmentId);
+  return new Uint8Array(await invoke<ArrayBuffer>("pass_read_file", { shareId, itemId, attachmentId }).catch(orFailure));
+}
+
+/** Asks where to save an attached file and saves it there; false when no place was chosen. */
+export const saveFile = async (shareId: string, itemId: string, { id, name }: Attachment): Promise<boolean> => inApp() && invoke<boolean>("pass_save_file", { shareId, itemId, attachmentId: id, name }).catch(orFailure);
+
+/** The text on the clipboard. In the app the host reads it, because the page would have to ask for a permission. */
+export const readClipboard = async (): Promise<string> => (inApp() ? invoke<string>("clipboard_read") : navigator.clipboard.readText());
+
+/** Copies a secret: it stays out of the clipboard history and goes away after a minute. */
+export const copySecret = async (text: string): Promise<void> => (inApp() ? invoke("clipboard_copy_secret", { text }) : navigator.clipboard.writeText(text));
+
+/** Gives the bars of the phone the colours of the page. */
+export const setLook = (background: string, isDark: boolean): Promise<void> => invoke("set_look", { background, isDark });
+
+/** Puts the app in the background, as Android's back does at the first page of an app. */
+export const hideApp = (): Promise<void> => invoke("hide_app");
+
+type Asked = Exclude<Service, "off">;
+
+/** The language model: the host keeps the Lumo key and does the talking, the page never sees the key again. */
+export const assistantHost = {
+  hasKey: async (): Promise<boolean> => (inApp() ? invoke<boolean>("assistant_has_key") : demo.assistant.hasKey),
+  setKey: async (key: string): Promise<void> => (inApp() ? invoke("assistant_set_key", { key }) : void (demo.assistant.hasKey = key !== "")),
+  models: async (service: Asked, url: string): Promise<string> => (inApp() ? invoke<string>("assistant_models", { service, url }) : demo.assistant.models),
+  ask(id: number, service: Asked, { lumoModel, localUrl, localModel }: AssistantSettings, messages: readonly ChatMessage[], onLine: (line: string) => void): Promise<void> {
+    if (!inApp()) return demo.assistant.ask(messages, onLine);
+    const channel = new Channel<string>();
+    channel.onmessage = onLine;
+    return invoke("assistant_ask", { id, service, url: localUrl, model: service === "lumo" ? lumoModel : localModel, messages, onLine: channel });
+  },
+  stop: async (id: number): Promise<void> => (inApp() ? invoke("assistant_stop", { id }) : undefined),
+};
+
+const accountKey = (account: string): string => account.replace(/[^\w=-]/g, "");
+
+/** The encrypted store of an account on this computer. */
+export const localStore = {
+  read: async (account: string): Promise<string | null> => (inApp() ? invoke<string | null>("store_read", { account: accountKey(account) }) : null),
+  write: async (account: string, data: string): Promise<void> => (inApp() ? invoke("store_write", { account: accountKey(account), data }) : undefined),
+  setAside: async (account: string): Promise<void> => (inApp() ? invoke("store_set_aside", { account: accountKey(account) }) : undefined),
+  clear: async (account: string): Promise<void> => (inApp() ? invoke("store_clear", { account: accountKey(account) }) : undefined),
+};

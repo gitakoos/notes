@@ -1,0 +1,163 @@
+/*
+ * Design tokens (docs/DESIGN-SYSTEM.md). The only file with colour and size literals.
+ * 1rem is 16 px and every size is a whole number of pixels. Dark is the default; without a choice the light set follows the system.
+ */
+
+:root {
+  font-size: 16px;
+
+  /* Colour roles */
+  --bg: #171717;
+  --surface: #1f1f1f;
+  --fg: #d6d6d6;
+  --fg-dim: #a6a6a6;
+  --fg-mute: #939393;
+  --fg-faint: #6f6f6f;
+  --line: rgba(255, 255, 255, 0.24);
+  --line-soft: rgba(255, 255, 255, 0.1);
+  --hover: rgba(255, 255, 255, 0.06);
+  --menu: #2a2a2a;
+  --menu-line: rgba(255, 255, 255, 0.1);
+  --strong: #d6d6d6;
+  --on-strong: #171717;
+  --selection: rgba(255, 255, 255, 0.2);
+  --error: #f2998a;
+  --close-fill: #c42b1c;
+  --on-close: #ffffff;
+  --backdrop: rgba(0, 0, 0, 0.45);
+  --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.35);
+
+  /* The highlighter: the one colour a note can have */
+  --mark: #ecd07f;
+  --mark-ink: #262008;
+
+  /* Type */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+  --mono: "Cascadia Mono", ui-monospace, Consolas, monospace;
+  --text-key: 0.75rem;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1rem;
+  --text-body: 1.0625rem;
+  --text-head: 1.25rem;
+  --text-title: 1.625rem;
+  --weight-regular: 450;
+  --weight-medium: 550;
+  --weight-strong: 650;
+  --leading-ui: 1.375rem;
+  --leading-body: 1.75rem;
+  --leading-title: 2.25rem;
+
+  /* Space (4 px steps at 16 px, whole pixels) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Radius */
+  --radius-mark: 0.25rem;
+  --radius-small: 0.375rem;
+  --radius-item: 0.625rem;
+  --radius-menu: 0.75rem;
+  --radius-panel: 1rem;
+  --radius-pill: 999px;
+
+  /* Sizes of the parts */
+  --icon: 1.125rem;
+  --icon-small: 0.875rem;
+  --dot: 0.375rem;
+  --tile: 1.5rem;
+  --row: 2.375rem;
+  --tool: 2.25rem;
+  --row-tall: 3rem;
+  --row-two: 3.25rem;
+  --control: 2.75rem;
+  --account: 2.75rem;
+  --button: 2.125rem;
+  --menu-width: 16rem;
+  --popup-max: 32rem;
+  --dialog: 28rem;
+  --dialog-file: 60rem;
+  --viewer-rest: 14rem;
+  --text-min-height: 3.5rem;
+  /* The window of the assistant, small and enlarged, and the tallest a question in it gets */
+  --ask: 25rem;
+  --ask-height: 32rem;
+  --ask-large: 42rem;
+  --ask-large-height: 38rem;
+  --ask-input: 10rem;
+  --titlebar: 2.25rem;
+  --win-btn: 2.875rem;
+  --sidebar: 19rem;
+  --totp-bar: 6rem;
+  /* The widest a note gets, and the list of vaults */
+  --measure: 46rem;
+  --measure-list: 30rem;
+
+  /* Motion */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 140ms;
+
+  color-scheme: dark;
+}
+
+/* A phone: what is tapped is at least 48 px, and the page has its bar at the bottom */
+:root.is-phone {
+  --row: 3rem;
+  --row-tall: 3.5rem;
+  --row-note: 4rem;
+  --tool: 3rem;
+  --control: 3.25rem;
+  --button: 3rem;
+  --icon: 1.25rem;
+  --phone-bar: 4rem;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #ececec;
+    --surface: #fafafa;
+    --fg: #2c2c2c;
+    --fg-dim: #565656;
+    --fg-mute: #696969;
+    --fg-faint: #949494;
+    --line: rgba(0, 0, 0, 0.26);
+    --line-soft: rgba(0, 0, 0, 0.09);
+    --hover: rgba(0, 0, 0, 0.05);
+    --menu: #ffffff;
+    --menu-line: rgba(0, 0, 0, 0.1);
+    --strong: #2c2c2c;
+    --on-strong: #fafafa;
+    --selection: rgba(0, 0, 0, 0.16);
+    --error: #b93822;
+    --backdrop: rgba(0, 0, 0, 0.28);
+    --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
+
+    color-scheme: light;
+  }
+}
+
+:root[data-theme="light"] {
+  --bg: #ececec;
+  --surface: #fafafa;
+  --fg: #2c2c2c;
+  --fg-dim: #565656;
+  --fg-mute: #696969;
+  --fg-faint: #949494;
+  --line: rgba(0, 0, 0, 0.26);
+  --line-soft: rgba(0, 0, 0, 0.09);
+  --hover: rgba(0, 0, 0, 0.05);
+  --menu: #ffffff;
+  --menu-line: rgba(0, 0, 0, 0.1);
+  --strong: #2c2c2c;
+  --on-strong: #fafafa;
+  --selection: rgba(0, 0, 0, 0.16);
+  --error: #b93822;
+  --backdrop: rgba(0, 0, 0, 0.28);
+  --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
+
+  color-scheme: light;
+}

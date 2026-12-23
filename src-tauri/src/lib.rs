@@ -1,0 +1,522 @@
+mod assistant;
+mod cli;
+mod clipboard;
+mod files;
+#[cfg(windows)]
+mod http;
+#[cfg(target_os = "android")]
+#[path = "http_phone.rs"]
+mod http;
+#[cfg(target_os = "android")]
+mod phone;
+#[cfg(windows)]
+mod single;
+mod store;
+
+use cli::{strings, CliResult};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::ipc::{Channel, Response};
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, Url, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
+
+/// How long a call may take before it counts as lost: an ordinary one, one with a file, and the sign-in in the browser.
+const CALL_LIMIT: Duration = Duration::from_secs(90);
+const FILE_LIMIT: Duration = Duration::from_secs(30 * 60);
+const LOGIN_LIMIT: Duration = Duration::from_secs(12 * 60);
+
+/// The biggest file a question can carry.
+const MAX_ASKED_BYTES: u64 = 40_000_000;
+
+/// The files the user chose or dropped on the window; the page only knows their number here and their name.
+#[derive(Default)]
+struct Picked(Mutex<Vec<PathBuf>>);
+
+impl Picked {
+    fn add(&self, path: PathBuf) -> Result<PickedFile, String> {
+        let about = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+        if !about.is_file() {
+            return Err("not a file".into());
+        }
+        let name = path.file_name().and_then(|name| name.to_str()).ok_or("invalid path")?.to_string();
+        let mut files = self.0.lock().map_err(|e| e.to_string())?;
+        files.push(path);
+        Ok(PickedFile { id: files.len() - 1, name, size: about.len() })
+    }
+
+    fn path(&self, id: usize) -> Result<PathBuf, String> {
+        self.0.lock().map_err(|e| e.to_string())?.get(id).cloned().ok_or_else(|| "no file was chosen".into())
+    }
+}
+
+/// The questions on their way, with what stops each.
+#[derive(Default)]
+struct Asking(Mutex<HashMap<u32, Arc<AtomicBool>>>);
+
+#[derive(Serialize, Clone)]
+struct PickedFile {
+    id: usize,
+    name: String,
+    size: u64,
+}
+
+/// The system's own windows for choosing a file, and a place for one.
+#[cfg(not(target_os = "android"))]
+mod dialogs {
+    use std::path::PathBuf;
+    use tauri::WebviewWindow;
+
+    pub fn pick_file(window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+        Ok(rfd::FileDialog::new().set_parent(window).pick_file())
+    }
+
+    pub fn choose_place(window: &WebviewWindow, name: &str) -> Result<Option<PathBuf>, String> {
+        Ok(rfd::FileDialog::new().set_parent(window).set_file_name(name).save_file())
+    }
+}
+
+#[cfg(target_os = "android")]
+mod dialogs {
+    use crate::phone;
+    use std::path::PathBuf;
+    use tauri::WebviewWindow;
+
+    pub fn pick_file(_window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+        phone::pick_file()
+    }
+
+    pub fn choose_place(_window: &WebviewWindow, name: &str) -> Result<Option<String>, String> {
+        phone::choose_place(name)
+    }
+}
+
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+async fn call(args: Vec<String>) -> Result<CliResult, String> {
+    blocking(move || cli::run(args, None, CALL_LIMIT)).await
+}
+
+/// Who is signed in; `ok` is false when nobody is, or when Proton cannot be reached.
+#[tauri::command]
+async fn pass_info() -> Result<CliResult, String> {
+    call(strings(&["info", "--output", "json"])).await
+}
+
+/// The web sign-in: opens the browser and waits. Nothing it prints is passed on (it can carry the sign-in link).
+#[tauri::command]
+async fn pass_login() -> Result<bool, String> {
+    blocking(|| cli::sign_in(LOGIN_LIMIT)).await
+}
+
+#[tauri::command]
+fn pass_login_give_up() {
+    cli::give_up_sign_in();
+}
+
+#[tauri::command]
+async fn pass_logout() -> Result<CliResult, String> {
+    blocking(|| {
+        clipboard::forget_secret();
+        Ok(())
+    })
+    .await?;
+    call(strings(&["logout"])).await
+}
+
+#[tauri::command]
+async fn pass_vaults() -> Result<CliResult, String> {
+    call(strings(&["vault", "list", "--output", "json"])).await
+}
+
+#[tauri::command]
+async fn pass_create_vault(name: String) -> Result<CliResult, String> {
+    call(cli::create_vault_args(&name)?).await
+}
+
+#[tauri::command]
+async fn pass_create_folder(share_id: String, parent_id: Option<String>, name: String) -> Result<CliResult, String> {
+    call(cli::create_folder_args(&share_id, parent_id.as_deref(), &name)?).await
+}
+
+#[tauri::command]
+async fn pass_rename_folder(share_id: String, folder_id: String, name: String) -> Result<CliResult, String> {
+    call(cli::rename_folder_args(&share_id, &folder_id, &name)?).await
+}
+
+#[tauri::command]
+async fn pass_move_folder(share_id: String, folder_id: String, parent_id: Option<String>) -> Result<CliResult, String> {
+    call(cli::move_folder_args(&share_id, &folder_id, parent_id.as_deref())?).await
+}
+
+/// Deletes a folder, but only an empty one: Proton has no trash for folders.
+#[tauri::command]
+async fn pass_delete_folder(share_id: String, folder_id: String) -> Result<CliResult, String> {
+    let args = cli::delete_folder_args(&share_id, &folder_id)?;
+    let mut list_args = cli::vault_args(&["item", "list"], &share_id)?;
+    list_args.extend(strings(&["--output", "json"]));
+    let list = call(list_args).await?;
+    if !list.ok {
+        return Ok(list);
+    }
+    if !cli::folder_is_empty(&list.stdout, &folder_id)? {
+        return Err("the folder is not empty".into());
+    }
+    call(args).await
+}
+
+/// Every active note of one vault with its text, and the vault's folders, as the CLI's JSON.
+#[tauri::command]
+async fn pass_notes(share_id: String) -> Result<CliResult, String> {
+    let mut args = cli::vault_args(&["item", "list"], &share_id)?;
+    args.extend(strings(&["--filter-type", "note", "--filter-state", "active", "--show-secrets", "--output", "json"]));
+    call(args).await
+}
+
+/// One item with everything the CLI knows of it, among them the list of its attached files.
+#[tauri::command]
+async fn pass_item(share_id: String, item_id: String) -> Result<CliResult, String> {
+    let mut args = cli::item_args(&["item", "view"], &share_id, &item_id)?;
+    args.extend(strings(&["--output", "json"]));
+    call(args).await
+}
+
+/// A new note: the template goes in through the standard input, so the text never meets a command line.
+#[tauri::command]
+async fn pass_create_note(share_id: String, folder_id: Option<String>, title: String, note: String) -> Result<CliResult, String> {
+    let template = cli::note_template(&title, &note)?;
+    let args = cli::create_args(&share_id, folder_id.as_deref())?;
+    blocking(move || cli::run(args, Some(template), CALL_LIMIT)).await
+}
+
+/// Changes the title and the text of a note. The CLI takes them as `--field` options.
+#[tauri::command]
+async fn pass_update_note(share_id: String, item_id: String, title: String, note: String) -> Result<CliResult, String> {
+    call(cli::update_args(&share_id, &item_id, &title, &note)?).await
+}
+
+/// Moves a note to the trash; nothing is deleted for good.
+#[tauri::command]
+async fn pass_trash_note(share_id: String, item_id: String) -> Result<CliResult, String> {
+    call(cli::item_args(&["item", "trash"], &share_id, &item_id)?).await
+}
+
+#[tauri::command]
+async fn pass_move_note(share_id: String, item_id: String, folder_id: Option<String>) -> Result<CliResult, String> {
+    call(cli::move_args(&share_id, &item_id, folder_id.as_deref())?).await
+}
+
+#[tauri::command]
+async fn pass_add_field(share_id: String, item_id: String, kind: String, name: String, value: String) -> Result<CliResult, String> {
+    call(cli::field_args(&share_id, &item_id, &kind, &name, &value)?).await
+}
+
+/// Asks for a file in the system's own dialog; `None` when nothing was chosen. The page gets its name, never its path.
+#[tauri::command]
+async fn pass_pick_file(window: WebviewWindow, picked: State<'_, Picked>) -> Result<Option<PickedFile>, String> {
+    let chosen = blocking(move || dialogs::pick_file(&window)).await?;
+    chosen.map(|path| picked.add(path)).transpose()
+}
+
+/// Attaches a file chosen before, under the given name.
+#[tauri::command]
+async fn pass_attach(picked: State<'_, Picked>, share_id: String, item_id: String, file_id: usize, name: String) -> Result<CliResult, String> {
+    let file = picked.path(file_id)?;
+    let args = cli::upload_args(&share_id, &item_id, &file, &name)?;
+    blocking(move || cli::run(args, None, FILE_LIMIT)).await
+}
+
+fn fetch(share_id: &str, item_id: &str, attachment_id: &str) -> Result<files::Fetched, String> {
+    let file = files::Fetched::new()?;
+    let result = cli::run(cli::download_args(share_id, item_id, attachment_id, &file.path())?, None, FILE_LIMIT)?;
+    if result.ok { Ok(file) } else { Err(result.stderr) }
+}
+
+/// The bytes of an attached file, to show it in the window. Nothing of it stays on the disk.
+#[tauri::command]
+async fn pass_read_file(share_id: String, item_id: String, attachment_id: String) -> Result<Response, String> {
+    blocking(move || fetch(&share_id, &item_id, &attachment_id)?.read().map(Response::new)).await
+}
+
+/// Asks where to save an attached file, then saves it there; false when no place was chosen.
+#[tauri::command]
+async fn pass_save_file(window: WebviewWindow, share_id: String, item_id: String, attachment_id: String, name: String) -> Result<bool, String> {
+    blocking(move || {
+        let Some(target) = dialogs::choose_place(&window, &files::safe_name(&name))? else {
+            return Ok(false);
+        };
+        let saved = fetch(&share_id, &item_id, &attachment_id).and_then(|file| file.save_as(&target));
+        #[cfg(target_os = "android")]
+        if saved.is_err() {
+            let _ = phone::drop_place(&target); // (Android made the file empty when the place was chosen)
+        }
+        saved.map(|()| true)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn clipboard_read() -> Result<String, String> {
+    blocking(clipboard::read).await
+}
+
+#[tauri::command]
+async fn clipboard_copy_secret(window: WebviewWindow, text: String) -> Result<(), String> {
+    #[cfg(windows)]
+    let handle = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    #[cfg(not(windows))]
+    let handle = 0;
+    #[cfg(not(windows))]
+    let _ = window;
+    blocking(move || clipboard::copy_secret(handle, &text)).await
+}
+
+/// The bars of the phone in the window's colours; a computer has none.
+#[tauri::command]
+async fn set_look(background: String, is_dark: bool) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::set_look(&background, is_dark)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (background, is_dark);
+        Ok(())
+    }
+}
+
+/// Puts the app in the background, as Android's back does at the first page of an app.
+#[tauri::command]
+async fn hide_app() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    blocking(phone::hide).await?;
+    Ok(())
+}
+
+fn store_file(app: &AppHandle, account: &str) -> Result<PathBuf, String> {
+    if !cli::valid_id(account) {
+        return Err("invalid account id".into());
+    }
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("kept").join(format!("{account}.bin")))
+}
+
+#[tauri::command]
+async fn store_read(app: AppHandle, account: String) -> Result<Option<String>, String> {
+    let file = store_file(&app, &account)?;
+    blocking(move || store::read(&file)).await
+}
+
+#[tauri::command]
+async fn store_write(app: AppHandle, account: String, data: String) -> Result<(), String> {
+    let file = store_file(&app, &account)?;
+    blocking(move || store::write(&file, &data)).await
+}
+
+#[tauri::command]
+async fn store_set_aside(app: AppHandle, account: String) -> Result<(), String> {
+    let file = store_file(&app, &account)?;
+    blocking(move || {
+        #[cfg(target_os = "android")]
+        phone::keys()?; // (without its keys no copy can be read, so nothing is wrong with this one)
+        store::set_aside(&file)
+    })
+    .await
+}
+
+#[tauri::command]
+async fn store_clear(app: AppHandle, account: String) -> Result<(), String> {
+    let file = store_file(&app, &account)?;
+    blocking(move || store::clear(&file)).await
+}
+
+fn key_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("assistant").join("lumo-key.bin"))
+}
+
+/// The kept key, read only when the question goes to Lumo.
+fn lumo_key(service: assistant::Service, file: &Path) -> Result<Option<String>, String> {
+    if service == assistant::Service::Lumo { store::read(file) } else { Ok(None) }
+}
+
+/// The bytes of a file the user chose or dropped, for a question.
+#[tauri::command]
+async fn read_picked_file(picked: State<'_, Picked>, file_id: usize) -> Result<Response, String> {
+    let path = picked.path(file_id)?;
+    blocking(move || files::read_given(&path, MAX_ASKED_BYTES).map(Response::new)).await
+}
+
+/// Whether there is a Lumo key; the key itself never goes back to the page.
+#[tauri::command]
+async fn assistant_has_key(app: AppHandle) -> Result<bool, String> {
+    let file = key_file(&app)?;
+    blocking(move || Ok(store::read(&file)?.is_some())).await
+}
+
+/// Keeps the Lumo key encrypted; an empty one deletes it.
+#[tauri::command]
+async fn assistant_set_key(app: AppHandle, key: String) -> Result<(), String> {
+    let file = key_file(&app)?;
+    let key = key.trim().to_string();
+    if key.is_empty() {
+        return blocking(move || store::clear(&file)).await;
+    }
+    if !assistant::valid_key(&key) {
+        return Err("assistant key".into());
+    }
+    blocking(move || store::write(&file, &key)).await
+}
+
+#[tauri::command]
+async fn assistant_models(app: AppHandle, service: assistant::Service, url: String) -> Result<String, String> {
+    let file = key_file(&app)?;
+    blocking(move || assistant::models(service, &url, lumo_key(service, &file)?.as_deref())).await
+}
+
+/// Asks a model; the lines of its answer go to the page as they arrive.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn assistant_ask(app: AppHandle, asking: State<'_, Asking>, id: u32, service: assistant::Service, url: String, model: String, messages: serde_json::Value, on_line: Channel<String>) -> Result<(), String> {
+    let file = key_file(&app)?;
+    let stop = Arc::new(AtomicBool::new(false));
+    asking.0.lock().map_err(|e| e.to_string())?.insert(id, stop.clone());
+    let result = blocking(move || {
+        let key = lumo_key(service, &file)?;
+        assistant::ask(assistant::Question { service, url: &url, model: &model, messages }, key.as_deref(), &stop, |line| {
+            let _ = on_line.send(line);
+        })
+    })
+    .await;
+    asking.0.lock().map_err(|e| e.to_string())?.remove(&id);
+    result
+}
+
+#[tauri::command]
+fn assistant_stop(asking: State<'_, Asking>, id: u32) -> Result<(), String> {
+    if let Some(stop) = asking.0.lock().map_err(|e| e.to_string())?.get(&id) {
+        stop.store(true, Ordering::Relaxed);
+    }
+    Ok(())
+}
+
+/// Files held over the window or dropped on it; the page gets where, and their names but not their paths.
+#[derive(Serialize, Clone)]
+struct FilesOver {
+    x: f64,
+    y: f64,
+    /// Empty until they are dropped.
+    files: Vec<PickedFile>,
+}
+
+fn pass_on_files(window: &Window, event: &DragDropEvent) {
+    let at = |position: &PhysicalPosition<f64>, files| {
+        let place = position.to_logical::<f64>(window.scale_factor().unwrap_or(1.0));
+        FilesOver { x: place.x, y: place.y, files }
+    };
+    let _ = match event {
+        DragDropEvent::Enter { position, .. } | DragDropEvent::Over { position } => window.emit("files-over", at(position, Vec::new())),
+        DragDropEvent::Drop { paths, position } => {
+            let picked = window.state::<Picked>();
+            window.emit("files-dropped", at(position, paths.iter().filter_map(|path| picked.add(path.clone()).ok()).collect()))
+        }
+        _ => window.emit("files-left", ()),
+    };
+}
+
+/// The page itself; nothing else ever loads in the window.
+fn is_own_page(url: &Url) -> bool {
+    let is_dev = cfg!(debug_assertions) && url.host_str() == Some("localhost");
+    is_dev || url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost")
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    #[cfg(windows)]
+    if !single::is_first() {
+        return single::show_running();
+    }
+    #[cfg(not(target_os = "android"))]
+    files::clear_fetched();
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(phone::plugin());
+    builder
+        .manage(Picked::default())
+        .manage(Asking::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(event) = event {
+                pass_on_files(window, event);
+            }
+        })
+        .setup(|app| {
+            let config = app.config().app.windows.first().ok_or("no window")?.clone();
+            WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_navigation(is_own_page)
+                .on_new_window(|_, _| NewWindowResponse::Deny)
+                .on_download(|_, _| false)
+                .build()?;
+            #[cfg(target_os = "android")]
+            tauri::async_runtime::spawn_blocking(files::clear_fetched);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            pass_info,
+            pass_login,
+            pass_login_give_up,
+            pass_logout,
+            pass_vaults,
+            pass_create_vault,
+            pass_create_folder,
+            pass_rename_folder,
+            pass_move_folder,
+            pass_delete_folder,
+            pass_notes,
+            pass_item,
+            pass_create_note,
+            pass_update_note,
+            pass_trash_note,
+            pass_move_note,
+            pass_add_field,
+            pass_pick_file,
+            pass_attach,
+            pass_read_file,
+            pass_save_file,
+            read_picked_file,
+            assistant_has_key,
+            assistant_set_key,
+            assistant_models,
+            assistant_ask,
+            assistant_stop,
+            clipboard_read,
+            clipboard_copy_secret,
+            set_look,
+            hide_app,
+            store_read,
+            store_write,
+            store_set_aside,
+            store_clear
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while running PassNotes")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                #[cfg(not(target_os = "android"))]
+                clipboard::forget_secret();
+                files::clear_fetched();
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_own_page;
+
+    #[test]
+    fn the_window_stays_on_its_own_page() {
+        assert!(is_own_page(&"http://tauri.localhost/".parse().unwrap()));
+        assert!(!is_own_page(&"https://example.com/".parse().unwrap()));
+        assert!(!is_own_page(&"https://tauri.localhost.example.com/".parse().unwrap()));
+    }
+}

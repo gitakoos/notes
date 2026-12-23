@@ -1,0 +1,33 @@
+# The Android app
+
+The same page and Rust host as on Windows, with the official `pass-cli` packed inside, because there is no `pass-cli` to install on a phone. Android 8 or newer, 64-bit.
+
+## How it runs `pass-cli`
+
+- Android starts programs only from the folder of an app's native libraries. The CLI is in the APK as `libpasscli.so` and is unpacked at installation (`useLegacyPackaging`).
+- `src-tauri/src/phone.rs` tells it where to write (`PROTON_PASS_SESSION_DIR`, the app's private files) and the key it encrypts its session with (`PROTON_PASS_ENCRYPTION_KEY`).
+- It prints the sign-in page, and `PhonePlugin.kt` opens it in the browser, only on `https://account.proton.me`. Android cuts the network of an app in the background, so the waiting CLI is stopped while the browser is in front and goes on when the app is back.
+- It cannot lock its session file on Android, so the host runs one call at a time. A large attachment on its way holds up the saving of notes until it is done.
+
+## What is kept on the phone
+
+- Two random keys, one for the copy of the notes and one for the CLI's session, sealed with a key of the Android Keystore in `no_backup/keys.bin`.
+- The copy of the notes and the Lumo key, encrypted with AES-256-GCM. The app takes no part in Android's backups.
+- An attached file that was picked or saved lies in the app's cache until it is done, at the latest until the next start.
+- A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
+
+## What is different
+
+- A model on the same device is not offered, only Lumo.
+- A PDF is saved, not shown: Android's web view cannot draw one.
+- Notes are saved when the app goes to the background, and what could not go is sent when it is back. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
+
+## Build
+
+You need the Android SDK with NDK 28, a JDK 21, and the Rust target `aarch64-linux-android` (`x86_64-linux-android` for an emulator).
+
+1. Get [pass-cli](https://github.com/protonpass/pass-cli) 2.8.1 (commit `cf3395e8`). Its workspace names a member that is not in the repository, `pass-uniffi-bindgen`: take those lines out of `Cargo.toml`. Nothing else is changed.
+2. Build it with the NDK's clang for API 26: `cargo build --release --target aarch64-linux-android -p pass-cli`. It needs OpenSSL for the same target. The build makes its own where Perl and make work; on Windows a static OpenSSL 3.6 was built first and given with `OPENSSL_NO_VENDOR=1`, `OPENSSL_STATIC=1` and `OPENSSL_DIR`.
+3. Copy it, stripped, to `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libpasscli.so` (`x86_64/` for an emulator). It is not in the repository.
+4. For a signed APK put `keystore.properties` in `src-tauri/gen/android` with `storeFile`, `keyAlias` and `password`. An app can only be updated by an APK signed with the same key.
+5. `npm run tauri android build -- --apk --target aarch64 --split-per-abi`.

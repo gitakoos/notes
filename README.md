@@ -1,0 +1,61 @@
+# PassNotes
+
+An app for Windows and Android for the notes in your Proton Pass account. You pick a vault, write in its folders and search all of it. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
+
+PassNotes is not made by Proton. It works through Proton's official command line tool, `pass-cli`.
+
+![A note with a hidden value, a one-time code and an attached file](docs/images/note.png)
+
+## Install
+
+1. You need Windows 10 or 11 and a Proton account.
+2. Install [`pass-cli`](https://protonpass.github.io/pass-cli/get-started/installation/), version 2.7 or newer. In PowerShell:
+
+   ```powershell
+   Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1
+   ```
+
+3. Download the installer from the [releases](../../releases) and run it. It is not signed, so Windows may warn about an unknown publisher.
+4. Start PassNotes, sign in to Proton in your browser and choose a vault.
+
+The app is in English and Hungarian. You can change the language in the settings.
+
+### Android
+
+Android 8 or newer. Download the APK from the [releases](../../releases), open it and allow the installation. `pass-cli` is in the app, there is nothing else to install. [docs/ANDROID.md](docs/ANDROID.md) says how it works and how to build it.
+
+## What it does
+
+- Folders inside folders, as deep as you like. Drag a note or a folder where you want it.
+- A note for today with Ctrl+D, a new one with Ctrl+N, search with Ctrl+K.
+- Highlight, bold, lists, quotes and code, written as plain characters in the note.
+- Hidden values, one-time codes and attached files. Drop a file on a note to attach it.
+- Without a connection you can go on writing. The notes wait on your computer, encrypted, and are saved when Proton can be reached.
+- Ask [Lumo](https://proton.me/lumo/api) with your own API key, or a model on your computer through Ollama or LM Studio. This is off until you set it up.
+
+All of it is in [docs/FEATURES.md](docs/FEATURES.md), with what `pass-cli` cannot do.
+
+## Your data
+
+- You sign in on Proton's page. PassNotes never sees your password.
+- There is no server, no account and no tracking of its own.
+- The copy on your device is encrypted, for your Windows account or with a key of your phone, and leaves out hidden values and one-time code secrets. Signing out deletes it.
+- A language model gets only what you send with a question, never a hidden value or a code.
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says what is stored, where, and what each command runs.
+
+## Build it yourself
+
+You need [Node.js](https://nodejs.org) and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for Windows.
+
+```powershell
+npm install
+npm run tauri dev
+npm run tauri build
+```
+
+`npm run dev` opens the page alone in a browser with sample data, without Proton. The checks are `npm run typecheck`, `npm test`, and `cargo test --lib` in `src-tauri`.
+
+## License
+
+[GPL-3.0](LICENSE). The icons are from [Lucide](https://lucide.dev), under the ISC license.

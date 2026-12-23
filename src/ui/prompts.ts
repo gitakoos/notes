@@ -1,0 +1,80 @@
+import { ICONS } from "../icons";
+import type { Folder, Note, Vault, VaultContent } from "../pass/model";
+import { canMoveFolder, childFolders } from "../pass/tree";
+import { realId } from "../places";
+import { TEXT } from "../text";
+import type { Actions } from "./actions";
+import { ask } from "./dialog";
+import type { Dragged } from "./drag";
+import type { ContextMenu, MenuItem } from "./popover";
+
+/** A list that lets its rows be named in place. */
+export interface NamingList {
+  rename(id: string): void;
+  newFolder(parentId: string | null): void;
+}
+
+export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: TEXT.signOutAsk, action: TEXT.signOut, isDanger: true, run: () => actions.signOut() });
+
+/** Whether trashing the note loses it: Proton does not have it yet. */
+export const isLostByTrash = (note: Note): boolean => !note.itemId && Boolean(note.title.trim() || note.text.trim());
+
+/** Asks, then moves a note to Proton's trash; one Proton does not have yet is gone for good. A note with nothing in it is not asked about. */
+export function trashNote(actions: Actions, note: Note): void {
+  const isEmpty = !note.itemId && !isLostByTrash(note);
+  const lossy = note.itemId !== null && note.local === "failed";
+  const text = isLostByTrash(note) ? TEXT.trashUnsavedAsk : lossy ? TEXT.trashLossyAsk : TEXT.trashAsk;
+  if (isEmpty) actions.trash([note.id]);
+  else ask({ title: `${TEXT.trash}: ${note.title || TEXT.untitled}`, text, action: TEXT.trash, isDanger: true, run: async () => actions.trash([note.id], lossy) });
+}
+
+/** Asks, then deletes an empty folder; one with something in it is refused without a question. */
+function deleteFolder(actions: Actions, { id, name }: Folder, { notes, folders }: VaultContent): void {
+  const isEmpty = !notes.some((note) => note.folderId === id) && !folders.some((folder) => folder.parentId === id);
+  if (!isEmpty) actions.deleteFolder(id);
+  else ask({ title: `${TEXT.deleteFolder}: ${name}`, text: TEXT.deleteFolderAsk, action: TEXT.trash, isDanger: true, run: async () => actions.deleteFolder(id) });
+}
+
+/** The folders of a vault as a menu; `from` is where what moves is now, if it is in one place, `without` a folder left out with everything in it. */
+function folderChoices(folders: readonly Folder[], from: string | null | undefined, move: (folderId: string | null) => void, without?: string): MenuItem[] {
+  const level = (parentId: string | null, depth: number): MenuItem[] =>
+    childFolders(folders, parentId)
+      .filter((folder) => folder.id !== without)
+      .flatMap((folder) => [{ label: folder.name, icon: ICONS.folder, depth, current: folder.id === from, run: () => move(folder.id) }, ...level(folder.id, depth + 1)]);
+  return [{ label: TEXT.topOfVault, icon: ICONS.vaults, current: from === null, run: () => move(null) }, ...level(null, 1)];
+}
+
+/** The folders notes can go to; `from` is where they are now, if they are in one place. */
+export const noteChoices = (actions: Actions, ids: readonly string[], { folders }: VaultContent, from?: string | null): MenuItem[] => folderChoices(folders, from, (folderId) => actions.moveNotes(ids, folderId));
+
+/** What a place in a list (null: the top of the vault) does with what is dragged onto it. */
+export const dropInto = (actions: Actions, { folders }: VaultContent, folderId: string | null): { takes: (dragged: Dragged) => boolean; drop: (dragged: Dragged) => void } => ({
+  takes: (dragged) => "notes" in dragged || canMoveFolder(folders, realId(dragged.folder), folderId),
+  drop: (dragged) => ("notes" in dragged ? actions.moveNotes(dragged.notes, folderId) : actions.moveFolder(dragged.folder, folderId)),
+});
+
+export const noteItems = (actions: Actions, note: Note, content: VaultContent, menu: ContextMenu, rename: () => void): MenuItem[] => [
+  { label: TEXT.rename, icon: ICONS.rename, run: rename },
+  ...(content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(noteChoices(actions, [note.id], content, note.folderId)) }] : []),
+  { label: TEXT.copyText, icon: ICONS.copy, run: () => actions.copy(note.text) },
+  { label: TEXT.trash, icon: ICONS.trash, run: () => trashNote(actions, note), divider: true },
+];
+
+export const folderItems = (actions: Actions, folder: Folder, content: VaultContent, menu: ContextMenu, list: NamingList): MenuItem[] => [
+  ...(folder.local === "failed" ? [{ label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(folder.id) }] : []),
+  { label: TEXT.newNoteHere, icon: ICONS.noteAdd, run: () => actions.newNote(folder.id) },
+  { label: TEXT.newSubfolder, icon: ICONS.folderAdd, run: () => list.newFolder(folder.id) },
+  { label: TEXT.rename, icon: ICONS.rename, run: () => list.rename(folder.id) },
+  ...(content.folders.length > 1 ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(folderChoices(content.folders, folder.parentId, (parentId) => actions.moveFolder(folder.id, parentId), folder.id)) }] : []),
+  { label: TEXT.deleteFolder, icon: ICONS.trash, run: () => deleteFolder(actions, folder, content), divider: true },
+];
+
+/** What can be done with a vault Proton refused. Deleting it is asked about first: it is nowhere else. */
+export function vaultItems(actions: Actions, { shareId, name }: Vault, notes: number, rename: () => void): MenuItem[] {
+  const askFirst = (): void => ask({ title: `${TEXT.trash}: ${name}`, text: `${TEXT.deleteLocalAsk} ${notes}`, action: TEXT.trash, isDanger: true, run: async () => actions.dropVault(shareId) });
+  return [
+    { label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(shareId) },
+    { label: TEXT.rename, icon: ICONS.rename, run: rename },
+    { label: TEXT.deleteLocal, icon: ICONS.trash, run: askFirst, divider: true },
+  ];
+}

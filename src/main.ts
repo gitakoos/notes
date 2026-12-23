@@ -1,0 +1,340 @@
+import "./styles/tokens.css";
+import "./styles/app.css";
+import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
+import { readKeyState, setKey } from "./assistant/ask";
+import { backgroundDone } from "./background";
+import { forgetKept, keepNow } from "./keeping";
+import { addField, attachFile, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, saveFile, signIn, signOut } from "./pass/api";
+import type { Attachment, Folder, Note } from "./pass/model";
+import { dailyTitle } from "./pass/title";
+import { folderPath } from "./pass/tree";
+import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
+import { catchUp, connect, isReading, readAgain, readVault, start, watchConnection } from "./reading";
+import { putInFolder, saveAll, saveNotes, saves, trashNotes } from "./saving";
+import { followBack, followLook, isPhone } from "./phone";
+import { applyTheme, changeSettings, rememberVault, settings } from "./settings";
+import { countUnsaved, findNote, isRead, openContent, openNote, openPath } from "./state";
+import { TEXT } from "./text";
+import { App } from "./ui/app";
+import { inApp, windowControls } from "./window";
+
+/** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
+const CLOSE_WAIT_MS = { kept: 4_000, lost: 20_000 };
+const MAX_RECENT = 12;
+const NOTHING_SELECTED: ReadonlySet<string> = new Set();
+
+let closeRefused = false;
+
+/** Before the open note is left: takes over what is being typed, saves it, and drops a note nothing was written in. */
+function leaveNote(): void {
+  app.commit();
+  const note = openNote(store.current);
+  if (note?.local === "draft") {
+    store.set({ noteId: null });
+    dropNote(note);
+  } else if (note) {
+    void saves.flush(note.id);
+  }
+}
+
+async function showVault(shareId: string): Promise<void> {
+  rememberVault(shareId);
+  store.set({ vaultId: shareId, folderId: null, noteId: null, selected: NOTHING_SELECTED, error: "", refreshedAt: null, refreshing: isReading(shareId) });
+  await readVault(shareId);
+}
+
+const expandedTo = (folders: readonly Folder[], folderId: string | null): ReadonlySet<string> => new Set([...store.current.expanded, ...folderPath(folders, folderId).map((folder) => folder.id)]);
+
+function showFolder(target: string | null): void {
+  const folderId = realId(target);
+  store.set({ folderId, noteId: null, expanded: expandedTo(openContent(store.current).folders, folderId) });
+}
+
+function showNote(note: Note, editing: boolean): void {
+  const { contents, recent } = store.current;
+  if (store.current.vaultId !== note.shareId) rememberVault(note.shareId);
+  store.set({
+    vaultId: note.shareId,
+    noteId: note.id,
+    folderId: note.folderId,
+    editing,
+    selected: NOTHING_SELECTED,
+    expanded: expandedTo(contents[note.shareId]?.folders ?? [], note.folderId),
+    recent: [note.id, ...recent.filter((id) => id !== note.id)].slice(0, MAX_RECENT),
+  });
+  if (store.current.files[note.id] === "failed") forgetFiles(note.id);
+}
+
+function forgetFiles(id: string): void {
+  const { [id]: _, ...files } = store.current.files;
+  store.set({ files });
+}
+
+/** Reads the list of the open note's files when it is not known. */
+function loadFiles(note: Note): void {
+  if (!note.hasFiles || !note.itemId || store.current.files[note.id] !== undefined) return;
+  const setFiles = (files: (typeof store.current.files)[string]): void => store.set({ files: { ...store.current.files, [note.id]: files } });
+  setFiles("loading");
+  void listAttachments(note.shareId, note.itemId).then(setFiles, () => setFiles("failed"));
+}
+
+/** Opens an empty note. Proton gets it when something is written in it. */
+function writeNote(title: string, target: string | null): void {
+  const folderId = realId(target);
+  const { vaultId } = store.current;
+  if (!vaultId) return;
+  const now = new Date().toISOString();
+  const note: Note = { id: crypto.randomUUID(), itemId: null, shareId: vaultId, folderId, title, text: "", fields: [], hasFiles: false, local: "draft", created: now, modified: now };
+  setNotes(vaultId, (notes) => [note, ...notes]);
+  showNote(note, true);
+  app.startWriting();
+}
+
+/** The note as Proton has it, saved first when it is not there yet: only then can something be added to it. */
+async function savedNote(id: string): Promise<Note & { itemId: string }> {
+  app.commit();
+  const note = findNote(store.current, id);
+  if (note?.local === "draft") actions.changeNote(id, { title: TEXT.untitled });
+  await saves.flush(id);
+  const now = findNote(store.current, id);
+  if (!now?.itemId) throw new Error(TEXT.saveFailed);
+  return { ...now, itemId: now.itemId };
+}
+
+const actions: ConstructorParameters<typeof App>[1] = {
+  signIn() {
+    store.set({ signingIn: true });
+    void signIn().then(
+      (ok) => (ok ? connect() : store.set({ signingIn: false })),
+      (error) => store.set({ phase: "error", signingIn: false, error: message(error) }),
+    );
+  },
+  giveUpSignIn: () => void giveUpSignIn(),
+  async signOut() {
+    app.stopAsking();
+    app.commit();
+    await saveAll();
+    await backgroundDone();
+    if (countUnsaved(store.current)) throw new Error(TEXT.signOutUnsaved);
+    await signOut();
+    await forgetKept();
+    await setKey("");
+    changeSettings({ account: null, vault: null, recentVaults: [] });
+    location.reload();
+  },
+  reload() {
+    const { phase, vaultId, noteId, offline } = store.current;
+    if (noteId) forgetFiles(noteId);
+    if (phase !== "ready" || offline) void connect();
+    else if (vaultId) void readVault(vaultId).then(saveAll);
+  },
+  chooseVault() {
+    leaveNote();
+    changeSettings({ vault: null });
+    store.set({ vaultId: null, folderId: null, noteId: null, selected: NOTHING_SELECTED, error: "" });
+  },
+  openVault(id) {
+    leaveNote();
+    const shareId = realId(id);
+    if (store.current.vaultId === shareId) showFolder(null);
+    else void showVault(shareId);
+  },
+  createVault: (name) => actions.openVault(addVault(name)),
+  renameVault(id, name) {
+    const shareId = realId(id);
+    nameVault(shareId, name);
+    actions.retryPlace(shareId);
+  },
+  dropVault(id) {
+    for (const note of store.current.contents[id]?.notes ?? []) saves.forget(note.id);
+    dropVault(id);
+  },
+  openFolder(folderId) {
+    leaveNote();
+    showFolder(folderId);
+  },
+  toggleFolder(id) {
+    const folderId = realId(id);
+    const expanded = new Set(store.current.expanded);
+    if (!expanded.delete(folderId)) expanded.add(folderId);
+    store.set({ expanded });
+  },
+  createFolder(parentId, name) {
+    const { vaultId, expanded } = store.current;
+    if (!vaultId) return;
+    addFolder(vaultId, parentId, name);
+    if (parentId) store.set({ expanded: new Set([...expanded, realId(parentId)]) });
+  },
+  renameFolder: nameFolder,
+  moveFolder(id, parentId) {
+    moveFolder(id, parentId);
+    store.set({ expanded: expandedTo(openContent(store.current).folders, realId(parentId)) });
+  },
+  deleteFolder(target) {
+    const id = realId(target);
+    const { notes, folders } = openContent(store.current);
+    if (notes.some((note) => note.folderId === id) || folders.some((folder) => folder.parentId === id)) {
+      notify("error", TEXT.folderNotEmpty);
+      return;
+    }
+    if (store.current.folderId === id) store.set({ folderId: findFolder(id)?.folder.parentId ?? null });
+    dropFolder(id);
+  },
+  retryPlace: (id) => void retryPlace(realId(id)).then((isMade) => (isMade ? saveNotes() : undefined)),
+  select: (ids) => store.set({ selected: new Set(ids) }),
+  openNote(id) {
+    if (store.current.noteId === id) return;
+    leaveNote();
+    const note = findNote(store.current, id);
+    if (note) showNote(note, false);
+  },
+  back() {
+    const { vaultId, noteId } = store.current;
+    if (!vaultId) return;
+    if (noteId) actions.openFolder(openNote(store.current)?.folderId ?? null);
+    else if (openPath(store.current).length) actions.openFolder(openPath(store.current).at(-2)?.id ?? null);
+    else actions.chooseVault();
+  },
+  newNote(folderId = store.current.folderId) {
+    if (!isRead(store.current)) return;
+    leaveNote();
+    writeNote("", folderId);
+  },
+  noteFrom(text) {
+    if (!isRead(store.current)) return;
+    leaveNote();
+    writeNote("", store.current.folderId);
+    const { noteId } = store.current;
+    if (noteId) actions.changeNote(noteId, { text });
+  },
+  dailyNote() {
+    if (!isRead(store.current)) return;
+    leaveNote();
+    const title = dailyTitle(new Date());
+    const today = openContent(store.current).notes.find((note) => note.title.trim() === title);
+    if (!today) {
+      writeNote(title, store.current.folderId);
+      return;
+    }
+    showNote(today, true);
+    app.startWriting();
+  },
+  setEditing(on) {
+    if (!on) app.commit();
+    if (store.current.noteId && store.current.editing !== on) store.set({ editing: on });
+  },
+  changeNote(id, change) {
+    const note = findNote(store.current, id);
+    if (!note || ((change.title ?? note.title) === note.title && (change.text ?? note.text) === note.text)) return;
+    patchNote(id, { ...change, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
+    saves.touch(id);
+  },
+  moveNotes(ids, target) {
+    const folderId = realId(target);
+    const moved = ids.filter((id) => (findNote(store.current, id) ?? { folderId }).folderId !== folderId);
+    putInFolder(moved, folderId);
+    const { noteId } = store.current;
+    const { folders } = openContent(store.current);
+    store.set({ selected: NOTHING_SELECTED, expanded: expandedTo(folders, folderId), ...(noteId && moved.includes(noteId) ? { folderId } : {}) });
+  },
+  trash(ids, lossy) {
+    const { noteId } = store.current;
+    if (noteId && ids.includes(noteId)) {
+      app.commit();
+      store.set({ noteId: null });
+    }
+    store.set({ selected: NOTHING_SELECTED });
+    void trashNotes(ids, lossy);
+  },
+  async addField(id, kind, name, value) {
+    const { shareId, itemId } = await savedNote(id);
+    await saves.after(id, () => addField(shareId, itemId, kind, name, value));
+    await readAgain(shareId);
+  },
+  pickFile,
+  async attach(id, fileId, name) {
+    try {
+      const { shareId, itemId } = await savedNote(id);
+      await busy(TEXT.attaching, () => saves.after(id, () => attachFile(shareId, itemId, fileId, name)));
+      forgetFiles(id);
+      await readAgain(shareId);
+      notify("ok", TEXT.attached);
+    } catch (error) {
+      notify("error", `${TEXT.attachFailed} ${message(error)}`);
+      throw error;
+    }
+  },
+  readFile: ({ shareId, itemId }, file) => (itemId ? readFile(shareId, itemId, file.id) : Promise.reject(new Error(TEXT.saveFailed))),
+  saveFile({ shareId, itemId }, file: Attachment) {
+    if (!itemId) return;
+    void busy(TEXT.savingFile, () => saveFile(shareId, itemId, file)).then(
+      (isSaved) => isSaved && notify("ok", TEXT.fileSaved),
+      (error) => notify("error", message(error)),
+    );
+  },
+  changeLanguage(language) {
+    app.commit();
+    void keepNow().then((isKept) => {
+      if (!isKept && countUnsaved(store.current)) {
+        notify("error", `${TEXT.keepFailed} ${store.current.keepError}`);
+        return;
+      }
+      changeSettings({ language });
+      location.reload();
+    });
+  },
+  redraw: () => store.set({}),
+  copy(text) {
+    void navigator.clipboard.writeText(text).then(
+      () => notify("ok", TEXT.copied),
+      (error) => notify("error", message(error)),
+    );
+  },
+  copySecret(text) {
+    void copySecret(text).then(
+      () => notify("ok", TEXT.secretCopied),
+      (error) => notify("error", message(error)),
+    );
+  },
+};
+
+applyTheme();
+document.documentElement.classList.toggle("is-phone", isPhone);
+document.documentElement.lang = settings().language;
+const app = new App(document.querySelector<HTMLElement>("#app")!, actions);
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "hidden") {
+    if (isPhone) catchUp();
+    return;
+  }
+  app.commit();
+  void keepNow();
+  void saves.flushAll();
+});
+
+followLook();
+void followBack(() => app.stepBack());
+if (inApp() && !isPhone) {
+  windowControls.beforeClose(async () => {
+    app.commit();
+    const isKept = await keepNow();
+    await Promise.race([Promise.all([saves.flushAll(), backgroundDone()]), new Promise((resolve) => setTimeout(resolve, isKept && !store.current.changing.size ? CLOSE_WAIT_MS.kept : CLOSE_WAIT_MS.lost))]);
+    const isSafe = (await keepNow()) || !countUnsaved(store.current);
+    const close = isSafe || closeRefused;
+    closeRefused = !isSafe;
+    if (!close) notify("error", TEXT.closeUnsaved);
+    return close;
+  });
+}
+
+store.subscribe((state) => app.render(state));
+store.subscribe(() =>
+  queueMicrotask(() => {
+    const note = openNote(store.current);
+    if (note) loadFiles(note);
+  }),
+);
+watchConnection();
+void readKeyState();
+void start();

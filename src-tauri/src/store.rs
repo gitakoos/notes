@@ -1,0 +1,175 @@
+//! What the app keeps on this device (unsaved notes, the last reading), encrypted: on Windows with the key of the account
+//! (DPAPI), on Android with a key the phone's key store seals. Another account or device cannot read it.
+
+use std::fs;
+use std::io::Write;
+use std::path::Path;
+
+#[cfg(windows)]
+mod sealing {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB};
+
+    fn blob(data: &[u8]) -> Result<CRYPT_INTEGER_BLOB, String> {
+        Ok(CRYPT_INTEGER_BLOB { cbData: u32::try_from(data.len()).map_err(|_| "too much data")?, pbData: data.as_ptr().cast_mut() })
+    }
+
+    /// Copies the bytes Windows returned, then wipes and frees its buffer.
+    fn take(out: CRYPT_INTEGER_BLOB) -> Vec<u8> {
+        // SAFETY: after a successful call `out` holds a LocalAlloc buffer of `cbData` bytes that is ours to free.
+        unsafe {
+            let bytes = std::slice::from_raw_parts_mut(out.pbData, out.cbData as usize);
+            let copy = bytes.to_vec();
+            bytes.fill(0);
+            LocalFree(out.pbData.cast());
+            copy
+        }
+    }
+
+    pub fn seal(data: &[u8]) -> Result<Vec<u8>, String> {
+        let input = blob(data)?;
+        let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: null_mut() };
+        // SAFETY: `input` points at `data`, which outlives the call and is only read.
+        let ok = unsafe { CryptProtectData(&input, null(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) };
+        if ok == 0 { Err("the data could not be encrypted".into()) } else { Ok(take(out)) }
+    }
+
+    pub fn open(data: &[u8]) -> Result<Vec<u8>, String> {
+        let input = blob(data)?;
+        let mut out = CRYPT_INTEGER_BLOB { cbData: 0, pbData: null_mut() };
+        // SAFETY: as in `seal`.
+        let ok = unsafe { CryptUnprotectData(&input, null_mut(), null(), null(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut out) };
+        if ok == 0 { Err("the kept data could not be read".into()) } else { Ok(take(out)) }
+    }
+}
+
+#[cfg(target_os = "android")]
+mod sealing {
+    use aes_gcm::aead::{Aead, Generate, Key, Nonce};
+    use aes_gcm::{Aes256Gcm, KeyInit};
+
+    const NONCE_BYTES: usize = 12;
+
+    fn cipher() -> Result<Aes256Gcm, String> {
+        let hex = &crate::phone::keys()?.store;
+        let bytes = (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16)).collect::<Result<Vec<u8>, _>>().map_err(|e| e.to_string())?;
+        Ok(Aes256Gcm::new(&Key::<Aes256Gcm>::try_from(bytes.as_slice()).map_err(|_| "the keys of the phone are damaged")?))
+    }
+
+    pub fn seal(data: &[u8]) -> Result<Vec<u8>, String> {
+        let nonce = Nonce::<Aes256Gcm>::generate();
+        let sealed = cipher()?.encrypt(&nonce, data).map_err(|_| "the data could not be encrypted")?;
+        Ok([nonce.as_slice(), &sealed].concat())
+    }
+
+    pub fn open(data: &[u8]) -> Result<Vec<u8>, String> {
+        let unreadable = "the kept data could not be read";
+        let (nonce, sealed) = data.split_at_checked(NONCE_BYTES).ok_or(unreadable)?;
+        let nonce = Nonce::<Aes256Gcm>::try_from(nonce).map_err(|_| unreadable)?;
+        cipher()?.decrypt(&nonce, sealed).map_err(|_| unreadable.into())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "android")))]
+mod sealing {
+    pub fn seal(_data: &[u8]) -> Result<Vec<u8>, String> {
+        Err("no encrypted storage on this system".into())
+    }
+
+    pub fn open(_data: &[u8]) -> Result<Vec<u8>, String> {
+        Err("no encrypted storage on this system".into())
+    }
+}
+
+/// Writes the text next to the file first, so a crash leaves the old or the new one, never a half.
+pub fn write(file: &Path, text: &str) -> Result<(), String> {
+    let sealed = sealing::seal(text.as_bytes())?;
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    }
+    let fresh = file.with_extension("new");
+    let mut out = fs::File::create(&fresh).map_err(|e| e.to_string())?;
+    out.write_all(&sealed).and_then(|()| out.sync_all()).map_err(|e| e.to_string())?;
+    drop(out);
+    fs::rename(&fresh, file).map_err(|e| e.to_string())
+}
+
+/// The text kept in a file, or `None` without one.
+pub fn read(file: &Path) -> Result<Option<String>, String> {
+    if !file.exists() {
+        return Ok(None);
+    }
+    let sealed = fs::read(file).map_err(|e| e.to_string())?;
+    let bytes = sealing::open(&sealed)?;
+    String::from_utf8(bytes).map(Some).map_err(|e| e.to_string())
+}
+
+/// Renames a file that cannot be used, so that nothing overwrites it or an earlier one set aside.
+pub fn set_aside(file: &Path) -> Result<(), String> {
+    let free = (1..).map(|n| file.with_extension(format!("unreadable-{n}"))).find(|path| !path.exists());
+    free.map_or(Ok(()), |path| fs::rename(file, path).map_err(|e| e.to_string()))
+}
+
+pub fn clear(file: &Path) -> Result<(), String> {
+    if file.exists() { fs::remove_file(file).map_err(|e| e.to_string()) } else { Ok(()) }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn file(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("passnotes-test-{}-{name}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder.join("store.bin")
+    }
+
+    #[test]
+    fn gives_back_what_was_written() {
+        let file = file("round");
+        write(&file, "régi").unwrap();
+        write(&file, "árvíz\nkettő").unwrap();
+        assert_eq!(read(&file).unwrap().as_deref(), Some("árvíz\nkettő"));
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_text_is_not_readable_in_the_file() {
+        let file = file("sealed");
+        write(&file, "nagyon titkos szöveg").unwrap();
+        let bytes = fs::read(&file).unwrap();
+        assert!(!bytes.windows(6).any(|part| part == b"titkos"));
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_kept_without_a_file() {
+        let file = file("none");
+        assert_eq!(read(&file).unwrap(), None);
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_file_is_an_error_and_stays() {
+        let file = file("damaged");
+        fs::write(&file, b"garbage").unwrap();
+        assert!(read(&file).is_err());
+        assert!(file.exists());
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn files_set_aside_do_not_replace_each_other() {
+        let file = file("aside");
+        fs::write(&file, b"one").unwrap();
+        set_aside(&file).unwrap();
+        fs::write(&file, b"two").unwrap();
+        set_aside(&file).unwrap();
+        assert!(!file.exists());
+        assert_eq!(fs::read(file.with_extension("unreadable-1")).unwrap(), b"one");
+        assert_eq!(fs::read(file.with_extension("unreadable-2")).unwrap(), b"two");
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+}

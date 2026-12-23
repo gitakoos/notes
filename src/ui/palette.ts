@@ -1,0 +1,162 @@
+import { ICONS } from "../icons";
+import type { Note } from "../pass/model";
+import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, type Snippet } from "../pass/search";
+import { folderPath } from "../pass/tree";
+import { settings } from "../settings";
+import { allNotes, findNote, isRead, openNote, type AppState } from "../state";
+import { TEXT } from "../text";
+import { findVaults, likelyVaults } from "../vaults";
+import type { Actions } from "./actions";
+import { openDialog } from "./dialog";
+import { button, el, icon, nameTile } from "./dom";
+import type { ContextMenu, MenuItem } from "./popover";
+import { menuTool } from "./tool";
+
+/** How many of a kind are shown, and how many more a click on "more" adds. */
+const STEP = 20;
+const MAX_RECENT = 6;
+const MAX_VAULTS = 5;
+/** Places listed in the open note; with more than this the word is too common to look through. */
+const MAX_HITS = 200;
+
+/** Where the search looks: everywhere, only in titles, only in texts, or in the open note. */
+export type Scope = "all" | "title" | "text" | "note";
+
+/** The search over the window: without a word the last notes, the new notes and the vaults, with one what has it, the titles first. */
+export function openPalette(state: AppState, actions: Actions, menu: ContextMenu, firstScope: Scope, reveal: (range: Range) => void): void {
+  const open = openNote(state);
+  const scopes: { scope: Scope; label: string; ask: string }[] = [
+    { scope: "all", label: TEXT.scopeAll, ask: TEXT.searchAll },
+    { scope: "title", label: TEXT.scopeTitle, ask: TEXT.searchTitles },
+    { scope: "text", label: TEXT.scopeText, ask: TEXT.searchTexts },
+    ...(open ? [{ scope: "note" as const, label: TEXT.scopeNote, ask: TEXT.searchNote }] : []),
+  ];
+  let scope = firstScope;
+  let current = 0;
+  /** How many rows each group shows. */
+  let limits: Record<string, number> = {};
+  const input = el("input", "palette-input");
+  input.type = "search";
+  const results = el("div", "choices");
+
+  const run = (action: () => void) => (): void => {
+    dialog.close();
+    action();
+  };
+  const row = (lead: HTMLElement | null, name: HTMLElement | string, detail: HTMLElement | string, action: () => void): HTMLButtonElement => {
+    const b = button("choice", [lead, typeof name === "string" ? el("span", "choice-name", [name]) : name, typeof detail === "string" ? el("span", "choice-detail", [detail]) : detail], action);
+    b.tabIndex = -1;
+    return b;
+  };
+  const shown = ({ before, hit, after }: Snippet): HTMLElement => el("span", "choice-text", [before, el("mark", "", [hit]), after]);
+  const vaultName = (shareId: string): string => state.vaults.find((vault) => vault.shareId === shareId)?.name ?? "";
+  const placeOf = (note: Note): string => [vaultName(note.shareId), ...folderPath(state.contents[note.shareId]?.folders ?? [], note.folderId).map((folder) => folder.name)].join(" › ");
+
+  const noteRow = (note: Note): HTMLElement => row(icon(ICONS.note), note.title || TEXT.untitled, placeOf(note), run(() => actions.openNote(note.id)));
+  const textRow = (note: Note): HTMLElement => {
+    const snippet = snippetOf(note, input.value);
+    const name = el("span", "choice-two", [el("span", "choice-name", [note.title || TEXT.untitled]), snippet && shown(snippet)]);
+    const b = row(
+      icon(ICONS.note),
+      name,
+      placeOf(note),
+      run(() => {
+        actions.openNote(note.id);
+        const range = snippet && findRanges(note.text, snippet.hit)[0];
+        if (range) reveal(range);
+      }),
+    );
+    b.classList.add("is-tall");
+    return b;
+  };
+  const vaultRow = (vault: AppState["vaults"][number]): HTMLElement => row(nameTile(vault.name), vault.name, "", run(() => actions.openVault(vault.shareId)));
+
+  const group = <T>(title: string, items: readonly T[], toRow: (item: T) => HTMLElement, step = STEP): HTMLElement[] => {
+    if (!items.length) return [];
+    const limit = limits[title] ?? step;
+    const left = items.length - limit;
+    const more = (): void => {
+      limits = { ...limits, [title]: limit + STEP };
+      const at = current;
+      draw();
+      point(at);
+    };
+    return [el("h2", "group-name", [title]), ...items.slice(0, limit).map(toRow), ...(left > 0 ? [row(null, `${TEXT.showMore} (${left})`, "", more)] : [])];
+  };
+
+  const start = (): HTMLElement[] => {
+    if (scope === "note") return [];
+    const recent = state.recent.map((id) => findNote(state, id)).filter((note) => note !== undefined);
+    const write = isRead(state) ? [row(icon(ICONS.noteAdd), TEXT.newNote, el("kbd", "", ["Ctrl+N"]), run(() => actions.newNote())), row(icon(ICONS.today), TEXT.dailyNote, el("kbd", "", ["Ctrl+D"]), run(() => actions.dailyNote()))] : [];
+    return [
+      ...write,
+      ...group(TEXT.recent, recent.slice(0, MAX_RECENT), noteRow),
+      ...group(TEXT.vaults, likelyVaults(state, settings().recentVaults, MAX_VAULTS), vaultRow),
+      ...(state.vaults.length > MAX_VAULTS ? [row(icon(ICONS.vaults), TEXT.allVaults, String(state.vaults.length), run(() => actions.chooseVault()))] : []),
+    ];
+  };
+  const found = (query: string): HTMLElement[] => {
+    if (scope === "note" && open) return findInNote(open.text, query).slice(0, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
+    const notes = allNotes(state).sort((a, b) => Number(b.shareId === state.vaultId) - Number(a.shareId === state.vaultId));
+    if (scope === "text") return group(TEXT.inText, findInTexts(notes, query), textRow);
+    const { inTitle, inText } = findNotes(notes, query);
+    const titles = group(TEXT.inTitle, inTitle, noteRow);
+    return scope === "title" ? titles : [...titles, ...group(TEXT.vaults, findVaults(state.vaults, query), vaultRow, MAX_VAULTS), ...group(TEXT.inText, inText, textRow)];
+  };
+
+  const choices = (): HTMLElement[] => [...results.querySelectorAll<HTMLElement>(".choice")];
+  const point = (index: number): void => {
+    const rows = choices();
+    current = Math.max(0, Math.min(index, rows.length - 1));
+    rows.forEach((node, at) => node.classList.toggle("is-current", at === current));
+    rows[current]?.scrollIntoView({ block: "nearest" });
+  };
+  const draw = (): void => {
+    const query = input.value;
+    const rows = query.trim() ? found(query) : start();
+    const top = results.scrollTop;
+    results.replaceChildren(...(rows.length || !query.trim() ? rows : [el("p", "hint", [TEXT.noMatch])]));
+    results.scrollTop = top;
+  };
+  const drawFromTop = (): void => {
+    limits = {};
+    draw();
+    results.scrollTop = 0;
+    point(0);
+  };
+
+  const where = el("div");
+  const choose = (value: Scope): void => {
+    scope = value;
+    const { label, ask } = scopes.find((s) => s.scope === value)!;
+    const items = (): MenuItem[] => scopes.map((s) => ({ label: s.label, checked: s.scope === value, run: () => choose(s.scope) }));
+    const tool = menuTool(menu, `${TEXT.filter} (Tab)`, ICONS.filter, items, value === "all" ? "" : label);
+    tool.tabIndex = -1;
+    tool.addEventListener("mousedown", (event) => event.preventDefault());
+    where.replaceChildren(tool);
+    input.placeholder = ask;
+    input.setAttribute("aria-label", ask);
+    drawFromTop();
+    input.focus();
+  };
+
+  input.addEventListener("input", drawFromTop);
+  input.addEventListener("keydown", (event) => {
+    const isCtrl = event.ctrlKey && !event.altKey && !event.shiftKey;
+    if (event.key === "Escape" && !menu.isOpen) dialog.close();
+    else if (event.key === "Escape") menu.hide();
+    else if (isCtrl && event.key.toLowerCase() === "f") choose(open ? "note" : "all");
+    else if (isCtrl && event.key.toLowerCase() === "k") choose("all");
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") point(current + (event.key === "ArrowDown" ? 1 : -1));
+    else if (event.key === "Enter") choices()[current]?.click();
+    else if (event.key === "Tab") choose(scopes[(scopes.findIndex((s) => s.scope === scope) + (event.shiftKey ? scopes.length - 1 : 1)) % scopes.length]!.scope);
+    else return;
+    event.preventDefault();
+  });
+  results.addEventListener("mousemove", (event) => {
+    const at = choices().indexOf((event.target as HTMLElement).closest<HTMLElement>(".choice")!);
+    if (at >= 0 && at !== current) point(at);
+  });
+  const dialog = openDialog("palette", [el("label", "palette-head", [icon(ICONS.search), input, where]), results]);
+  choose(firstScope);
+}

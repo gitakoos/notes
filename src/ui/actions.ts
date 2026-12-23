@@ -1,0 +1,56 @@
+import type { PickedFile } from "../pass/api";
+import type { Attachment, FieldKind, Note } from "../pass/model";
+import type { Language } from "../settings";
+
+/** What the window can ask for; `src/main.ts` does it. The ones that give a promise fail with a message for the screen. */
+export interface Actions {
+  signIn(): void;
+  giveUpSignIn(): void;
+  signOut(): Promise<void>;
+  reload(): void;
+  chooseVault(): void;
+  openVault(shareId: string): void;
+  /** Makes a vault, shown and opened at once. */
+  createVault(name: string): void;
+  /** Gives a vault Proton refused another name and tries it again. */
+  renameVault(shareId: string, name: string): void;
+  /** Takes a vault Proton refused off this computer, with everything in it. */
+  dropVault(shareId: string): void;
+  openFolder(folderId: string | null): void;
+  toggleFolder(folderId: string): void;
+  createFolder(parentId: string | null, name: string): void;
+  renameFolder(folderId: string, name: string): void;
+  /** Puts a folder with everything in it into another one, or at the top of the vault. */
+  moveFolder(folderId: string, parentId: string | null): void;
+  deleteFolder(folderId: string): void;
+  /** Tries a vault or folder Proton refused again. */
+  retryPlace(id: string): void;
+  /** Selects these notes in the sidebar, and only these. */
+  select(ids: readonly string[]): void;
+  openNote(id: string): void;
+  /** One step up: from the note to its folder, from the folder to the one above, from the vault to the vaults. */
+  back(): void;
+  newNote(folderId?: string | null): void;
+  /** Makes a new note with this text in the open folder. */
+  noteFrom(text: string): void;
+  dailyNote(): void;
+  setEditing(on: boolean): void;
+  changeNote(id: string, change: { title?: string; text?: string }): void;
+  moveNotes(ids: readonly string[], folderId: string | null): void;
+  /** Moves notes to the trash; `lossy` when changes that cannot be saved may be lost. */
+  trash(ids: readonly string[], lossy?: boolean): void;
+  addField(id: string, kind: FieldKind, name: string, value: string): Promise<void>;
+  /** Asks for a file to attach; null when nothing was chosen. */
+  pickFile(): Promise<PickedFile | null>;
+  /** Attaches the file chosen last, under this name. */
+  attach(id: string, fileId: number, name: string): Promise<void>;
+  readFile(note: Note, file: Attachment): Promise<Uint8Array<ArrayBuffer>>;
+  saveFile(note: Note, file: Attachment): void;
+  copy(text: string): void;
+  /** Copies a hidden value or a code, which does not stay on the clipboard. */
+  copySecret(text: string): void;
+  /** Draws the window again after a setting changed. */
+  redraw(): void;
+  /** Loads the window again in another language, unless something unsaved could be lost by it. */
+  changeLanguage(language: Language): void;
+}

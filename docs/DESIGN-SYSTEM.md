@@ -1,0 +1,135 @@
+# Design system
+
+A quiet notes window: grey frame, one panel, no colour except the highlighter. Every value is a token in `src/styles/tokens.css`; `src/styles/app.css` uses only those (except 1 to 3 px lines and offsets).
+
+## Principles
+
+1. **One thing at a time.** The panel shows the vaults, a folder or a note. The way there is always written above it.
+2. **No decoration.** Greys are neutral, without a tint. Colour means something: yellow is what the user highlighted or searched for, red is an error or something Proton refused.
+3. **Flat.** Lines separate, not boxes: under the vault, the actions and the path, above the bottom bar, between fields. Nothing is a card. Actions are plain icons or an icon with a word; only the one main button of a dialog is filled.
+4. **Reading and writing look the same.** One view shows the text in both; while writing, only the mark or line at the cursor shows its signs. One button shows the mode that is on: the book or the pencil.
+5. **Soft but readable.** No pure black or white. Text is at least 4.5:1 on its background, in dark and light.
+6. **Small, thin icons.** Lucide outlines (ISC), 18 px with a 1.75 line: columns are centred with `round()`, popups are placed on screen pixels. The window's own buttons are one pixel lines, 10 px, the maximize one a square with sharp corners, as in Windows.
+7. **Values can be clicked.** A hidden value shows itself, a one-time code copies itself. The icons beside them do the same.
+8. **In place, not in a popup.** A name is typed where it will stand: a new vault, a new folder, a rename, a new field, and the yes to trashing several notes. A dialog is only for signing out, the settings, an attached file and the yes to deleting something. Everything that deletes asks first, except for an empty new note.
+9. **At once.** What is made, renamed, moved or deleted shows right away, and Proton gets it in the background. A small dot is all that tells it is on its way; a red one that it was refused.
+10. **Long lists stay short.** Five vaults in the sidebar's list, 60 notes of a folder, 20 results of a kind, then "more". The vault page has a search.
+11. **One family with Photos for Proton.** Tools, menus, fields and dialogs have the shapes of its desktop app, in this app's neutral greys: a page starts with its name and what is in it, its tools at the right; filter and sort are each an icon with a small arrow and a menu, with a dot before the chosen one.
+
+## Colour (roles)
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| `--bg` | `#171717` | `#ececec` | frame, sidebar, code blocks |
+| `--surface` | `#1f1f1f` | `#fafafa` | the panel |
+| `--menu`, `--menu-line` | `#2a2a2a`, white 10 % | `#ffffff`, black 10 % | popups, dialogs, the open bottom bar |
+| `--fg` | `#d6d6d6` | `#2c2c2c` | text |
+| `--fg-dim` | `#a6a6a6` | `#565656` | secondary text, icons |
+| `--fg-mute` | `#939393` | `#696969` | placeholders, previews, times |
+| `--fg-faint` | `#6f6f6f` | `#949494` | the shortcuts in the sidebar until the pointer is over them |
+| `--line`, `--line-soft` | white 24 %, 10 % | black 26 %, 9 % | scrollbar; dividers, keys, the current row |
+| `--hover` | white 6 % | black 5 % | under the pointer |
+| `--strong`, `--on-strong` | `#d6d6d6`, `#171717` | `#2c2c2c`, `#fafafa` | the main button of a dialog |
+| `--mark`, `--mark-ink` | `#ecd07f`, `#262008` | same | highlighted text |
+| `--error` | `#f2998a` | `#b93822` | errors, the dot of what was refused |
+| `--selection` | white 20 % | black 16 % | selected text |
+
+The theme follows Windows, or the choice in the settings (`data-theme` on the root).
+
+## Type
+
+Segoe UI Variable Text, then the system font; code and codes in Cascadia Mono.
+
+| Token | px | Used for |
+|---|---|---|
+| `--text-key` | 12 | keyboard shortcuts |
+| `--text-xs` | 13 | dates, counts, field names |
+| `--text-sm` | 15 | sidebar, path, lists, menus, buttons |
+| `--text-base` | 16 | the open vault, fields to type in |
+| `--text-body` | 17 | the note's text |
+| `--text-head` | 20 | one-time codes, dialog titles |
+| `--text-title` | 26 | titles |
+
+Weights: 450 text, 550 buttons and names, 650 titles and bold. Lighter than 450 looks thin on the dark grey.
+
+## Space and sizes
+
+Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px and `--viewer-rest` 224 px (an attached file and what is around it). The smallest window is 720 × 480.
+
+## Layout
+
+```
+┌───────────────────────────────────────────────── ─ □ ✕ ┐
+│ PassNotes                                              │
+├──────────────────┬─────────────────────────────────────┤
+│ Work ⌄           │ ← ≡ › Work › Linux › Title     mode … │
+│──────────────────│─────────────────────────────────────│
+│ Search     Ctrl+K│   Title                             │
+│ New note   Ctrl+N│   Text of the note                  │
+│ Today's note  …+D│   ───────────────────────────────   │
+│ Lumo …       …+J │                                     │
+│──────────────────│   extra fields, attached files      │
+│ Notes          + │   + Add                             │
+│ ⌄ Linux          │                                     │
+│    Title       · │                                     │
+│──────────────────│                                     │
+│ Everything saved⚙│                                     │
+└──────────────────┴─────────────────────────────────────┘
+```
+
+Without an open vault the whole window is the vault page: title and number with sort and filter at the right, search and "new vault", then the vaults.
+
+## Components
+
+| Component | Class | Notes |
+|---|---|---|
+| Head of a page | `.page-head`, `.page-count`, `.tool` | name, number of folders, notes or vaults, the tools; a filter that hides something shows its name on the button |
+| Vault page | `.picker`, `.picker-head`, `.place-row`, `.tile` | the head stays while the list scrolls; first letter on a tile and the number of notes; the CLI does not give the vault's own icon and colour |
+| Vault button | `.vault-button` | the five vaults used last, "all vaults" and "new vault" right under it, as wide as the button |
+| Shortcut | `kbd` | a small key in code type, at the right of its action; in the sidebar only faint letters until the pointer is over the row |
+| Tree | `.tree-row`, `.current`, `.tree-mark` | folders first; under the pointer the quick icons show; notes and folders can be dragged onto a folder; the indent stops growing after eight levels, so the names stay readable |
+| Path | `.crumbs`, `.trail`, `.crumb` | an icon and a name for each step; when there is no room the steps in the middle go away |
+| Name typed in place | `.name-input` | Enter or leaving it takes it over, Escape does not |
+| Not in Proton yet | `.dot`, `.is-failed` | grey: on its way or waiting; red: refused, "try again" in the menu |
+| Selection | `.selected`, `.selection` | Ctrl or Shift with a click; the bar above the bottom bar moves, trashes or clears it |
+| Read / write | `.note-tools` | one button with the icon of the mode that is on |
+| Folder content | `.place-row` | folder with its number of notes; note with its date, and with its start when the setting is on |
+| Note | `.note-title`, `.note-body` | a double click starts writing, Escape stops it |
+| Extra field, files | `.field-card`, `.file-row` | a line above, small name |
+| Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
+| Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, settings and sign-out |
+| Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note |
+| Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
+| Attached file | `.dialog-file`, `.viewer` | name and size, then the picture, PDF, text, sound or video itself; close and "save as"; a kind it cannot show has only the words and the buttons |
+| Right-click menu | `.context-menu` | icon, words, key |
+| Format bar | `.format-bar` | over text selected with the mouse, wherever the button is let go; never over the sidebar |
+| Assistant's window | `.ask-window` | bottom right over the panel, not a dialog, so the note stays usable; name, where the question goes, larger, close; its top left corner pulls it larger. The answers have plain icons: replace the selection, insert, new note, copy |
+| Question box | `.ask-box`, `.ask-chip` | one line that grows, attach and send at its right; what goes with the question stands above it as chips that can be taken off |
+| Assistant in a note | `.ask-pill`, `.ask-name` | where `@lumo` was typed: the name as a filled pill, the question box beside it, the answer growing under it until it takes the pill's place |
+| Files held over the window | `.is-files` | a dashed line inside what takes them |
+| Toast | `.toast`, `.toast-error`, `.toast-busy` | 3.5 s, bottom centre; a file on its way stays until it is done |
+| Loading | `.skeleton` | rows, never the word |
+
+## On a phone
+
+`html.is-phone`: Android, or a window under 40 rem wide. The same colours, type and shapes; only sizes and places change.
+
+- What is tapped is 48 px (`--row`, `--tool`, `--button`), a row with a preview 64 px, icons 20 px. The values are in `tokens.css` under `:root.is-phone`.
+- One column on `--bg`, without title bar, sidebar, panel corners, scrollbars or `kbd`.
+- The bar at the bottom (`--phone-bar`, 64 px) has an icon over a small label for each tool, all the same grey. It is hidden in a note.
+- Menus are sheets from the bottom with `--radius-panel` on top and `--backdrop` behind. The format bar is as wide as the screen and stands on the keyboard.
+- Rows show only "…"; the assistant fills the screen.
+
+## Marks in the text
+
+Kept as plain characters: `==highlight==`, `**bold**`, `*italic*`, `<u>underline</u>`, `~~strike~~`, `` `code` ``, a fenced code block, `> quote`, `- list`, `1. list`, two spaces of indent. Applied from the format bar, the right-click menu or Ctrl+H, B, I, U; applied again they come off. Enter goes on with a list or a quote.
+
+## Motion
+
+Only popups move (140 ms, `--ease`), the refresh icon turns while reading, skeletons shimmer. Nothing moves under `prefers-reduced-motion`.
+
+## Rules
+
+- A new value is a new token here first.
+- The assistant has no sign or colour of its own: a speech bubble from the same icon set and its name. Its row is only there when it is set up.
+- No emoji, no second icon set in the page, no second accent colour.

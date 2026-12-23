@@ -1,0 +1,414 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Folder, Note } from "../src/pass/model";
+
+const api = vi.hoisted(() => ({
+  createFolder: vi.fn(),
+  createNote: vi.fn(),
+  createVault: vi.fn(),
+  deleteFolder: vi.fn(),
+  listVaults: vi.fn(),
+  moveFolder: vi.fn(),
+  moveNote: vi.fn(),
+  readContent: vi.fn(),
+  renameFolder: vi.fn(),
+  trashNote: vi.fn(),
+  updateNote: vi.fn(),
+  localStore: {},
+  OfflineError: class OfflineError extends Error {},
+  SignedOutError: class SignedOutError extends Error {},
+}));
+vi.mock("../src/pass/api", () => api);
+
+const { store } = await import("../src/app-store");
+const { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, retryPlace, retryPlaces } = await import("../src/places");
+const { putInFolder, saveAll, saveNotes, saves, trashNotes } = await import("../src/saving");
+const { INITIAL_STATE } = await import("../src/state");
+
+const folder = (id: string, over: Partial<Folder> = {}): Folder => ({ id, name: id, parentId: null, ...over });
+const note = (id: string, over: Partial<Note> = {}): Note => ({ id, itemId: id, shareId: "v", folderId: null, title: id, text: "", fields: [], hasFiles: false, created: "", modified: "", ...over });
+const show = (folders: Folder[], notes: Note[] = []): void => store.set({ ...INITIAL_STATE, phase: "ready", vaults: [{ name: "V", shareId: "v" }], vaultId: "v", contents: { v: { folders, notes } } });
+const folders = (id = "v"): Folder[] => store.current.contents[id]!.folders;
+const theNote = (id: string): Note | undefined => store.current.contents.v!.notes.find((n) => n.id === id);
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.readContent.mockResolvedValue({ notes: [], folders: [] });
+  show([]);
+});
+
+describe("a new folder", () => {
+  it("is there at once and gets its Proton id later, with the notes in it", async () => {
+    api.createFolder.mockResolvedValue("real");
+    const id = addFolder("v", null, "Levesek");
+    expect(folders()).toMatchObject([{ id, name: "Levesek", local: "pending" }]);
+    store.set({ contents: { v: { folders: folders(), notes: [note("n", { folderId: id })] } }, folderId: id });
+    await settled();
+    expect(folders()).toMatchObject([{ id: "real", name: "Levesek" }]);
+    expect(folders()[0]?.local).toBeUndefined();
+    expect(theNote("n")?.folderId).toBe("real");
+    expect(store.current.folderId).toBe("real");
+  });
+
+  it("stays with a mark when it is refused, and can be tried again", async () => {
+    api.createFolder.mockRejectedValueOnce(new Error("refused")).mockResolvedValueOnce("real");
+    addFolder("v", null, "Levesek");
+    await settled();
+    expect(folders()[0]?.local).toBe("failed");
+    expect(store.current.toast?.kind).toBe("error");
+    await retryPlaces();
+    expect(folders()).toMatchObject([{ id: "real" }]);
+  });
+
+  it("is not made twice when the answer was lost", async () => {
+    api.createFolder.mockRejectedValueOnce(new Error("lost"));
+    addFolder("v", null, "Levesek");
+    await settled();
+    api.readContent.mockResolvedValue({ notes: [], folders: [folder("real", { name: "Levesek" })] });
+    await retryPlaces();
+    expect(api.createFolder).toHaveBeenCalledTimes(1);
+    expect(folders()).toMatchObject([{ id: "real" }]);
+  });
+
+  it("is not made twice when it was renamed after the answer was lost", async () => {
+    api.createFolder.mockRejectedValueOnce(new Error("lost"));
+    const id = addFolder("v", null, "Levesek");
+    await settled();
+    nameFolder(id, "Leves");
+    api.readContent.mockResolvedValue({ notes: [], folders: [folder("real", { name: "Levesek" })] });
+    await retryPlaces();
+    await settled();
+    expect(api.createFolder).toHaveBeenCalledTimes(1);
+    expect(api.renameFolder).toHaveBeenCalledWith("v", "real", "Leves");
+    expect(folders()).toMatchObject([{ id: "real", name: "Leves" }]);
+  });
+
+  it("can still be meant by its first id when Proton has already answered", async () => {
+    api.createFolder.mockResolvedValueOnce("outer").mockResolvedValueOnce("inner");
+    const id = addFolder("v", null, "Kint");
+    await settled();
+    store.set({ contents: { v: { folders: folders(), notes: [note("n")] } } });
+    addFolder("v", id, "Bent");
+    putInFolder(["n"], id);
+    await settled();
+    expect(folders().find((f) => f.name === "Bent")).toMatchObject({ id: "inner", parentId: "outer" });
+    expect(theNote("n")).toMatchObject({ folderId: "outer", moving: undefined });
+  });
+
+  it("waits for the folder it is in", async () => {
+    api.createFolder.mockResolvedValueOnce("outer").mockResolvedValueOnce("inner");
+    const outer = addFolder("v", null, "Kint");
+    addFolder("v", outer, "Bent");
+    await settled();
+    expect(api.createFolder.mock.calls).toEqual([
+      ["v", null, "Kint"],
+      ["v", "outer", "Bent"],
+    ]);
+  });
+
+  it("is not sent at all when it is deleted right away", async () => {
+    dropFolder(addFolder("v", null, "Levesek"));
+    await settled();
+    expect(api.createFolder).not.toHaveBeenCalled();
+  });
+
+  it("is deleted in Proton too when it is deleted here while it is made", async () => {
+    let answer: (id: string) => void = () => undefined;
+    api.createFolder.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const id = addFolder("v", null, "Levesek");
+    await settled();
+    dropFolder(id);
+    answer("real");
+    await settled();
+    expect(folders()).toEqual([]);
+    expect(api.deleteFolder).toHaveBeenCalledWith("v", "real");
+  });
+});
+
+describe("a new vault", () => {
+  it("is made first, then what was written in it", async () => {
+    api.createVault.mockResolvedValue("real-v");
+    api.createFolder.mockResolvedValue("real-f");
+    api.createNote.mockResolvedValue("real-n");
+    const id = addVault("Utazás");
+    store.set({ vaultId: id });
+    const inside = addFolder(id, null, "Róma");
+    store.set({ contents: { ...store.current.contents, [id]: { folders: folders(id), notes: [note("n", { itemId: null, shareId: id, folderId: inside, title: "Jegyek", local: "dirty" })] } } });
+    await saveAll();
+    expect(store.current.vaultId).toBe("real-v");
+    expect(api.createFolder).toHaveBeenCalledWith("real-v", null, "Róma");
+    expect(api.createNote).toHaveBeenCalledWith("real-v", "real-f", "Jegyek", "");
+    expect(store.current.contents["real-v"]?.notes).toMatchObject([{ id: "n", itemId: "real-n", folderId: "real-f" }]);
+  });
+});
+
+describe("a refused vault", () => {
+  it("can get another name and be tried again", async () => {
+    api.createVault.mockRejectedValueOnce(new Error("refused")).mockResolvedValueOnce("real-v");
+    api.listVaults.mockResolvedValue([]);
+    const id = addVault("Rossz");
+    await settled();
+    expect(store.current.vaults.find((v) => v.shareId === id)?.local).toBe("failed");
+    nameVault(id, "Jó");
+    expect(await retryPlace(id)).toBe(true);
+    expect(api.createVault).toHaveBeenLastCalledWith("Jó");
+    expect(store.current.vaults).toMatchObject([{ shareId: "real-v" }, { shareId: "v" }]);
+  });
+
+  it("can be forgotten", async () => {
+    api.createVault.mockRejectedValue(new Error("refused"));
+    const id = addVault("Rossz");
+    await settled();
+    dropVault(id);
+    expect(store.current.vaults.map((v) => v.shareId)).toEqual(["v"]);
+    expect(store.current.contents[id]).toBeUndefined();
+  });
+
+  it("keeps what was written meanwhile in the same vault read from Proton", async () => {
+    api.createVault.mockRejectedValueOnce(new Error("lost"));
+    const id = addVault("Utazás");
+    await settled();
+    store.set({
+      vaults: [...store.current.vaults, { name: "Utazás", shareId: "real-v" }],
+      contents: { ...store.current.contents, [id]: { folders: [], notes: [note("a", { itemId: null, shareId: id })] }, "real-v": { folders: [], notes: [note("b", { shareId: "real-v" })] } },
+    });
+    api.listVaults.mockResolvedValue([{ name: "Utazás", shareId: "real-v" }]);
+    await retryPlace(id);
+    expect(store.current.contents["real-v"]?.notes.map((n) => [n.id, n.shareId])).toEqual([
+      ["a", "real-v"],
+      ["b", "real-v"],
+    ]);
+    expect(store.current.vaults.map((v) => v.shareId)).toEqual(["real-v", "v"]);
+  });
+});
+
+describe("an existing folder", () => {
+  it("gets its old name back when the new one is refused", async () => {
+    show([folder("f", { name: "Régi" })]);
+    api.renameFolder.mockRejectedValue(new Error("refused"));
+    nameFolder("f", "Új");
+    expect(folders()[0]?.name).toBe("Új");
+    await settled();
+    expect(folders()[0]?.name).toBe("Régi");
+  });
+
+  it("comes back when it cannot be deleted", async () => {
+    show([folder("f")]);
+    api.deleteFolder.mockRejectedValue(new Error("the folder is not empty"));
+    dropFolder("f");
+    expect(folders()).toEqual([]);
+    await settled();
+    expect(folders()).toMatchObject([{ id: "f" }]);
+  });
+});
+
+describe("moving a folder", () => {
+  it("shows it in the other one at once and tells Proton", async () => {
+    show([folder("a"), folder("b")]);
+    moveFolder("a", "b");
+    expect(folders().find((f) => f.id === "a")?.parentId).toBe("b");
+    expect([...store.current.changing]).toEqual(["a"]);
+    await settled();
+    expect(api.moveFolder.mock.calls).toEqual([["v", "a", "b"]]);
+    expect(store.current.changing.size).toBe(0);
+  });
+
+  it("goes back where it was when it is refused", async () => {
+    show([folder("a", { parentId: "b" }), folder("b")]);
+    api.moveFolder.mockRejectedValue(new Error("refused"));
+    moveFolder("a", null);
+    await settled();
+    expect(folders().find((f) => f.id === "a")?.parentId).toBe("b");
+    expect(store.current.toast?.kind).toBe("error");
+  });
+
+  it("goes back to what Proton has when two moves are refused", async () => {
+    show([folder("a"), folder("b"), folder("c")]);
+    api.moveFolder.mockRejectedValue(new Error("refused"));
+    moveFolder("a", "b");
+    moveFolder("a", "c");
+    await settled();
+    expect(folders().find((f) => f.id === "a")?.parentId).toBeNull();
+  });
+
+  it("does nothing when it would go into itself", async () => {
+    show([folder("a"), folder("b", { parentId: "a" })]);
+    moveFolder("a", "b");
+    await settled();
+    expect(api.moveFolder).not.toHaveBeenCalled();
+    expect(folders().find((f) => f.id === "a")?.parentId).toBeNull();
+  });
+
+  it("sends moves in the order they were made", async () => {
+    show([folder("a"), folder("b", { parentId: "a" })]);
+    let answer: () => void = () => undefined;
+    api.moveFolder.mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+    moveFolder("b", null);
+    moveFolder("a", "b");
+    await settled();
+    expect(api.moveFolder.mock.calls).toEqual([["v", "b", null]]);
+    answer();
+    await settled();
+    expect(api.moveFolder.mock.calls).toEqual([
+      ["v", "b", null],
+      ["v", "a", "b"],
+    ]);
+  });
+
+  it("never leaves two folders in each other when the first move is refused", async () => {
+    show([folder("a", { parentId: "b" }), folder("b")]);
+    let answer: () => void = () => undefined;
+    api.moveFolder.mockRejectedValueOnce(new Error("refused")).mockReturnValueOnce(new Promise<void>((resolve) => (answer = resolve)));
+    moveFolder("a", null);
+    moveFolder("b", "a");
+    await settled();
+    expect(folders().map((f) => [f.id, f.parentId])).toEqual([
+      ["a", null],
+      ["b", "a"],
+    ]);
+    answer();
+    await settled();
+  });
+
+  it("is sent before the folder it left is deleted", async () => {
+    show([folder("a"), folder("b", { parentId: "a" })]);
+    let answer: () => void = () => undefined;
+    api.moveFolder.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    moveFolder("b", null);
+    dropFolder("a");
+    await settled();
+    expect(api.deleteFolder).not.toHaveBeenCalled();
+    answer();
+    await settled();
+    expect(api.deleteFolder).toHaveBeenCalledWith("v", "a");
+  });
+
+  it("waits for a new folder it was put in", async () => {
+    show([folder("a")]);
+    api.createFolder.mockResolvedValue("real");
+    moveFolder("a", addFolder("v", null, "Új"));
+    await settled();
+    expect(api.moveFolder).toHaveBeenCalledWith("v", "a", "real");
+    expect(folders().find((f) => f.id === "a")?.parentId).toBe("real");
+  });
+
+  it("is told to Proton later when the folder is still being made", async () => {
+    show([folder("b")]);
+    let answer: (id: string) => void = () => undefined;
+    api.createFolder.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const id = addFolder("v", null, "Új");
+    await settled();
+    moveFolder(id, "b");
+    expect(api.moveFolder).not.toHaveBeenCalled();
+    answer("real");
+    await settled();
+    expect(api.moveFolder).toHaveBeenCalledWith("v", "real", "b");
+    expect(folders().find((f) => f.id === "real")?.parentId).toBe("b");
+  });
+});
+
+describe("moving notes", () => {
+  it("shows them in the folder at once and tells Proton about each", async () => {
+    show([folder("f")], [note("a"), note("b")]);
+    putInFolder(["a", "b"], "f");
+    expect(theNote("a")).toMatchObject({ folderId: "f", moving: true });
+    await settled();
+    expect(api.moveNote.mock.calls).toEqual([
+      ["v", "a", "f"],
+      ["v", "b", "f"],
+    ]);
+    expect(theNote("a")?.moving).toBeUndefined();
+  });
+
+  it("waits without a connection and goes again with the next save", async () => {
+    show([folder("f")], [note("a")]);
+    api.moveNote.mockRejectedValueOnce(new api.OfflineError("offline"));
+    putInFolder(["a"], "f");
+    await settled();
+    expect(theNote("a")).toMatchObject({ folderId: "f", moving: true });
+    await saveAll();
+    expect(api.moveNote).toHaveBeenCalledTimes(2);
+    expect(theNote("a")?.moving).toBeUndefined();
+  });
+
+  it("waits for a folder Proton refused, and goes when it is made", async () => {
+    api.createFolder.mockRejectedValue(new Error("refused"));
+    show([], [note("a")]);
+    const id = addFolder("v", null, "Levesek");
+    await settled();
+    putInFolder(["a"], id);
+    await settled();
+    expect(theNote("a")).toMatchObject({ folderId: id, moving: true });
+    api.createFolder.mockResolvedValue("real");
+    await retryPlace(id);
+    await saveNotes();
+    expect(api.moveNote).toHaveBeenCalledWith("v", "a", "real");
+    expect(theNote("a")).toMatchObject({ folderId: "real", moving: undefined });
+  });
+
+  it("goes to the top of the vault when the folder is gone, and is done with it", async () => {
+    show([], [note("a", { folderId: "gone", moving: true })]);
+    await saveAll();
+    expect(api.moveNote).toHaveBeenCalledWith("v", "a", null);
+    expect(theNote("a")).toMatchObject({ folderId: null, moving: undefined });
+  });
+
+  it("puts a note in the folder chosen while it was being made", async () => {
+    show([folder("f")], [note("n", { itemId: null, local: "dirty" })]);
+    let answer: (id: string) => void = () => undefined;
+    api.createNote.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    saves.touch("n");
+    const saving = saves.flush("n");
+    await settled();
+    putInFolder(["n"], "f");
+    answer("real");
+    await saving;
+    await settled();
+    expect(api.moveNote).toHaveBeenCalledWith("v", "real", "f");
+  });
+});
+
+describe("trashing several notes", () => {
+  it("tells how many went to the trash and brings back the refused one", async () => {
+    show([], [note("a"), note("b"), note("c")]);
+    api.trashNote.mockImplementation(async (_: string, id: string) => {
+      if (id === "b") throw new Error("refused");
+    });
+    await trashNotes(["a", "b", "c"]);
+    expect(store.current.contents.v!.notes.map((n) => n.id)).toEqual(["b"]);
+    expect(store.current.toast?.text).toMatch(/: 2$/);
+  });
+
+  it("saves the last changes of a note first", async () => {
+    show([], [note("a", { text: "új", local: "dirty" })]);
+    saves.touch("a");
+    await trashNotes(["a"]);
+    expect(api.updateNote).toHaveBeenCalledWith("v", "a", "a", "új");
+    expect(api.trashNote).toHaveBeenCalledWith("v", "a");
+  });
+});
+
+describe("deleting a note whose changes Proton refuses", () => {
+  beforeEach(() => {
+    api.updateNote.mockRejectedValue(new Error("the note is too long"));
+    show([], [note("a", { text: "changed", local: "failed" })]);
+  });
+
+  it("keeps it when nobody agreed to lose them", async () => {
+    await trashNotes(["a"]);
+    expect(theNote("a")?.text).toBe("changed");
+    expect(api.trashNote).not.toHaveBeenCalled();
+  });
+
+  it("trashes what Proton has when it was agreed to", async () => {
+    await trashNotes(["a"], true);
+    expect(theNote("a")).toBeUndefined();
+    expect(api.trashNote).toHaveBeenCalledWith("v", "a");
+  });
+
+  it("brings it back with its changes when the trash is refused too", async () => {
+    api.trashNote.mockRejectedValue(new Error("no"));
+    await trashNotes(["a"], true);
+    expect(theNote("a")?.text).toBe("changed");
+  });
+});

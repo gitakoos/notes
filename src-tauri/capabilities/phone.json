@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "phone",
+  "description": "The page on a phone: the app's own commands and the back button; no file, shell or network access from the page.",
+  "windows": [
+    "main"
+  ],
+  "platforms": [
+    "android"
+  ],
+  "permissions": [
+    "core:event:default",
+    "core:app:allow-register-listener"
+  ]
+}

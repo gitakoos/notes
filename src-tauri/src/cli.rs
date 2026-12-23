@@ -1,0 +1,503 @@
+//! The Proton Pass CLI: where it is, the fixed argument lists it is called with, and running it.
+
+use serde::Serialize;
+#[cfg(not(target_os = "android"))]
+use std::ffi::OsString;
+use std::io::{Read, Write};
+use std::path::Path;
+use std::process::{Child, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(target_os = "android")]
+use std::sync::{Mutex, PoisonError};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
+
+const MAX_TITLE_CHARS: usize = 500;
+const MAX_NOTE_BYTES: usize = 1_000_000;
+/// An update puts the text on the command line, which Windows limits to 32 767 UTF-16 units with the program's path.
+const MAX_COMMAND_UNITS: usize = 32_000;
+const MAX_ID_CHARS: usize = 200;
+const POLL: Duration = Duration::from_millis(15);
+/// Names `item update` takes for the note itself, so an extra field cannot have them.
+const OWN_FIELDS: [&str; 4] = ["title", "note", "notes", "name"];
+
+pub type Args = Result<Vec<String>, String>;
+
+#[derive(Serialize)]
+pub struct CliResult {
+    pub ok: bool,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+/// `PASS_CLI_PATH`, then the Windows per-user install, then the PATH.
+#[cfg(not(target_os = "android"))]
+fn cli_path() -> OsString {
+    if let Some(path) = std::env::var_os("PASS_CLI_PATH") {
+        return path;
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let candidate = Path::new(&local).join("Programs").join("ProtonPass").join("pass-cli.exe");
+        if candidate.exists() {
+            return candidate.into_os_string();
+        }
+    }
+    OsString::from("pass-cli")
+}
+
+/// The CLI, ready to be given its arguments.
+#[cfg(not(target_os = "android"))]
+fn program() -> Result<Command, String> {
+    Ok(Command::new(cli_path()))
+}
+
+/// The CLI that comes with the app; what it keeps is encrypted with a key of the phone.
+#[cfg(target_os = "android")]
+fn program() -> Result<Command, String> {
+    let mut command = Command::new(crate::phone::cli_path()?);
+    command.envs(crate::phone::cli_settings()?);
+    Ok(command)
+}
+
+#[cfg(windows)]
+pub fn quiet(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+}
+
+#[cfg(not(windows))]
+pub fn quiet(_command: &mut Command) {}
+
+/// Reads all of a pipe beside the program, so a long output cannot block it.
+fn read_all(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
+    thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = pipe.read_to_end(&mut bytes);
+        bytes
+    })
+}
+
+static SIGN_IN_GIVEN_UP: AtomicBool = AtomicBool::new(false);
+/// On Android the CLI cannot lock its session file, so two of them must not renew the session at once.
+#[cfg(target_os = "android")]
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+/// Waits for a program to end; `None` when it was stopped because it took too long or was given up.
+fn wait(child: &mut Child, limit: Duration, given_up: impl Fn() -> bool) -> Result<Option<ExitStatus>, String> {
+    let end = Instant::now() + limit;
+    loop {
+        if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
+            return Ok(Some(status));
+        }
+        if Instant::now() >= end || given_up() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(None);
+        }
+        thread::sleep(POLL);
+    }
+}
+
+/// Runs the CLI; one that does not end within the limit is stopped and counts as timed out.
+pub fn run(args: Vec<String>, stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
+    #[cfg(target_os = "android")]
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut command = program()?;
+    command.args(&args).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+    quiet(&mut command);
+    let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
+    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
+        pipe.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    }
+    let stdout = read_all(child.stdout.take().ok_or("no output")?);
+    let stderr = read_all(child.stderr.take().ok_or("no output")?);
+    let Some(status) = wait(&mut child, limit, || false)? else {
+        return Ok(CliResult { ok: false, stdout: String::new(), stderr: "Error: timed out".into() });
+    };
+    let text = |reader: JoinHandle<Vec<u8>>| String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned();
+    Ok(CliResult { ok: status.success(), stdout: text(stdout), stderr: text(stderr) })
+}
+
+/// The address of the sign-in page in a line the CLI prints, if it is there.
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+fn sign_in_page(line: &str) -> Option<&str> {
+    line.split_whitespace().find(|word| word.starts_with("https://account.proton.me/"))
+}
+
+/// Ends the sign-in that is waiting for the browser.
+pub fn give_up_sign_in() {
+    SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
+}
+
+/// The web sign-in: the CLI opens the browser and waits for it. False when it was given up or refused.
+#[cfg(not(target_os = "android"))]
+pub fn sign_in(limit: Duration) -> Result<bool, String> {
+    SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
+    let mut command = program()?;
+    command.arg("login").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    quiet(&mut command);
+    let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
+    let status = wait(&mut child, limit, || SIGN_IN_GIVEN_UP.load(Ordering::Relaxed))?;
+    Ok(status.is_some_and(|status| status.success()))
+}
+
+/// The web sign-in where the CLI cannot open the browser itself: the page it prints is opened for it.
+#[cfg(target_os = "android")]
+pub fn sign_in(limit: Duration) -> Result<bool, String> {
+    use std::io::{BufRead, BufReader};
+    SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
+    let mut child = program()?.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
+    let id = child.id();
+    let lines = BufReader::new(child.stdout.take().ok_or("no output")?).lines();
+    let reader = thread::spawn(move || {
+        let mut opened = Ok(());
+        for line in lines.map_while(Result::ok) {
+            if let Some(page) = sign_in_page(&line) {
+                opened = crate::phone::open_sign_in(page, id);
+                if opened.is_err() {
+                    give_up_sign_in();
+                }
+            }
+        }
+        opened
+    });
+    let status = wait(&mut child, limit, || SIGN_IN_GIVEN_UP.load(Ordering::Relaxed))?;
+    crate::phone::sign_in_over()?;
+    reader.join().map_err(|_| "the sign-in stopped")??;
+    Ok(status.is_some_and(|status| status.success()))
+}
+
+pub fn strings(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(|p| (*p).to_string()).collect()
+}
+
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= MAX_ID_CHARS && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '=')
+}
+
+/// One `--option=id` argument, so an id that starts with a dash stays a value.
+fn id_arg(option: &str, id: &str) -> Result<String, String> {
+    if valid_id(id) {
+        Ok(format!("--{option}={id}"))
+    } else {
+        Err(format!("invalid {option}"))
+    }
+}
+
+/// A call on one vault: the words of the command and the vault's id.
+pub fn vault_args(words: &[&str], share_id: &str) -> Args {
+    let mut args = strings(words);
+    args.push(id_arg("share-id", share_id)?);
+    Ok(args)
+}
+
+/// A call on one item of a vault.
+pub fn item_args(words: &[&str], share_id: &str, item_id: &str) -> Args {
+    let mut args = vault_args(words, share_id)?;
+    args.push(id_arg("item-id", item_id)?);
+    Ok(args)
+}
+
+fn check_title(title: &str) -> Result<&str, String> {
+    let title = title.trim();
+    if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS || title.chars().any(char::is_control) {
+        return Err("the title must be 1-500 characters".into());
+    }
+    Ok(title)
+}
+
+fn name_arg(name: &str) -> Result<String, String> {
+    Ok(format!("--name={}", check_title(name)?))
+}
+
+pub fn note_template(title: &str, note: &str) -> Result<String, String> {
+    let title = check_title(title)?;
+    if note.len() > MAX_NOTE_BYTES {
+        return Err("the note is too long".into());
+    }
+    serde_json::to_string(&serde_json::json!({ "title": title, "note": note })).map_err(|e| e.to_string())
+}
+
+/// A new note; the title and the text come through the standard input as a template.
+pub fn create_args(share_id: &str, folder_id: Option<&str>) -> Args {
+    let mut args = vault_args(&["item", "create", "note"], share_id)?;
+    if let Some(folder) = folder_id {
+        args.push(id_arg("folder-id", folder)?);
+    }
+    args.extend(strings(&["--from-template", "-"]));
+    Ok(args)
+}
+
+/// The length of the arguments on a Windows command line: each is quoted, and quotes and backslashes in it may be doubled.
+fn command_units(args: &[String]) -> usize {
+    args.iter().map(|arg| arg.encode_utf16().count() + arg.matches(['"', '\\']).count() + 3).sum()
+}
+
+fn within_limit(args: Vec<String>) -> Args {
+    if command_units(&args) > MAX_COMMAND_UNITS {
+        return Err("the note is too long".into());
+    }
+    Ok(args)
+}
+
+/// The title and the text as two `--field=name=value` options (the first `=` after the name splits them).
+pub fn update_args(share_id: &str, item_id: &str, title: &str, note: &str) -> Args {
+    let title = check_title(title)?;
+    let mut args = item_args(&["item", "update"], share_id, item_id)?;
+    args.push(format!("--field=title={title}"));
+    args.push(format!("--field=note={note}"));
+    within_limit(args)
+}
+
+/// A new extra field: "text", "hidden" or "totp".
+pub fn field_args(share_id: &str, item_id: &str, kind: &str, name: &str, value: &str) -> Args {
+    if !["text", "hidden", "totp"].contains(&kind) {
+        return Err("invalid field type".into());
+    }
+    let name = check_title(name)?;
+    if name.contains('=') || OWN_FIELDS.contains(&name.to_lowercase().as_str()) {
+        return Err("invalid field name".into());
+    }
+    let mut args = item_args(&["item", "update"], share_id, item_id)?;
+    args.push(format!("--field-type={kind}"));
+    args.push(format!("--field={name}={value}"));
+    within_limit(args)
+}
+
+/// Moves a note to a folder of its vault, or to the top of the vault.
+pub fn move_args(share_id: &str, item_id: &str, folder_id: Option<&str>) -> Args {
+    let mut args = strings(&["item", "move"]);
+    args.push(id_arg("from-share-id", share_id)?);
+    args.push(id_arg("item-id", item_id)?);
+    args.push(match folder_id {
+        Some(folder) => id_arg("to-folder-id", folder)?,
+        None => "--to-share-root".into(),
+    });
+    Ok(args)
+}
+
+pub fn create_vault_args(name: &str) -> Args {
+    let mut args = strings(&["vault", "create"]);
+    args.push(name_arg(name)?);
+    Ok(args)
+}
+
+pub fn create_folder_args(share_id: &str, parent_id: Option<&str>, name: &str) -> Args {
+    let mut args = vault_args(&["folder", "create"], share_id)?;
+    args.push(name_arg(name)?);
+    if let Some(parent) = parent_id {
+        args.push(id_arg("parent-id", parent)?);
+    }
+    Ok(args)
+}
+
+pub fn rename_folder_args(share_id: &str, folder_id: &str, name: &str) -> Args {
+    let mut args = vault_args(&["folder", "update"], share_id)?;
+    args.push(id_arg("folder-id", folder_id)?);
+    args.push(name_arg(name)?);
+    Ok(args)
+}
+
+/// Moves a folder with everything in it into another one of its vault, or to the top of the vault.
+pub fn move_folder_args(share_id: &str, folder_id: &str, parent_id: Option<&str>) -> Args {
+    let mut args = vault_args(&["folder", "move"], share_id)?;
+    args.push(id_arg("folder-id", folder_id)?);
+    if let Some(parent) = parent_id {
+        args.push(id_arg("parent-folder-id", parent)?);
+    }
+    Ok(args)
+}
+
+pub fn delete_folder_args(share_id: &str, folder_id: &str) -> Args {
+    let mut args = vault_args(&["folder", "delete"], share_id)?;
+    args.push(id_arg("folder-id", folder_id)?);
+    Ok(args)
+}
+
+pub fn download_args(share_id: &str, item_id: &str, attachment_id: &str, output: &Path) -> Args {
+    let mut args = item_args(&["item", "attachment", "download"], share_id, item_id)?;
+    args.push(id_arg("attachment-id", attachment_id)?);
+    args.push(format!("--output={}", output.to_str().ok_or("invalid path")?));
+    Ok(args)
+}
+
+/// Attaches a file under a name of its own.
+pub fn upload_args(share_id: &str, item_id: &str, file: &Path, name: &str) -> Args {
+    let mut args = item_args(&["item", "attachment", "upload"], share_id, item_id)?;
+    args.push(name_arg(name)?);
+    args.push(format!("--file={}", file.to_str().ok_or("invalid path")?));
+    Ok(args)
+}
+
+/// Whether a folder has nothing in it, of any item type, from the output of `item list --output json`.
+pub fn folder_is_empty(list: &str, folder_id: &str) -> Result<bool, String> {
+    let data: serde_json::Value = serde_json::from_str(list).map_err(|e| e.to_string())?;
+    let items = data["items"].as_array().ok_or("unexpected answer")?;
+    let folders = data["folders"].as_array().ok_or("unexpected answer")?;
+    Ok(!items.iter().any(|item| item["folder_id"] == folder_id) && !folders.iter().any(|folder| folder["parent_id"] == folder_id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_protons_own_address_counts_as_the_sign_in_page() {
+        assert_eq!(sign_in_page("Open https://account.proton.me/desktop/login#payload=x now"), Some("https://account.proton.me/desktop/login#payload=x"));
+        assert_eq!(sign_in_page("https://account.proton.me.example.com/login"), None);
+        assert_eq!(sign_in_page("Waiting for authentication to complete..."), None);
+    }
+
+    #[test]
+    fn accepts_a_base64url_id() {
+        assert!(valid_id("Qk3_x-9aB=="));
+    }
+
+    #[test]
+    fn rejects_an_id_with_a_space_a_dot_or_a_slash() {
+        assert!(!valid_id("a b"));
+        assert!(!valid_id("../x"));
+        assert!(!valid_id("a/b"));
+    }
+
+    #[test]
+    fn rejects_an_empty_or_huge_id() {
+        assert!(!valid_id(""));
+        assert!(!valid_id(&"a".repeat(MAX_ID_CHARS + 1)));
+    }
+
+    #[test]
+    fn an_id_that_starts_with_a_dash_stays_the_value_of_the_option() {
+        assert_eq!(vault_args(&["item", "list"], "--output").unwrap(), ["item", "list", "--share-id=--output"]);
+    }
+
+    #[test]
+    fn a_call_on_an_item_refuses_a_bad_id() {
+        assert!(item_args(&["item", "trash"], "x y", "i1").is_err());
+        assert!(item_args(&["item", "trash"], "s1", "").is_err());
+    }
+
+    #[test]
+    fn a_note_template_holds_the_title_and_text_as_json() {
+        let json = note_template("  Cím ", "egy \"sor\"\nmásik").unwrap();
+        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(value["title"], "Cím");
+        assert_eq!(value["note"], "egy \"sor\"\nmásik");
+    }
+
+    #[test]
+    fn a_note_needs_a_title_and_a_bearable_length() {
+        assert!(note_template("   ", "x").is_err());
+        assert!(note_template("t", &"x".repeat(MAX_NOTE_BYTES + 1)).is_err());
+    }
+
+    #[test]
+    fn a_new_note_goes_to_the_top_of_the_vault_without_a_folder() {
+        assert_eq!(create_args("s1", None).unwrap(), ["item", "create", "note", "--share-id=s1", "--from-template", "-"]);
+    }
+
+    #[test]
+    fn a_new_note_goes_into_the_given_folder() {
+        assert_eq!(create_args("s1", Some("f_1-2")).unwrap(), ["item", "create", "note", "--share-id=s1", "--folder-id=f_1-2", "--from-template", "-"]);
+        assert!(create_args("s1", Some("a b")).is_err());
+    }
+
+    #[test]
+    fn an_update_sets_the_title_and_the_text_as_fields() {
+        let args = update_args("s1", "i1", " Cím ", "két\nsor = x").unwrap();
+        assert_eq!(args, ["item", "update", "--share-id=s1", "--item-id=i1", "--field=title=Cím", "--field=note=két\nsor = x"]);
+    }
+
+    #[test]
+    fn an_update_needs_a_title_and_a_valid_item_id() {
+        assert!(update_args("s1", "i1", " ", "x").is_err());
+        assert!(update_args("s1", "bad id", "t", "x").is_err());
+    }
+
+    #[test]
+    fn an_update_text_over_the_command_line_limit_is_refused() {
+        assert!(update_args("s1", "i1", "t", &"x".repeat(MAX_COMMAND_UNITS)).is_err());
+    }
+
+    #[test]
+    fn an_update_of_a_long_accented_text_within_the_limit_is_accepted() {
+        assert!(update_args("s1", "i1", "t", &"á".repeat(30_000)).is_ok());
+    }
+
+    #[test]
+    fn quotes_count_twice_on_the_command_line() {
+        assert!(update_args("s1", "i1", "t", &"\"".repeat(20_000)).is_err());
+    }
+
+    #[test]
+    fn a_new_field_has_its_type_and_its_name() {
+        let args = field_args("s1", "i1", "hidden", "Wifi jelszó", "a=b").unwrap();
+        assert_eq!(args, ["item", "update", "--share-id=s1", "--item-id=i1", "--field-type=hidden", "--field=Wifi jelszó=a=b"]);
+    }
+
+    #[test]
+    fn a_field_cannot_overwrite_the_note_itself() {
+        assert!(field_args("s1", "i1", "text", "Title", "x").is_err());
+        assert!(field_args("s1", "i1", "text", "note", "x").is_err());
+        assert!(field_args("s1", "i1", "text", "a=b", "x").is_err());
+    }
+
+    #[test]
+    fn an_unknown_field_type_is_refused() {
+        assert!(field_args("s1", "i1", "timestamp", "a", "x").is_err());
+    }
+
+    #[test]
+    fn a_note_moves_to_a_folder_or_to_the_top() {
+        assert_eq!(move_args("s1", "i1", Some("f1")).unwrap(), ["item", "move", "--from-share-id=s1", "--item-id=i1", "--to-folder-id=f1"]);
+        assert_eq!(move_args("s1", "i1", None).unwrap(), ["item", "move", "--from-share-id=s1", "--item-id=i1", "--to-share-root"]);
+    }
+
+    #[test]
+    fn a_folder_is_made_at_the_top_or_in_another() {
+        assert_eq!(create_folder_args("s1", None, " Levesek ").unwrap(), ["folder", "create", "--share-id=s1", "--name=Levesek"]);
+        assert_eq!(create_folder_args("s1", Some("f1"), "Levesek").unwrap(), ["folder", "create", "--share-id=s1", "--name=Levesek", "--parent-id=f1"]);
+    }
+
+    #[test]
+    fn a_folder_moves_into_another_or_to_the_top() {
+        assert_eq!(move_folder_args("s1", "f1", Some("f2")).unwrap(), ["folder", "move", "--share-id=s1", "--folder-id=f1", "--parent-folder-id=f2"]);
+        assert_eq!(move_folder_args("s1", "f1", None).unwrap(), ["folder", "move", "--share-id=s1", "--folder-id=f1"]);
+        assert!(move_folder_args("s1", "f1", Some("a b")).is_err());
+    }
+
+    #[test]
+    fn a_vault_or_a_folder_needs_a_name() {
+        assert!(create_vault_args("  ").is_err());
+        assert!(rename_folder_args("s1", "f1", "").is_err());
+    }
+
+    #[test]
+    fn a_file_is_attached_under_the_given_name() {
+        let args = upload_args("s1", "i1", Path::new("C:/a/scan0001.pdf"), "Lease.pdf").unwrap();
+        assert_eq!(args, ["item", "attachment", "upload", "--share-id=s1", "--item-id=i1", "--name=Lease.pdf", "--file=C:/a/scan0001.pdf"]);
+        assert!(upload_args("s1", "i1", Path::new("a.pdf"), " ").is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_program_that_does_not_end_is_stopped() {
+        let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        assert!(wait(&mut child, Duration::from_millis(50), || false).unwrap().is_none());
+        assert!(child.try_wait().unwrap().is_some());
+    }
+
+    #[test]
+    fn a_folder_with_an_item_or_a_subfolder_is_not_empty() {
+        let list = r#"{"items":[{"id":"i1","folder_id":"f1"},{"id":"i2"}],"folders":[{"folder_id":"f1","parent_id":null},{"folder_id":"f2","parent_id":null},{"folder_id":"f3","parent_id":"f2"}]}"#;
+        assert!(!folder_is_empty(list, "f1").unwrap());
+        assert!(!folder_is_empty(list, "f2").unwrap());
+        assert!(folder_is_empty(list, "f3").unwrap());
+    }
+
+    #[test]
+    fn a_folder_counts_as_not_checked_when_the_list_has_no_folders() {
+        assert!(folder_is_empty(r#"{"items":[]}"#, "f1").is_err());
+    }
+}

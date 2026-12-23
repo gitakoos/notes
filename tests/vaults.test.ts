@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import type { Note, Vault } from "../src/pass/model";
+import { INITIAL_STATE, type AppState } from "../src/state";
+import { findVaults, likelyVaults, vaultsWithNotes } from "../src/vaults";
+
+const note = { id: "n" } as Note;
+const vault = (shareId: string, over: Partial<Vault> = {}): Vault => ({ name: `Széf ${shareId}`, shareId, ...over });
+const state = (vaults: Vault[], full: string[], empty: string[], over: Partial<AppState> = {}): AppState => ({
+  ...INITIAL_STATE,
+  vaults,
+  contents: { ...Object.fromEntries(full.map((id) => [id, { notes: [note], folders: [] }])), ...Object.fromEntries(empty.map((id) => [id, { notes: [], folders: [] }])) },
+  ...over,
+});
+const ids = (vaults: Vault[]): string[] => vaults.map((v) => v.shareId);
+
+describe("vaultsWithNotes", () => {
+  it("leaves out the empty ones but not the ones that were not read yet", () => {
+    expect(ids(vaultsWithNotes(state([vault("a"), vault("b"), vault("c")], ["a"], ["b"])))).toEqual(["a", "c"]);
+  });
+
+  it("keeps an empty vault that was made here", () => {
+    expect(ids(vaultsWithNotes(state([vault("a", { local: "pending" }), vault("b"), vault("c")], [], ["a", "b", "c"], { madeHere: new Set(["b"]) })))).toEqual(["a", "b"]);
+  });
+});
+
+describe("findVaults", () => {
+  it("finds a name by its words, without the accents", () => {
+    expect(ids(findVaults([vault("egy"), vault("ket")], "szef ket"))).toEqual(["ket"]);
+  });
+});
+
+describe("likelyVaults", () => {
+  it("gives the ones opened last first, then the ones with notes, up to the limit", () => {
+    const some = state([vault("a"), vault("b"), vault("c"), vault("d")], ["c"], ["a", "b", "d"]);
+    expect(ids(likelyVaults(some, ["d", "gone"], 3))).toEqual(["d", "c", "a"]);
+  });
+});

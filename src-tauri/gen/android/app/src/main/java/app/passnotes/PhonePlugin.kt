@@ -1,0 +1,297 @@
+package app.passnotes
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PersistableBundle
+import android.os.Process
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.activity.result.ActivityResult
+import androidx.core.view.WindowCompat
+import app.tauri.annotation.ActivityCallback
+import app.tauri.annotation.Command
+import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSObject
+import app.tauri.plugin.Plugin
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlin.concurrent.thread
+
+private const val KEY_STORE = "AndroidKeyStore"
+private const val KEY_NAME = "passnotes"
+private const val CIPHER = "AES/GCM/NoPadding"
+private const val IV_BYTES = 12
+private const val TAG_BITS = 128
+private const val KEY_BYTES = 32
+private const val SECRET_LABEL = "PassNotes"
+/** Where `phone.rs` lets the CLI keep its session. */
+private const val CLI_FOLDER = "pass"
+private const val SIGNAL_CONTINUE = 18
+private const val SIGNAL_STOP = 19
+private const val SIGN_IN_HOST = "account.proton.me"
+
+@InvokeArg
+class SignInArgs {
+  lateinit var url: String
+  var waiting: Int = 0
+}
+
+@InvokeArg
+class PlaceArgs {
+  lateinit var name: String
+}
+
+@InvokeArg
+class SaveArgs {
+  lateinit var from: String
+  lateinit var place: String
+}
+
+@InvokeArg
+class DropArgs {
+  lateinit var place: String
+}
+
+@InvokeArg
+class SecretArgs {
+  lateinit var text: String
+}
+
+@InvokeArg
+class LookArgs {
+  lateinit var background: String
+  var isDark: Boolean = false
+}
+
+/** What the Rust host (`phone.rs`) asks of Android. The page cannot call it. */
+@TauriPlugin
+class PhonePlugin(private val activity: Activity) : Plugin(activity) {
+  private val clipboard get() = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+  private val pickedFolder get() = File(activity.cacheDir, "picked")
+
+  init {
+    pickedFolder.deleteRecursively()
+  }
+
+  @Command
+  fun places(invoke: Invoke) {
+    invoke.resolve(
+      JSObject().apply {
+        put("programs", activity.applicationInfo.nativeLibraryDir)
+        put("files", activity.filesDir.path)
+        put("cache", activity.cacheDir.path)
+      },
+    )
+  }
+
+  @Command
+  fun keys(invoke: Invoke) = answer(invoke) {
+    val bytes = readKeys() ?: makeKeys()
+    val hex = { from: Int -> bytes.copyOfRange(from, from + KEY_BYTES).joinToString("") { "%02x".format(it) } }
+    JSObject().apply {
+      put("store", hex(0))
+      put("cli", hex(KEY_BYTES))
+    }
+  }
+
+  /** The CLI that waits for the browser. Android cuts the network of an app in the background, and the CLI gives up after a few failed tries, so it rests until the app is back. */
+  @Volatile private var waiting: Int? = null
+
+  override fun onStop() {
+    waiting?.let { Process.sendSignal(it, SIGNAL_STOP) }
+  }
+
+  override fun onResume() {
+    waiting?.let { Process.sendSignal(it, SIGNAL_CONTINUE) }
+  }
+
+  @Command
+  fun signInOver(invoke: Invoke) {
+    waiting = null
+    invoke.resolve()
+  }
+
+  @Command
+  fun openSignIn(invoke: Invoke) {
+    val args = invoke.parseArgs(SignInArgs::class.java)
+    val page = Uri.parse(args.url)
+    if (page.scheme != "https" || page.host != SIGN_IN_HOST) return invoke.reject("not a sign-in page")
+    val inTab = Intent(Intent.ACTION_VIEW, page).putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+    try {
+      activity.startActivity(inTab)
+      waiting = args.waiting
+      invoke.resolve()
+    } catch (_: ActivityNotFoundException) {
+      invoke.reject("no browser")
+    }
+  }
+
+  @Command
+  fun pickFile(invoke: Invoke) {
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+    startActivityForResult(invoke, intent, "filePicked")
+  }
+
+  @ActivityCallback
+  fun filePicked(invoke: Invoke, result: ActivityResult) {
+    val uri = result.data?.data ?: return invoke.resolve(value(null))
+    answer(invoke) {
+      val folder = File(pickedFolder, System.nanoTime().toString()).apply { mkdirs() }
+      val file = File(folder, fileName(uri))
+      activity.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+      value(file.path)
+    }
+  }
+
+  @Command
+  fun choosePlace(invoke: Invoke) {
+    val name = invoke.parseArgs(PlaceArgs::class.java).name
+    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+    startActivityForResult(invoke, intent, "placeChosen")
+  }
+
+  @ActivityCallback
+  fun placeChosen(invoke: Invoke, result: ActivityResult) = invoke.resolve(value(result.data?.data?.toString()))
+
+  @Command
+  fun saveFile(invoke: Invoke) {
+    val args = invoke.parseArgs(SaveArgs::class.java)
+    answer(invoke) {
+      activity.contentResolver.openOutputStream(Uri.parse(args.place), "wt")!!.use { output -> File(args.from).inputStream().use { it.copyTo(output) } }
+      JSObject()
+    }
+  }
+
+  @Command
+  fun dropPlace(invoke: Invoke) {
+    val place = Uri.parse(invoke.parseArgs(DropArgs::class.java).place)
+    answer(invoke) {
+      DocumentsContract.deleteDocument(activity.contentResolver, place)
+      JSObject()
+    }
+  }
+
+  @Command
+  fun readClipboard(invoke: Invoke) {
+    val clip = clipboard.primaryClip
+    invoke.resolve(value(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity).toString() else null))
+  }
+
+  @Command
+  fun copySecret(invoke: Invoke) {
+    val clip = ClipData.newPlainText(SECRET_LABEL, invoke.parseArgs(SecretArgs::class.java).text)
+    val sensitive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
+    clip.description.extras = PersistableBundle().apply { putBoolean(sensitive, true) }
+    clipboard.setPrimaryClip(clip)
+    invoke.resolve()
+  }
+
+  /** In the background Android does not tell what is on the clipboard: then the promise to take the secret off counts more. */
+  @Command
+  fun forgetSecret(invoke: Invoke) {
+    val seen = clipboard.primaryClipDescription
+    if (seen == null || seen.label == SECRET_LABEL) {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
+    invoke.resolve()
+  }
+
+  @Command
+  fun setLook(invoke: Invoke) {
+    val look = invoke.parseArgs(LookArgs::class.java)
+    val window = activity.window
+    window.decorView.setBackgroundColor(Color.parseColor(look.background))
+    WindowCompat.getInsetsController(window, window.decorView).apply {
+      isAppearanceLightStatusBars = !look.isDark
+      isAppearanceLightNavigationBars = !look.isDark
+    }
+    invoke.resolve()
+  }
+
+  @Command
+  fun hide(invoke: Invoke) {
+    activity.moveTaskToBack(true)
+    invoke.resolve()
+  }
+
+  private fun value(text: String?) = JSObject().apply { put("value", text ?: org.json.JSONObject.NULL) }
+
+  /** Does slow work beside the window's thread; what fails goes back as its message. */
+  private fun answer(invoke: Invoke, work: () -> JSObject) {
+    thread {
+      try {
+        invoke.resolve(work())
+      } catch (error: Exception) {
+        invoke.reject(error.message ?: error.javaClass.simpleName)
+      }
+    }
+  }
+
+  private fun fileName(uri: Uri): String {
+    val given = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+    val clean = given.orEmpty().replace(Regex("[/\\p{Cntrl}]"), "_").take(120)
+    return if (clean.isBlank() || clean.all { it == '.' }) "file" else clean
+  }
+
+  private val keysFile get() = File(activity.noBackupFilesDir, "keys.bin")
+
+  private fun sealingKey(): SecretKey? = KeyStore.getInstance(KEY_STORE).apply { load(null) }.getKey(KEY_NAME, null) as SecretKey?
+
+  /** The kept keys, or null when there are none yet, or when the key store has lost what opens them. */
+  @Synchronized
+  private fun readKeys(): ByteArray? {
+    if (!keysFile.exists()) return null
+    val key = sealingKey() ?: return null
+    val sealed = keysFile.readBytes()
+    return Cipher.getInstance(CIPHER).run {
+      init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
+      doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
+    }
+  }
+
+  @Synchronized
+  private fun makeKeys(): ByteArray {
+    readKeys()?.let { return it }
+    // (a session of the CLI encrypted with lost keys would only fail at every call)
+    File(activity.filesDir, CLI_FOLDER).deleteRecursively()
+    val maker = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEY_STORE)
+    maker.init(
+      KeyGenParameterSpec.Builder(KEY_NAME, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+        .setKeySize(KEY_BYTES * 8)
+        .build(),
+    )
+    val key = maker.generateKey()
+    val bytes = ByteArray(2 * KEY_BYTES).also { SecureRandom().nextBytes(it) }
+    val sealed = Cipher.getInstance(CIPHER).run {
+      init(Cipher.ENCRYPT_MODE, key)
+      iv + doFinal(bytes)
+    }
+    val fresh = File(keysFile.path + ".new")
+    fresh.outputStream().use {
+      it.write(sealed)
+      it.fd.sync()
+    }
+    check(fresh.renameTo(keysFile)) { "the keys could not be kept" }
+    return bytes
+  }
+}

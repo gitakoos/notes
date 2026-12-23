@@ -1,0 +1,77 @@
+import { formatDate, formatSize } from "../format";
+import { ICONS } from "../icons";
+import type { Attachment, ExtraField, Note } from "../pass/model";
+import { parseTotp, secondsLeft, totpCode, type Totp } from "../pass/totp";
+import type { Files } from "../state";
+import { TEXT } from "../text";
+import type { Actions } from "./actions";
+import { button, el, icon, iconButton } from "./dom";
+import { openFile } from "./viewer";
+
+const MASK = "••••••••";
+const TICK_MS = 1000;
+
+const card = (name: string, glyph: string, content: HTMLElement): HTMLElement => el("section", "field-card", [el("h2", "field-name", [icon(glyph), name]), content]);
+
+/** "123456" as "123 456". */
+const spaced = (code: string): string => `${code.slice(0, Math.ceil(code.length / 2))} ${code.slice(Math.ceil(code.length / 2))}`;
+
+/** The code of a TOTP field with the time it has left; it renews itself while it is on the screen. */
+function totpRow(totp: Totp, actions: Actions): HTMLElement {
+  const copyCode = (): void => void totpCode(totp, Date.now()).then((now) => actions.copySecret(now));
+  const code = button("totp-code", "…", copyCode);
+  code.title = TEXT.copy;
+  const left = el("span", "totp-left");
+  const bar = el("span", "totp-bar", [el("span", "totp-fill")]);
+  const row = el("div", "secret-row", [code, bar, left, iconButton(TEXT.copy, ICONS.copy, copyCode)]);
+  let shownFor = -1;
+  const tick = (): void => {
+    const now = Date.now();
+    const seconds = secondsLeft(totp, now);
+    left.textContent = `${seconds} s`;
+    bar.style.setProperty("--left", String(seconds / totp.period));
+    const step = Math.floor(now / 1000 / totp.period);
+    if (step === shownFor) return;
+    shownFor = step;
+    void totpCode(totp, now).then((text) => (code.textContent = spaced(text)));
+  };
+  tick();
+  const timer = setInterval(() => (row.isConnected ? tick() : clearInterval(timer)), TICK_MS);
+  return row;
+}
+
+export function fieldCard(field: ExtraField, actions: Actions): HTMLElement {
+  if (field.kind === "text") return card(field.name, ICONS.text, el("div", "field-text", [field.value]));
+  if (field.kind === "timestamp") return card(field.name, ICONS.today, el("div", "field-text", [formatDate(field.value) || field.value]));
+  const glyph = field.kind === "totp" ? ICONS.totp : ICONS.secret;
+  if (!field.value) return card(field.name, glyph, el("div", "hint", [TEXT.secretAway]));
+  const totp = field.kind === "totp" ? parseTotp(field.value) : null;
+  if (totp) return card(field.name, glyph, totpRow(totp, actions));
+  const toggle = (): void => {
+    if (value.classList.contains("shown") && !getSelection()?.isCollapsed) return;
+    const shown = value.classList.toggle("shown");
+    value.textContent = shown ? field.value : MASK;
+    value.title = reveal.title = shown ? TEXT.hide : TEXT.show;
+    reveal.setAttribute("aria-label", reveal.title);
+    reveal.replaceChildren(icon(shown ? ICONS.hidden : ICONS.show));
+  };
+  const value = button("secret-value", MASK, toggle);
+  value.title = TEXT.show;
+  value.addEventListener("copy", (event) => {
+    event.preventDefault();
+    actions.copySecret(String(getSelection()));
+  });
+  const reveal = iconButton(TEXT.show, ICONS.show, toggle);
+  return card(field.name, glyph, el("div", "secret-row", [value, reveal, iconButton(TEXT.copy, ICONS.copy, () => actions.copySecret(field.value))]));
+}
+
+export function filesCard(note: Note, files: Files | undefined, actions: Actions): HTMLElement {
+  const row = (file: Attachment): HTMLElement =>
+    el("li", "file-row", [
+      button("file-name", file.name, () => openFile(actions, note, file)),
+      el("span", "file-size", [formatSize(file.size)]),
+      iconButton(TEXT.saveAs, ICONS.download, () => actions.saveFile(note, file)),
+    ]);
+  const content = files === undefined || files === "loading" ? el("div", "skeleton skel-row") : files === "failed" ? el("p", "hint", [TEXT.filesFailed]) : el("ul", "file-list", files.map(row));
+  return card(TEXT.attachments, ICONS.file, content);
+}

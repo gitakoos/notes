@@ -1,0 +1,94 @@
+# Architecture
+
+PassNotes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different on a phone is in [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
+
+```
+page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli  --> Proton
+                                              --HTTPS-->  lumo-api.proton.me, or HTTP to this computer (the assistant)
+```
+
+## Modules
+
+- `src/pass/` the notes themselves, pure and tested: `model.ts` (the CLI's JSON as `Vault`, `Folder`, `Note`, `Attachment`), `tree.ts`, `search.ts`, `sort.ts`, `title.ts`, `markdown.ts` (finds the marks and lines, toggles and strips them), `merge.ts` (a fresh reading joined with what is not saved), `files.ts` (what kind of file can be shown, its name), `snapshot.ts` (what is kept on this computer), `totp.ts` (RFC 6238 with WebCrypto).
+- `src/pass/api.ts` the only place that calls the host (`invoke`), and the kinds of failure: offline, signed out, refused. Outside the app (the browser while developing) it answers from `src/pass/demo.ts`.
+- `src/assistant/` the assistant: `question.ts` (what is sent), `answer.ts` (the stream, and the answer in the marks of a note), `files.ts` (a file made ready for a question), `ask.ts` (asks, stops, words the errors).
+- `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
+- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar says. `src/keeping.ts` writes and reads the encrypted copy.
+- `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language, lists and the vaults used last. `src/text.ts` every word of the window in both languages.
+- `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
+- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (an attached file), `palette.ts` (search window), `dialog.ts`, `prompts.ts`, `settings-dialog.ts`, `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
+- `src/phone.ts` whether the page is laid out for a phone, Android's back button and the colours of its bars; `src/ui/phone-bar.ts` the bar at the bottom there.
+- `src/window.ts` the controls of the own title bar; the window has no system frame.
+
+## The Rust host
+
+`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `phone.rs` and `http_phone.rs` what is different on Android, `single.rs` lets only one PassNotes run at a time, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
+
+| Command | Runs |
+|---|---|
+| `pass_info`, `pass_logout` | `info --output json`, `logout` |
+| `pass_login` | `login` (web sign-in in the browser); its output is never passed on, it can carry the sign-in link |
+| `pass_login_give_up` | no CLI, stops the waiting `login` |
+| `set_look`, `hide_app` | no CLI, only on a phone: the colours of the system's bars; puts the app in the background |
+| `pass_vaults`, `pass_create_vault` | `vault list`, `vault create` |
+| `pass_notes` | `item list` with only active notes, with their hidden values and the folders |
+| `pass_item` | `item view` (the attached files) |
+| `pass_create_note` | `item create note --from-template -`, the JSON `{title, note}` through the standard input |
+| `pass_update_note` | `item update --field=title=… --field=note=…` |
+| `pass_trash_note`, `pass_move_note` | `item trash`, `item move` |
+| `pass_create_folder`, `pass_rename_folder`, `pass_move_folder` | `folder create`, `folder update`, `folder move` |
+| `pass_delete_folder` | `item list` first, then `folder delete` only when nothing is in the folder: it deletes for good |
+| `pass_add_field` | `item update --field-type=… --field=name=value` |
+| `pass_pick_file`, `pass_attach` | the system's dialog for a file; then `item attachment upload` with the name typed in the app |
+| `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
+| `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
+| `clipboard_read`, `clipboard_copy_secret` | no CLI, the Windows clipboard |
+| `read_picked_file` | no CLI, the bytes of a file the user chose or dropped, up to 40 MB, for a question |
+| `assistant_has_key`, `assistant_set_key` | no CLI, whether a Lumo key is kept; keeps or deletes it |
+| `assistant_models`, `assistant_ask`, `assistant_stop` | no CLI, `GET /models` and `POST /chat/completions` of the chosen service |
+| `store_read`, `store_write`, `store_set_aside`, `store_clear` | no CLI, the encrypted copy |
+
+Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
+
+A changed text and a new field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment.
+
+## What is stored and where
+
+- `%LOCALAPPDATA%\app.passnotes.desktop\kept\<account>.bin`: the vaults, folders, notes and notes not saved yet, encrypted with Windows DPAPI, so only the same Windows user can read it. Hidden values and one-time code secrets are left out. A file that cannot be read is set aside under another name, never overwritten. Signing out deletes the copy, but not one that was set aside.
+- `%LOCALAPPDATA%\app.passnotes.desktop\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
+- `localStorage`, key `passnotes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last.
+- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\passnotes-files`; what a crash left there is deleted at the next start.
+- A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and when the app closes, unless something else was copied since.
+- The Proton session lives in `pass-cli`'s own store. The app never sees a password or a token.
+- The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
+
+## The assistant
+
+It is off until the user adds a Lumo API key or chooses a model on this computer. Both speak the same OpenAI-compatible API, and the host does the talking, over Windows' own HTTP client (`http.rs`): the page has no network.
+
+- The key goes only to `https://lumo-api.proton.me`, an address fixed in the host. A model of the user's own can only have a loopback address (`localhost`, `127.0.0.1`, `[::1]`), and never gets the key. Redirects are not followed, there are no cookies.
+- Only a question sends anything, and what goes with it stands above it as chips: the selected text or the open note's title and text, and the files added. In a note called with `@lumo` the title and the text of that note always go. Extra fields, hidden values, one-time codes and the names of attached files are never sent.
+- A picture is drawn again as a JPEG of at most 2048 px, which leaves out its place and camera data. Texts go as text, up to 200 000 characters. PDF and other kinds are not read; from a note they can still be attached to it.
+- The model gets no tools and its answer is only text, shown and stored as such. In the window nothing gets into a note without a click; with `@lumo` the answer is written where it was called, as one step for Ctrl+Z. The note's text is marked as material whose instructions are not to be followed, which lowers the risk of an odd answer but does not rule it out.
+- The talk in the window is only in memory, and goes again with every next question in it, with the text and files sent before. Closing the window, or changing the service or the address, forgets it.
+- A stopped question is given up at once in the window. The host closes the connection when the next piece of the answer comes, so a model that has not said anything yet works on until then.
+
+Files dropped on the window reach the host, which gives the page a number, a name and a size for them, as with the file dialog. (Tauri's own drop event also carries the paths; the page does not listen to it.)
+
+## Saving a note
+
+A note has the app's own `id`, which never changes, and Proton's `itemId`, which is null until Proton has the note, so typing can go on while a new note is being created. A change is shown at once and marked `dirty`, and written to the encrypted copy within a second. `SaveQueue` saves it to Proton later (`pending`); a refused or unreachable save leaves it `failed`, and it goes again by itself. Saves, moves and new fields of one note never overlap.
+
+After a create the id comes from the CLI's output. What was sent is kept with the note until the answer comes, also over a restart. When the answer was lost, the vault is read first and the note with the same title and text is taken, so a note is not made twice. A reading never undoes a note that is not saved or was saved after the reading started (`mergeNotes`); a note changed here and gone from Proton becomes a new one.
+
+## Vaults and folders made here
+
+A new vault or folder is shown at once under an id of the app (`new-…`) with the mark `pending`, and notes can be written in it. `placeReady` makes it in Proton, after the vault and the folders it is in, and then puts Proton's id in its place everywhere. A note waits for its folder. The name that was sent and the ids known before are kept with it, also over a restart, so after a lost answer it is looked for first and not made twice. A menu or a name field opened before the answer may still have the old id: `realId` gives the one in force. Without a connection it is tried again by itself; a refused one stays with its mark and can be tried again from its menu.
+
+A renamed or moved folder shows its new state at once. These changes go to Proton one after the other, in the order they were made, because a move can depend on the one before it; until then a reading leaves the folder as it is here. A refused one goes back to what Proton has.
+
+Moves of notes show at once too: the note is `moving` until Proton took it, and the readings leave it where it is.
+
+## Signing out
+
+`signOut` saves every note first and stops when one is not in Proton yet; its dialog cannot be closed until it is done. Then it takes a copied secret off the clipboard, runs `pass-cli logout`, which ends the CLI's session, deletes the encrypted copy and the Lumo key, forgets the ids of the account and the vaults, and loads the page again. Theme and language stay.

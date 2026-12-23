@@ -1,0 +1,192 @@
+import type { Format } from "../pass/markdown";
+import { ICONS } from "../icons";
+import { isPhone } from "../phone";
+import { TEXT } from "../text";
+import { button, el, icon, iconButton } from "./dom";
+import { FORMATS } from "./formats";
+
+export interface MenuItem {
+  label: string;
+  run: () => void;
+  /** A line above this item, between groups. */
+  divider?: boolean;
+  /** An icon (markup from `ICONS`) before the label. */
+  icon?: string;
+  /** What stands in the place of the icon. */
+  lead?: HTMLElement;
+  current?: boolean;
+  /** One of a few choices: a dot stands before the chosen one. */
+  checked?: boolean;
+  /** The keyboard shortcut, shown at the right as a key. */
+  keys?: string;
+  /** Plain words at the right. */
+  hint?: string;
+  /** How deep it is in a tree. */
+  depth?: number;
+}
+
+const MARGIN = 8;
+const ANCHOR_GAP = 4;
+
+/** Puts a floating element at x, y (viewport pixels), moved in if it would leave the window or go left of `from`, and on whole screen pixels so it is sharp. */
+function place(node: HTMLElement, x: number, y: number, above: boolean, from = 0): void {
+  const snap = (value: number): string => `${Math.round(value * devicePixelRatio) / devicePixelRatio}px`;
+  node.style.left = "0px";
+  node.style.top = "0px";
+  const { width, height } = node.getBoundingClientRect();
+  const left = Math.max(from + MARGIN, Math.min(x - (above ? width / 2 : 0), window.innerWidth - width - MARGIN));
+  const top = above ? Math.max(MARGIN, y - height - MARGIN) : Math.max(MARGIN, Math.min(y, window.innerHeight - height - MARGIN));
+  node.style.left = snap(left);
+  node.style.top = snap(top);
+}
+
+/** The menu of a right click, or the list under a button. */
+export class ContextMenu {
+  private readonly node = el("div", "context-menu");
+  /** On a phone the menu is a sheet, and this takes the tap beside it. */
+  private readonly shade = el("div", "menu-shade");
+  /** The button the menu is the list of, while it is open. */
+  private anchor: HTMLElement | null = null;
+  private at = { x: 0, y: 0 };
+
+  constructor() {
+    this.node.hidden = true;
+    this.node.addEventListener("mousedown", (event) => event.preventDefault());
+    this.shade.addEventListener("click", () => this.hide());
+    document.addEventListener("mousedown", (event) => {
+      if (!isPhone && !this.node.contains(event.target as Node) && !this.anchor?.contains(event.target as Node)) this.hide();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") this.hide();
+    });
+    if (isPhone) return;
+    window.addEventListener("blur", () => this.hide());
+    window.addEventListener("resize", () => this.hide());
+  }
+
+  get isOpen(): boolean {
+    return !this.node.hidden;
+  }
+
+  /** Opens the list of a button right under it, or closes it when it is open: from its left edge, up to its right edge, or as wide as it is. */
+  toggleUnder(anchor: HTMLElement, items: readonly MenuItem[], fit: "start" | "end" | "wide" = "start"): void {
+    if (this.anchor === anchor) {
+      this.hide();
+      return;
+    }
+    const at = anchor.getBoundingClientRect();
+    this.show(at.left, at.bottom + ANCHOR_GAP, items, fit === "wide" ? at.width : undefined);
+    if (fit === "end") place(this.node, at.right - this.node.offsetWidth, at.bottom + ANCHOR_GAP, false);
+    this.anchor = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+  }
+
+  /** Opens the list of a button at its right, growing upwards when there is no room below; or closes it when it is open. */
+  toggleBeside(anchor: HTMLElement, items: readonly MenuItem[]): void {
+    if (this.anchor === anchor) {
+      this.hide();
+      return;
+    }
+    const at = anchor.getBoundingClientRect();
+    this.show(at.right + ANCHOR_GAP, at.top, items);
+    if (at.top + this.node.offsetHeight + MARGIN > window.innerHeight) place(this.node, at.right + ANCHOR_GAP, at.bottom - this.node.offsetHeight, false);
+    this.anchor = anchor;
+    anchor.setAttribute("aria-expanded", "true");
+  }
+
+  show(x: number, y: number, items: readonly MenuItem[], width?: number): void {
+    this.hide();
+    (document.querySelector("dialog[open]") ?? document.body).append(...(isPhone ? [this.shade] : []), this.node);
+    this.node.style.width = width ? `${width}px` : "";
+    this.node.replaceChildren(
+      ...items.flatMap((item, index) => {
+        const lead = item.lead ?? (item.icon ? icon(item.icon) : item.checked === undefined ? null : el("span", `check${item.checked ? " is-on" : ""}`));
+        const row = button(`context-item${item.current ? " is-current" : ""}`, [lead, el("span", "context-label", [item.label]), item.keys ? el("kbd", "", [item.keys]) : null, item.hint ? el("span", "context-hint", [item.hint]) : null], () => {
+          this.hide();
+          item.run();
+        });
+        if (item.checked !== undefined) {
+          row.setAttribute("role", "menuitemradio");
+          row.setAttribute("aria-checked", String(item.checked));
+        }
+        if (item.depth) row.style.setProperty("--depth", String(item.depth));
+        return item.divider && index > 0 ? [el("div", "context-sep"), row] : [row];
+      }),
+    );
+    this.node.scrollTop = 0;
+    this.node.hidden = false;
+    this.at = { x, y };
+    place(this.node, x, y, false);
+  }
+
+  /** Opens another list where the last one was. */
+  again(items: readonly MenuItem[]): void {
+    this.show(this.at.x, this.at.y, items);
+  }
+
+  hide(): void {
+    this.node.hidden = true;
+    this.shade.remove();
+    this.anchor?.setAttribute("aria-expanded", "false");
+    this.anchor = null;
+  }
+}
+
+/** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while text is selected. */
+export class FormatBar {
+  private readonly node = el("div", "format-bar");
+  private apply: (format: Format) => void = () => undefined;
+  private copy: () => void = () => undefined;
+  private ask: () => void = () => undefined;
+  private readonly askTool = button("pill", "", () => {
+    this.hide();
+    this.ask();
+  });
+
+  constructor() {
+    this.node.hidden = true;
+    this.node.addEventListener("mousedown", (event) => event.preventDefault());
+    for (const { format, label, icon: glyph } of FORMATS) {
+      if (format === "list") this.node.append(el("span", "fmt-sep"));
+      const b = iconButton(label, glyph, () => {
+        this.hide();
+        this.apply(format);
+      });
+      b.classList.toggle("fmt-mark", format === "mark");
+      this.node.append(b);
+    }
+    this.node.append(
+      el("span", "fmt-sep"),
+      iconButton(TEXT.copy, ICONS.copy, () => {
+        this.hide();
+        this.copy();
+      }),
+      this.askTool,
+    );
+    document.body.append(this.node);
+    if (isPhone) return;
+    document.addEventListener("mousedown", (event) => {
+      if (!this.node.contains(event.target as Node)) this.hide();
+    });
+    document.addEventListener("keydown", () => this.hide());
+    window.addEventListener("scroll", () => this.hide(), true);
+    window.addEventListener("resize", () => this.hide());
+  }
+
+  /** Shows the bar above (x, y), not further left than `from`; `apply` gets the mark pressed, `copy` the copy button, `ask` the one of the assistant, if there is one. */
+  show(x: number, y: number, from: number, apply: (format: Format) => void, copy: () => void, ask: { label: string; run: () => void } | null): void {
+    this.apply = apply;
+    this.copy = copy;
+    this.askTool.hidden = !ask;
+    if (ask) {
+      this.askTool.textContent = ask.label;
+      this.ask = ask.run;
+    }
+    this.node.hidden = false;
+    if (!isPhone) place(this.node, x, y, true, from);
+  }
+
+  hide(): void {
+    this.node.hidden = true;
+  }
+}
