@@ -98,6 +98,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Note | `.note-title`, `.note-body` | a double click starts writing, Escape stops it |
 | Extra field, files | `.field-card`, `.file-row` | a line above, small name |
 | Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
+| No connection | `.offline` | an empty dot and the words, with how many wait to be saved: beside the name in the title bar, on a phone a line at the bottom of every page. It is there only while Proton cannot be reached |
 | Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
 | Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note; on a phone it is only the icon, lit when it narrows the search |
 | Search in a note, on a phone | `.find-bar`, `.is-found` | takes the place of the path, so the note stays in view: close, the word, which of the places is shown (`2/4`), the one before, the next. Every place is on `--mark`, the current one has an outline too |

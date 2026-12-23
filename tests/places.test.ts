@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   moveFolder: vi.fn(),
   moveNote: vi.fn(),
   readContent: vi.fn(),
+  readNote: vi.fn(),
   renameFolder: vi.fn(),
   trashNote: vi.fn(),
   updateNote: vi.fn(),
@@ -34,6 +35,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 beforeEach(() => {
   vi.resetAllMocks();
   api.readContent.mockResolvedValue({ notes: [], folders: [] });
+  api.readNote.mockResolvedValue(null);
   show([]);
 });
 
@@ -385,6 +387,38 @@ describe("trashing several notes", () => {
     await trashNotes(["a"]);
     expect(api.updateNote).toHaveBeenCalledWith("v", "a", "a", "új");
     expect(api.trashNote).toHaveBeenCalledWith("v", "a");
+  });
+});
+
+describe("saving a note another device changed too", () => {
+  const known = [{ title: "a", text: "before" }];
+
+  it("keeps the other text as a note of its own", async () => {
+    api.readNote.mockResolvedValue(note("a", { text: "theirs" }));
+    api.createNote.mockResolvedValue("b");
+    show([], [note("a", { text: "mine", local: "dirty", known })]);
+    await saveNotes();
+    expect(api.updateNote).toHaveBeenCalledWith("v", "a", "a", "mine");
+    const other = store.current.contents.v!.notes.find((n) => n.id !== "a");
+    expect(other?.text).toBe("theirs");
+    expect(store.current.contents.v!.notes).toHaveLength(2);
+  });
+
+  it("makes no copy when the other device changed nothing", async () => {
+    api.readNote.mockResolvedValue(note("a", { text: "before" }));
+    show([], [note("a", { text: "mine", local: "dirty", known })]);
+    await saveNotes();
+    expect(api.updateNote).toHaveBeenCalledWith("v", "a", "a", "mine");
+    expect(store.current.contents.v!.notes).toHaveLength(1);
+  });
+
+  it("writes nothing when the note cannot be read first", async () => {
+    api.readNote.mockRejectedValue(new api.OfflineError());
+    show([], [note("a", { text: "mine", local: "dirty", known })]);
+    await saveNotes();
+    expect(api.updateNote).not.toHaveBeenCalled();
+    expect(theNote("a")).toMatchObject({ text: "mine", local: "dirty" });
+    expect(store.current.offline).toBe(true);
   });
 });
 

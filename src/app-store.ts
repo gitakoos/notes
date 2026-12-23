@@ -12,6 +12,8 @@ let toastCount = 0;
 /** What the host and the CLI can say, in the words of the window; the first that fits counts. */
 const KNOWN: readonly (readonly [RegExp, string])[] = [
   [/^pass-cli did not start/, TEXT.noCli],
+  [/^no keyring/, TEXT.noKeyring],
+  [/^no browser/, TEXT.noBrowser],
   [/^pass-cli failed/, TEXT.cliFailed],
   [/the note is too long/, TEXT.tooLong],
   [/the title must be/, TEXT.badName],

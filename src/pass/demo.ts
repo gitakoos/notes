@@ -94,6 +94,10 @@ export const demo = {
   account: { id: "demo", name: "alex@example.com" } satisfies Account,
   vaults: (): Vault[] => [...vaults],
   content: (shareId: string): VaultContent => ({ notes: (notes[shareId] ?? []).map((n) => ({ ...n, fields: [...n.fields] })), folders: (folders[shareId] ?? []).map((f) => ({ ...f })) }),
+  item(shareId: string, itemId: string): Note | null {
+    const found = find(shareId, itemId);
+    return found ? { ...found } : null;
+  },
   files: (itemId: string): Attachment[] => [...(files[itemId] ?? [])],
   createVault(name: string): string {
     const shareId = nextId();

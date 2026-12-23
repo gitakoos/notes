@@ -30,7 +30,7 @@ export class AccountBar {
     const { status, waiting } = saveStatus(state);
     const words = status !== "saved" && waiting > 1 ? `${SAVE_WORDS[status]} (${waiting})` : SAVE_WORDS[status];
     this.bar.className = `account-bar is-${status}`;
-    this.bar.replaceChildren(el("span", "account-status", [state.offline && status === "saved" ? TEXT.offline : words]), icon(ICONS.settings));
+    this.bar.replaceChildren(el("span", "account-status", [words]), icon(ICONS.settings));
     this.drawSheet(state, waiting);
   }
 

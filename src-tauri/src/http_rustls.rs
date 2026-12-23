@@ -1,4 +1,4 @@
-//! One request from the phone: its own certificates, no redirects, no cookies.
+//! One request on Android and Linux: its own certificates, no redirects, no cookies.
 
 use crate::assistant::Address;
 use std::io::Read;

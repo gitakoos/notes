@@ -1,5 +1,6 @@
 //! What the app keeps on this device (unsaved notes, the last reading), encrypted: on Windows with the key of the account
-//! (DPAPI), on Android with a key the phone's key store seals. Another account or device cannot read it.
+//! (DPAPI), on Android with a key the phone's key store seals, on Linux with one from the desktop's keyring. Another account
+//! or device cannot read it.
 
 use std::fs;
 use std::io::Write;
@@ -44,17 +45,31 @@ mod sealing {
     }
 }
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 mod sealing {
     use aes_gcm::aead::{Aead, Generate, Key, Nonce};
     use aes_gcm::{Aes256Gcm, KeyInit};
 
     const NONCE_BYTES: usize = 12;
 
-    fn cipher() -> Result<Aes256Gcm, String> {
+    #[cfg(target_os = "android")]
+    fn key() -> Result<Vec<u8>, String> {
         let hex = &crate::phone::keys()?.store;
-        let bytes = (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16)).collect::<Result<Vec<u8>, _>>().map_err(|e| e.to_string())?;
-        Ok(Aes256Gcm::new(&Key::<Aes256Gcm>::try_from(bytes.as_slice()).map_err(|_| "the keys of the phone are damaged")?))
+        (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16)).collect::<Result<_, _>>().map_err(|e| e.to_string())
+    }
+
+    #[cfg(all(target_os = "linux", not(test)))]
+    fn key() -> Result<Vec<u8>, String> {
+        Ok(crate::linux::keys()?.store.to_vec())
+    }
+
+    #[cfg(all(target_os = "linux", test))]
+    fn key() -> Result<Vec<u8>, String> {
+        Ok(vec![7; 32])
+    }
+
+    fn cipher() -> Result<Aes256Gcm, String> {
+        Ok(Aes256Gcm::new(&Key::<Aes256Gcm>::try_from(key()?.as_slice()).map_err(|_| "the key is damaged")?))
     }
 
     pub fn seal(data: &[u8]) -> Result<Vec<u8>, String> {
@@ -71,7 +86,7 @@ mod sealing {
     }
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
 mod sealing {
     pub fn seal(_data: &[u8]) -> Result<Vec<u8>, String> {
         Err("no encrypted storage on this system".into())
@@ -115,7 +130,7 @@ pub fn clear(file: &Path) -> Result<(), String> {
     if file.exists() { fs::remove_file(file).map_err(|e| e.to_string()) } else { Ok(()) }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, not(target_os = "android")))]
 mod tests {
     use super::*;
     use std::path::PathBuf;

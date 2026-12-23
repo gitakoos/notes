@@ -144,7 +144,79 @@ mod system {
     }
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(target_os = "linux")]
+mod system {
+    use gtk::gdk::{Atom, SELECTION_CLIPBOARD};
+    use gtk::{Clipboard, TargetEntry, TargetFlags};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    /// Another program gives its text when it is asked, and may be slow.
+    const ANSWER_LIMIT: Duration = Duration::from_secs(5);
+    /// KDE's clipboard history leaves out what has this kind with this word in it.
+    const PRIVATE: &str = "x-kde-passwordManagerHint";
+    const PRIVATE_WORD: &[u8] = b"secret";
+    const AS_TEXT: u32 = 0;
+    const AS_HINT: u32 = 1;
+
+    /// Grows whenever a secret put on the clipboard here is no longer on it.
+    static LEFT: AtomicU32 = AtomicU32::new(1);
+
+    /// Lives as long as the clipboard has the secret.
+    struct OnClipboard;
+
+    impl Drop for OnClipboard {
+        fn drop(&mut self) {
+            LEFT.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// GTK's clipboard belongs to the thread of the window.
+    fn with_clipboard(work: impl FnOnce(Clipboard) + Send + 'static) {
+        glib::MainContext::default().invoke(move || work(Clipboard::get(&SELECTION_CLIPBOARD)));
+    }
+
+    pub fn sequence() -> u32 {
+        LEFT.load(Ordering::SeqCst)
+    }
+
+    pub fn read() -> Result<String, String> {
+        let (give, take) = mpsc::channel();
+        with_clipboard(move |clipboard| {
+            clipboard.request_text(move |_, text| {
+                let _ = give.send(text.map(str::to_string).unwrap_or_default());
+            });
+        });
+        take.recv_timeout(ANSWER_LIMIT).map_err(|_| "the clipboard could not be read".into())
+    }
+
+    pub fn write_secret(_window: isize, text: &str) -> Result<u32, String> {
+        let (give, take) = mpsc::channel();
+        let text = text.to_string();
+        with_clipboard(move |clipboard| {
+            let kinds = [("UTF8_STRING", AS_TEXT), ("text/plain;charset=utf-8", AS_TEXT), ("text/plain", AS_TEXT), (PRIVATE, AS_HINT)];
+            let kinds = kinds.map(|(kind, number)| TargetEntry::new(kind, TargetFlags::empty(), number));
+            let held = OnClipboard;
+            let is_put = clipboard.set_with_data(&kinds, move |_, data, number| {
+                let _ = &held;
+                if number == AS_HINT {
+                    data.set(&Atom::intern(PRIVATE), 8, PRIVATE_WORD);
+                } else {
+                    data.set_text(&text);
+                }
+            });
+            let _ = give.send(is_put.then(sequence));
+        });
+        take.recv_timeout(ANSWER_LIMIT).ok().flatten().ok_or_else(|| "the clipboard could not be written".into())
+    }
+
+    pub fn clear() {
+        with_clipboard(|clipboard| clipboard.clear());
+    }
+}
+
+#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
 mod system {
     pub fn sequence() -> u32 {
         0

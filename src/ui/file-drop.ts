@@ -1,4 +1,6 @@
+import { notify } from "../app-store";
 import { onFiles, type PickedFile } from "../pass/api";
+import { TEXT } from "../text";
 
 type Drop = (files: readonly PickedFile[]) => void;
 
@@ -30,7 +32,9 @@ export function watchFiles(): void {
     dropped(x, y, files) {
       const target = under(x, y);
       aim(null);
-      if (target && files.length) targets.get(target)?.drop(files);
+      if (!target) return;
+      if (files.length) targets.get(target)?.drop(files);
+      else notify("error", TEXT.notDropped);
     },
   });
 }

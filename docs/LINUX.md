@@ -1,0 +1,38 @@
+# The Linux app
+
+The same page and Rust host as on Windows, as a Flatpak with the official `pass-cli` inside. It is made for Wayland and X11, and has been tried on X11.
+
+## Install
+
+```sh
+flatpak install --user Notes-*-x86_64.flatpak
+```
+
+The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50 runtime from Flathub if it is not there yet. A new version is installed the same way; it does not update by itself.
+
+## What the package may do
+
+- Reach the internet, open a window, use the graphics card and play sound.
+- It has no access to your files. A file gets to the app when you choose it in the system's dialog, and is written where you choose. A file dropped on the window cannot be read, and the app says so.
+- It cannot read the other secrets in your keyring.
+
+## What is different
+
+- **Keys.** The keyring of the desktop keeps one secret for the app, which it gets through the Secret portal. Three keys are made from it (HKDF-SHA256): for the copy of the notes, for the session of `pass-cli`, and for the name of the folder of that session. None of them is written to the disk. `pass-cli` gets its key and folder through `PROTON_PASS_ENCRYPTION_KEY` and `PROTON_PASS_SESSION_DIR`.
+- **Without a keyring** the app does not start to work: it would have nothing to encrypt with. It says so, leaves the encrypted copy as it is, and tries again when asked. It was tried with GNOME Keyring 46; KWallet offers the same portal.
+- **Clipboard.** A copied hidden value is marked for KDE's clipboard history, which then leaves it out, and is taken off after a minute. The histories of other desktops may keep it.
+- **PDF** is drawn with [pdf.js](https://mozilla.github.io/pdf.js/), as on a phone.
+- Starting the app again brings the open window forward.
+
+Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/pass`.
+
+## Build
+
+You need Flatpak, `flatpak-builder` and the Flathub repository. In the folder of the project:
+
+```sh
+flatpak-builder --user --install-deps-from=flathub --force-clean --repo=../notes-repo ../notes-build flatpak/eu.akoos.notes.yml
+flatpak build-bundle ../notes-repo Notes-0.1.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+`flatpak/eu.akoos.notes.yml` names the version of `pass-cli` and its SHA-256 sums from Proton's own list. It has the sums for 64-bit ARM too, but only the x86-64 package has been built and tried.

@@ -3,6 +3,7 @@ import { hasAssistant } from "../assistant/ask";
 import { readClipboard } from "../pass/api";
 import type { Range } from "../pass/search";
 import { isPhone } from "../phone";
+import { offlineWords } from "../save-status";
 import { findNote, openContent, openNote, openPath, openVault, type AppState } from "../state";
 import { TEXT } from "../text";
 import { inApp, windowControls } from "../window";
@@ -64,6 +65,7 @@ export class App {
   private readonly welcome: WelcomePage;
   private readonly ask: AskWindow;
   private readonly phoneBar: PhoneBar | null;
+  private readonly offline = el("p", "offline");
   private readonly crumbs = el("header", "crumbs");
   private readonly back = iconButton(isPhone ? TEXT.backTo : `${TEXT.back} (Alt+←)`, ICONS.back, () => this.goBack());
   /** The end of the path: the name of what is open. */
@@ -121,7 +123,9 @@ export class App {
     this.toast.setAttribute("role", "status");
     this.toast.popover = "manual";
     this.phoneBar = isPhone ? new PhoneBar(actions, this.menu, () => this.search("all"), () => this.askAbout()) : null;
-    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.phoneBar.node] : [this.titlebar(), this.workspace, this.full]), this.ask.node, this.toast);
+    this.offline.setAttribute("role", "status");
+    for (const node of [this.workspace, this.offline, this.phoneBar?.node]) if (node) node.hidden = true;
+    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.offline, this.phoneBar.node] : [this.titlebar(), this.workspace, this.full]), this.ask.node, this.toast);
     watchFiles();
     document.addEventListener("contextmenu", (event) => {
       if (event.defaultPrevented) return;
@@ -174,6 +178,10 @@ export class App {
     this.state = state;
     this.renderToast(state.toast);
     this.ask.sync();
+
+    const words = offlineWords(state);
+    this.offline.hidden = words === null;
+    if (words !== null && this.offline.textContent !== words) this.offline.replaceChildren(words);
 
     const inVault = state.phase === "ready" && state.vaultId !== null;
     if (this.finding && (!inVault || moved)) this.stopFinding();
@@ -306,7 +314,7 @@ export class App {
   }
 
   private titlebar(): HTMLElement {
-    const bar = el("header", "titlebar", [el("span", "titlebar-name", [TEXT.app])]);
+    const bar = el("header", "titlebar", [el("span", "titlebar-name", [TEXT.app]), this.offline]);
     bar.setAttribute("data-tauri-drag-region", "");
     if (!inApp()) return bar;
     const maximize = iconButton(TEXT.maximize, WINDOW_ICONS.maximize, () => windowControls.toggleMaximize(), "win-btn");

@@ -1,7 +1,7 @@
 //! Asking a language model: Proton's Lumo with the user's API key, or a model that runs on this computer. The page never
 //! gets the key back, the key only ever goes to Proton's address, and plain HTTP only to this computer.
 
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(any(windows, target_os = "android", target_os = "linux"))]
 use crate::http;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -27,7 +27,7 @@ pub struct Address {
     pub base: String,
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
 mod http {
     pub fn send(_to: &super::Address, _path: &str, _key: Option<&str>, _body: Option<&[u8]>, _on_data: impl FnMut(u32, &[u8]) -> bool) -> Result<u32, String> {
         Err("assistant unreachable on this system".into())
@@ -212,7 +212,7 @@ mod tests {
 }
 
 /// Real answers over a real connection, from a small server in the test itself.
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, target_os = "linux")))]
 mod wire_tests {
     use super::*;
     use std::io::{Read, Write};

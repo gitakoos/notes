@@ -1,10 +1,31 @@
 import { describe, expect, it } from "vitest";
 import type { LocalMark, Note } from "../src/pass/model";
-import { saveStatus } from "../src/save-status";
+import { offlineWords, saveStatus } from "../src/save-status";
 import { INITIAL_STATE, type AppState } from "../src/state";
+import { TEXT } from "../src/text";
 
 const note = (id: string, local?: LocalMark): Note => ({ id, itemId: id, shareId: "s", folderId: null, title: "", text: "", fields: [], hasFiles: false, created: "", modified: "", ...(local ? { local } : {}) });
 const state = (notes: Note[], noteId: string | null = null): AppState => ({ ...INITIAL_STATE, vaultId: "s", contents: { s: { folders: [], notes } }, noteId });
+
+describe("offlineWords", () => {
+  const offline = (notes: Note[]): AppState => ({ ...state(notes), phase: "ready", offline: true });
+
+  it("says nothing with a connection", () => {
+    expect(offlineWords({ ...offline([]), offline: false })).toBeNull();
+  });
+
+  it("says nothing before the notes are shown", () => {
+    expect(offlineWords({ ...offline([]), phase: "loading" })).toBeNull();
+  });
+
+  it("says that there is no connection", () => {
+    expect(offlineWords(offline([note("a")]))).toBe(TEXT.offline);
+  });
+
+  it("counts what waits for one", () => {
+    expect(offlineWords(offline([note("a", "dirty"), note("b", "failed")]))).toBe(`${TEXT.offline}, 2 ${TEXT.waits}`);
+  });
+});
 
 describe("saveStatus", () => {
   it("is saved when nothing waits", () => {

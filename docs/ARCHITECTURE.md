@@ -1,6 +1,6 @@
 # Architecture
 
-Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different on a phone is in [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
+Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different is in [LINUX.md](LINUX.md) and [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
 
 ```
 page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli  --> Proton
@@ -13,22 +13,22 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 - `src/pass/api.ts` the only place that calls the host (`invoke`), and the kinds of failure: offline, signed out, refused. Outside the app (the browser while developing) it answers from `src/pass/demo.ts`.
 - `src/assistant/` the assistant: `question.ts` (what is sent), `answer.ts` (the stream, and the answer in the marks of a note), `files.ts` (a file made ready for a question), `ask.ts` (asks, stops, words the errors).
 - `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
-- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar says. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
+- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
 - `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language, lists and the vaults used last. `src/text.ts` every word of the window in both languages.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
-- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-dialog.ts`, `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
+- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-dialog.ts`, `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
 - `src/phone.ts` whether the page is laid out for a phone, Android's back button and the colours of its bars; `src/ui/phone-bar.ts` the bar at the bottom there.
 - `src/window.ts` the controls of the own title bar; the window has no system frame.
 
 ## The Rust host
 
-`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `phone.rs` and `http_phone.rs` what is different on Android, `single.rs` lets only one Notes run at a time, `pages.rs` the two web pages it can open, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
+`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `linux.rs` and `phone.rs` what is different on Linux and Android, `http_rustls.rs` the HTTP client of both, `single.rs` lets only one Notes run at a time, `pages.rs` the two web pages it can open, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
 
 | Command | Runs |
 |---|---|
 | `pass_info`, `pass_logout` | `info --output json`, `logout` |
-| `pass_login` | `login` (web sign-in in the browser); its output is never passed on, it can carry the sign-in link |
+| `pass_login` | `login`; it prints the address of the sign-in page, and the host opens it in the browser, only on `https://account.proton.me`. The page of the app gets nothing of what it prints |
 | `pass_login_give_up` | no CLI, stops the waiting `login` |
 | `set_look`, `hide_app` | no CLI, only on a phone: the colours of the system's bars; puts the app in the background |
 | `pass_vaults`, `pass_create_vault` | `vault list`, `vault create` |
@@ -43,7 +43,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `pass_pick_file`, `pass_attach` | the system's dialog for a file; then `item attachment upload` with the name typed in the app |
 | `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
 | `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
-| `clipboard_read`, `clipboard_copy_secret` | no CLI, the Windows clipboard |
+| `clipboard_read`, `clipboard_copy_secret` | no CLI, the system's clipboard |
 | `open_page` | no CLI, opens akoos.eu or the source code in the browser; the page names one of the two and cannot give an address |
 | `stay_awake` | no CLI, only on a phone: starts and stops the service that keeps the app awake while it saves |
 | `take_errand`, `set_widget_place` | no CLI, only on a phone: what a widget on the home screen asked for; the vault and folder where it puts today's notes, with the name it shows |
@@ -58,7 +58,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 
 Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
 
-A changed text and a new field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment.
+A changed text and a new field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer.
 
 ## What is stored and where
 
@@ -98,9 +98,15 @@ Files dropped on the window reach the host, which gives the page a number, a nam
 
 ## Saving a note
 
-A note has the app's own `id`, which never changes, and Proton's `itemId`, which is null until Proton has the note, so typing can go on while a new note is being created. A change is shown at once and marked `dirty`, and written to the encrypted copy within a second. `SaveQueue` saves it to Proton later (`pending`); a refused or unreachable save leaves it `failed`, and it goes again by itself. Saves, moves and new fields of one note never overlap.
+A note has the app's own `id`, which never changes, and Proton's `itemId`, which is null until Proton has the note, so typing can go on while a new note is being created. A change is shown at once and marked `dirty`, and written to the encrypted copy within a second. `SaveQueue` saves it to Proton later (`pending`). Without a connection it stays `dirty`, a refused save leaves it `failed`, and both go again by themselves. Saves, moves and new fields of one note never overlap.
 
 After a create the id comes from the CLI's output. What was sent is kept with the note until the answer comes, also over a restart. When the answer was lost, the vault is read first and the note with the same title and text is taken, so a note is not made twice. A reading never undoes a note that is not saved or was saved after the reading started (`mergeNotes`); a note changed here and gone from Proton becomes a new one.
+
+A note can be changed here and on another device at the same time. From its first change here a note keeps, as `known`, the title and text Proton had, and what was sent since. Before every save the note is read again (`readNote`). When that or a reading of the vault brings a text that is none of these, it was written somewhere else (`changedElsewhere`): it becomes a note of its own beside this one, with "from another device" in its title, and then the change made here is saved. `pass-cli` cannot say which version a save replaces, so a change made elsewhere in the second or two between that reading and the save is not noticed; Proton Pass has it among the earlier versions of the note.
+
+## Without a connection
+
+A call that cannot reach Proton, and the system's own word that the network is gone, turn on `offline`. The title bar then says it, on a phone a line above the bottom bar, with the number of notes that wait. It is tried again every minute and when the system says that the network is back. Reading, writing, new notes, vaults and folders work from the encrypted copy. Attached files, hidden values, one-time codes, the assistant's Lumo and the sign-in need a connection.
 
 ## Vaults and folders made here
 

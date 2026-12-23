@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findSaved, mergeFolders, mergeNotes, mergeVaults } from "../src/pass/merge";
+import { changedElsewhere, findSaved, mergeFolders, mergeNotes, mergeVaults } from "../src/pass/merge";
 import type { Folder, Note } from "../src/pass/model";
 
 const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: itemId ?? "new-1", itemId, shareId: "s", folderId: null, title: "t", text: "x", fields: [], hasFiles: false, created: "", modified: "", ...over });
@@ -13,6 +13,37 @@ describe("findSaved", () => {
 
   it("does not take a note that was there before", () => {
     expect(findSaved([note("a")], { title: "t", text: "x" }, ["a"])).toBeUndefined();
+  });
+});
+
+describe("changedElsewhere", () => {
+  const known = [{ title: "t", text: "before" }];
+  const mine = (over: Partial<Note> = {}): Note => note("a", { text: "mine", local: "dirty", known, ...over });
+
+  it("finds a note written somewhere else while it waits here", () => {
+    const theirs = note("a", { text: "theirs" });
+    expect(changedElsewhere([theirs], [mine()], 100)).toEqual([theirs]);
+  });
+
+  it("leaves a note Proton has as it was before the change here", () => {
+    expect(changedElsewhere([note("a", { text: "before\n" })], [mine()], 100)).toEqual([]);
+  });
+
+  it("leaves a note whose save arrived without an answer", () => {
+    expect(changedElsewhere([note("a", { text: "sent" })], [mine({ known: [...known, { title: "t", text: "sent" }] })], 100)).toEqual([]);
+  });
+
+  it("leaves a note changed the same way in both places", () => {
+    expect(changedElsewhere([note("a", { text: "mine" })], [mine()], 100)).toEqual([]);
+  });
+
+  it("leaves a note saved after the reading started", () => {
+    expect(changedElsewhere([note("a", { text: "theirs" })], [mine({ savedAt: 150 })], 100)).toEqual([]);
+  });
+
+  it("does not find the same version twice", () => {
+    const theirs = note("a", { text: "theirs" });
+    expect(changedElsewhere([theirs], mergeNotes([theirs], [mine()], 100, none), 200)).toEqual([]);
   });
 });
 

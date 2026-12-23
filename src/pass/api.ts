@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import { demo } from "./demo";
-import { parseAccount, parseAttachments, parseCreatedId, parseFolders, parseNotes, parseVaults, type Account, type Attachment, type FieldKind, type Vault, type VaultContent } from "./model";
+import { parseAccount, parseAttachments, parseCreatedId, parseFolders, parseNote, parseNotes, parseVaults, type Account, type Attachment, type FieldKind, type Note, type Vault, type VaultContent } from "./model";
 
 interface CliResult {
   ok: boolean;
@@ -122,6 +122,9 @@ export async function addField(shareId: string, itemId: string, kind: FieldKind,
   if (inApp()) await run("pass_add_field", { shareId, itemId, kind, name, value });
   else demo.addField(shareId, itemId, kind, name, value);
 }
+
+/** One note as Proton has it now; null when it is in the trash. */
+export const readNote = async (shareId: string, itemId: string): Promise<Note | null> => (inApp() ? parseNote(await run("pass_item", { shareId, itemId })) : demo.item(shareId, itemId));
 
 export async function listAttachments(shareId: string, itemId: string): Promise<Attachment[]> {
   return inApp() ? parseAttachments(await run("pass_item", { shareId, itemId })) : demo.files(itemId);

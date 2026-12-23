@@ -1,4 +1,4 @@
-//! The web pages the app can open in the browser: only these, the page of the app just names one.
+//! The web pages the app can open in the browser: two of its own, which the page of the app just names, and Proton's sign-in.
 
 use serde::Deserialize;
 
@@ -18,28 +18,43 @@ impl WebPage {
     }
 }
 
-#[cfg(windows)]
 pub fn open(page: WebPage) -> Result<(), String> {
+    show(page.address())
+}
+
+/// Opens the sign-in page `pass-cli` gave.
+#[cfg(not(target_os = "android"))]
+pub fn open_sign_in(address: &str) -> Result<(), String> {
+    show(address)
+}
+
+#[cfg(windows)]
+fn show(address: &str) -> Result<(), String> {
     use std::ptr::{null, null_mut};
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
     /// Windows answers with a number above this when it worked.
     const LAST_ERROR: isize = 32;
     let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<u16>>();
-    let (verb, address) = (wide("open"), wide(page.address()));
+    let (verb, address) = (wide("open"), wide(address));
     // SAFETY: both texts end with a zero and outlive the call.
     let answer = unsafe { ShellExecuteW(null_mut(), verb.as_ptr(), address.as_ptr(), null(), null(), SW_SHOWNORMAL) };
     if answer as isize > LAST_ERROR { Ok(()) } else { Err("no browser".into()) }
 }
 
 #[cfg(target_os = "android")]
-pub fn open(page: WebPage) -> Result<(), String> {
-    crate::phone::open_page(page.address())
+fn show(address: &str) -> Result<(), String> {
+    crate::phone::open_page(address)
 }
 
-#[cfg(not(any(windows, target_os = "android")))]
-pub fn open(page: WebPage) -> Result<(), String> {
-    Err(format!("no browser for {}", page.address()))
+#[cfg(target_os = "linux")]
+fn show(address: &str) -> Result<(), String> {
+    gio::AppInfo::launch_default_for_uri(address, gio::AppLaunchContext::NONE).map_err(|_| "no browser".into())
+}
+
+#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
+fn show(_address: &str) -> Result<(), String> {
+    Err("no browser".into())
 }
 
 #[cfg(test)]

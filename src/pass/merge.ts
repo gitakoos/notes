@@ -1,8 +1,21 @@
-import { byName, type Folder, type Note, type Vault } from "./model";
+import { byName, type Folder, type Note, type NoteVersion, type Vault } from "./model";
 
 /** The note Proton made of a note written here: the one not known before, with the same title and text. */
 export function findSaved(fresh: readonly Note[], sent: Pick<Note, "title" | "text">, knownItems: readonly string[]): Note | undefined {
   return fresh.find((note) => note.itemId !== null && !knownItems.includes(note.itemId) && note.title === sent.title && note.text.trimEnd() === sent.text.trimEnd());
+}
+
+const isSame = (one: NoteVersion, other: NoteVersion): boolean => one.title.trim() === other.title.trim() && one.text.trimEnd() === other.text.trimEnd();
+
+export const versionOf = ({ title, text }: Note): NoteVersion => ({ title, text });
+
+/** The notes Proton returned that somebody changed somewhere else while they wait here to be saved, which would write over that change. */
+export function changedElsewhere(fresh: readonly Note[], current: readonly Note[], readStartedAt: number): Note[] {
+  const waiting = new Map(current.filter((note) => note.local && note.known && (note.savedAt ?? 0) < readStartedAt).map((note) => [note.itemId, note]));
+  return fresh.filter((note) => {
+    const here = waiting.get(note.itemId);
+    return here?.known && ![here, ...here.known].some((version) => isSame(version, note));
+  });
 }
 
 /**
@@ -25,7 +38,8 @@ export function mergeNotes(fresh: readonly Note[], current: readonly Note[], rea
       const here = byItem.get(note.itemId);
       if (!here) return note;
       const place = movedHere(here) ? { folderId: here.folderId, moving: here.moving, movedAt: here.movedAt } : { folderId: note.folderId, moving: undefined };
-      return mine(here) ? { ...here, ...place, fields: note.fields, hasFiles: note.hasFiles } : { ...note, ...place, id: here.id };
+      const known = here.known && !savedSince(here) ? { known: [...here.known.filter((version) => !isSame(version, note)), versionOf(note)] } : {};
+      return mine(here) ? { ...here, ...place, ...known, fields: note.fields, hasFiles: note.hasFiles } : { ...note, ...place, id: here.id };
     });
   return [...own, ...rest];
 }

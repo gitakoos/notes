@@ -22,7 +22,7 @@ const features: [name: string, detail: string][] = [
   ["Search", "Titles first, then the texts, over all vaults or in one note"],
   ["Extra fields", "Hidden values and one-time codes, copied with a click and off the clipboard after a minute"],
   ["Files", "Pictures, PDF, text, sound and video open inside the app"],
-  ["Offline", "Go on writing without a connection. The notes wait on your device, encrypted"],
+  ["Offline", "Read and write without a connection. The window says so, and the notes wait on your device, encrypted"],
   ["Widget", "Search and today's note on the Android home screen"],
   ["Assistant", "Ask Proton's Lumo with your own key, or a model on your computer. Off until you set it up"],
   ["Languages", "English and Hungarian"],
@@ -34,9 +34,9 @@ renderChrome("home");
 mount(
   "download-card",
   element("div", { className: "download-text" }, [
-    element("strong", { textContent: "Notes for Windows and Android" }),
-    element("span", { textContent: `Version ${version} · Windows 10 or 11, Android 8 or newer · free, open source` }),
-    element("span", { textContent: "You need a Proton account. On Windows also Proton's pass-cli; the Android app has it inside." }),
+    element("strong", { textContent: "Notes for Windows, Linux and Android" }),
+    element("span", { textContent: `Version ${version} · Windows 10 or 11, Linux with Flatpak, Android 8 or newer · free, open source` }),
+    element("span", { textContent: "You need a Proton account. On Windows also Proton's pass-cli; on Linux and Android it is in the app." }),
   ]),
   element("a", { className: "download-button", href: urls.releases, textContent: "Download", rel: "noopener" }),
 );

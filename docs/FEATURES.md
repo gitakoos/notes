@@ -26,8 +26,10 @@
   - `@lumo` typed in a note, or the right click, puts a pill there: what is asked in it is written in its place. Its files can be attached to the note too.
 - A copied hidden value or code does not get into the clipboard history and is taken off after a minute.
 - Search window (Ctrl+K) over all vaults: titles first, then the texts with the line that has the word. The filter beside the field, or Tab, chooses where to look. Ctrl+F looks in the open note and jumps to the match.
-- Saving 30 s after the last change, and at once when the note is left or the window is closed. Without a connection the note stays on this computer, encrypted, and is saved when Proton can be reached again. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
-- Settings: theme (system, dark, light), language (Hungarian, English; at first the one of Windows), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). At their end the version, with links to akoos.eu and to the source code.
+- Saving 30 s after the last change, and at once when the note is left or the window is closed. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
+- Without a connection the title bar says so, with the number of notes that wait. All notes can be read and written, and new notes, folders and vaults can be made; they are on this computer, encrypted, and go to Proton when it can be reached again. Attached files, hidden values and one-time codes need a connection.
+- A note changed here and on another device keeps both texts: the other one becomes a note beside it, with "from another device" in its title.
+- Settings: theme (system, dark, light), language (Hungarian, English; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). At their end the version, with links to akoos.eu and to the source code.
 
 ## On a phone
 
@@ -50,6 +52,7 @@
 
 - The assistant reads text files and pictures, not PDF. Proton's API is for some of its plans and is paid by use; a wrong key shows when it is saved.
 - A file up to 100 MB is shown, a text up to its first 1 MB; larger ones can be saved.
+- On Linux a file cannot be dropped on the window, only chosen: the package sees no files but the chosen ones.
 
 ## Never
 

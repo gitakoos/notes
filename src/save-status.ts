@@ -1,3 +1,4 @@
+import { TEXT } from "./text";
 import { countUnsaved, localPlaces, movingNotes, unsavedNotes, type AppState } from "./state";
 
 export type SaveStatus = "saved" | "waiting" | "saving" | "failed";
@@ -10,4 +11,11 @@ export function saveStatus(state: AppState): { status: SaveStatus; waiting: numb
   const marks = new Set([...unsavedNotes(state), ...vaults, ...folders].map((thing) => thing.local));
   const worst = (["failed", "pending", "dirty"] as const).find((mark) => marks.has(mark));
   return { status: worst ? OF_LOCAL[worst] : movingNotes(state).length || state.changing.size ? "saving" : "saved", waiting: countUnsaved(state) };
+}
+
+/** What the window says while Proton cannot be reached; null with a connection, and before the notes are shown. */
+export function offlineWords(state: AppState): string | null {
+  if (!state.offline || state.phase !== "ready") return null;
+  const waiting = countUnsaved(state);
+  return waiting ? `${TEXT.offline}, ${waiting} ${TEXT.waits}` : TEXT.offline;
 }

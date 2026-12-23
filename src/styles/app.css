@@ -144,6 +144,27 @@ input::-webkit-search-cancel-button {
   pointer-events: none;
 }
 
+.offline {
+  color: var(--fg);
+  font-size: var(--text-xs);
+
+  &::before {
+    content: "";
+    display: inline-block;
+    width: var(--dot);
+    height: var(--dot);
+    margin-right: var(--space-2);
+    border: 1px solid var(--fg-dim);
+    border-radius: var(--radius-pill);
+  }
+}
+
+.titlebar > .offline {
+  flex: 1;
+  margin-left: var(--space-4);
+  pointer-events: none;
+}
+
 .win-btns {
   display: flex;
   height: 100%;
@@ -2378,7 +2399,13 @@ kbd {
   }
 
   .app-shell {
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
+  }
+
+  .offline {
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line-soft);
+    text-align: center;
   }
 
   .workspace {

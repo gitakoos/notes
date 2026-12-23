@@ -5,9 +5,11 @@ mod files;
 mod pages;
 #[cfg(windows)]
 mod http;
-#[cfg(target_os = "android")]
-#[path = "http_phone.rs"]
+#[cfg(any(target_os = "android", target_os = "linux"))]
+#[path = "http_rustls.rs"]
 mod http;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "android")]
 mod phone;
 #[cfg(windows)]
@@ -109,7 +111,7 @@ async fn pass_info() -> Result<CliResult, String> {
     call(strings(&["info", "--output", "json"])).await
 }
 
-/// The web sign-in: opens the browser and waits. Nothing it prints is passed on (it can carry the sign-in link).
+/// The web sign-in in the browser. Nothing it prints is passed on (it can carry the sign-in link).
 #[tauri::command]
 async fn pass_login() -> Result<bool, String> {
     blocking(|| cli::sign_in(LOGIN_LIMIT)).await
@@ -546,8 +548,8 @@ pub fn run() {
     if !single::is_first() {
         return single::show_running();
     }
-    #[cfg(not(target_os = "android"))]
-    files::clear_fetched();
+    #[cfg(target_os = "linux")]
+    glib::set_prgname(Some("eu.akoos.notes")); // (the desktop finds the icon of a window by this name)
     let builder = tauri::Builder::default();
     #[cfg(target_os = "android")]
     let builder = builder.plugin(phone::plugin());
@@ -560,6 +562,8 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            #[cfg(not(target_os = "android"))]
+            files::clear_fetched();
             let config = app.config().app.windows.first().ok_or("no window")?.clone();
             WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .on_navigation(is_own_page)
@@ -618,12 +622,20 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("error while running Notes")
-        .run(|_, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|_app, event| match event {
+            tauri::RunEvent::Exit => {
                 #[cfg(not(target_os = "android"))]
                 clipboard::forget_secret();
                 files::clear_fetched();
             }
+            // (GTK lets only one Notes run, and says this again in it when another one is started)
+            #[cfg(target_os = "linux")]
+            tauri::RunEvent::Ready => {
+                if let Some(window) = _app.get_webview_window("main") {
+                    let _ = window.unminimize().and_then(|()| window.set_focus());
+                }
+            }
+            _ => {}
         });
 }
 

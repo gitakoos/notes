@@ -1,9 +1,9 @@
 import { message, notify, store } from "./app-store";
 import { openKept } from "./keeping";
 import { listVaults, OfflineError, readAccount, readContent, SignedOutError } from "./pass/api";
-import { mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
+import { changedElsewhere, mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
 import { goneFolders } from "./places";
-import { saveAll, trashed } from "./saving";
+import { keepOthers, saveAll, trashed } from "./saving";
 import { changeSettings, settings } from "./settings";
 import { countUnsaved, openNote, openPath, unsavedNotes } from "./state";
 import { TEXT } from "./text";
@@ -46,10 +46,12 @@ async function readOnce(shareId: string): Promise<void> {
     const fresh = await readContent(shareId);
     const { contents } = store.current;
     const { notes: current = [], folders = [] } = contents[shareId] ?? {};
+    const others = changedElsewhere(fresh.notes, current, startedAt);
     store.set({
       contents: { ...contents, [shareId]: { folders: mergeFolders(fresh.folders, folders, startedAt, goneFolders, store.current.changing), notes: mergeNotes(fresh.notes, current, startedAt, trashed) } },
       offline: false,
     });
+    keepOthers(others);
     readNow.add(shareId);
     if (isOpen()) store.set({ refreshedAt: Date.now(), noteId: openNote(store.current)?.id ?? null, folderId: openPath(store.current).at(-1)?.id ?? null });
   } catch (error) {
@@ -106,7 +108,11 @@ async function connectOnce(): Promise<void> {
   } catch (error) {
     if (store.current.signingIn === "browser") return;
     if (error instanceof SignedOutError) store.set({ phase: "login", signingIn: null, offline: false });
-    else if (store.current.vaults.length) store.set({ phase: "ready", signingIn: null, offline: true });
+    else if (store.current.vaults.length) {
+      const offline = error instanceof OfflineError;
+      store.set({ phase: "ready", signingIn: null, offline });
+      if (!offline) notify("error", `${TEXT.refreshFailed} ${message(error)}`);
+    }
     else store.set({ phase: "error", signingIn: null, error: message(error) });
   } finally {
     if (store.current.indexing.size) store.set({ indexing: new Set() });
@@ -116,8 +122,11 @@ async function connectOnce(): Promise<void> {
 /** Shows what was kept of the last account at once, then connects. */
 export async function start(): Promise<void> {
   const { account } = settings();
-  if (account && !store.current.account) {
-    await openKept({ id: account, name: "" });
+  try {
+    if (account && !store.current.account) await openKept({ id: account, name: "" });
+  } catch (error) {
+    store.set({ phase: "error", error: message(error) });
+    return;
   }
   await connect();
 }
@@ -131,6 +140,9 @@ export function catchUp(): void {
 /** Tries again by itself while Proton cannot be reached. */
 export function watchConnection(): void {
   window.addEventListener("online", () => void connect());
+  window.addEventListener("offline", () => {
+    if (store.current.phase === "ready") store.set({ offline: true });
+  });
   setInterval(() => {
     if (store.current.offline) void connect();
   }, RECONNECT_MS);

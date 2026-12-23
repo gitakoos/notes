@@ -13,7 +13,7 @@ import type { Attachment, Folder, Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
-import { catchUp, connect, connectSignedIn, isReading, readAgain, readVault, start, watchConnection } from "./reading";
+import { catchUp, connectSignedIn, isReading, readAgain, readVault, start, watchConnection } from "./reading";
 import { putInFolder, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
 import { applyTheme, changeSettings, rememberVault, settings } from "./settings";
@@ -25,6 +25,8 @@ import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
 const CLOSE_WAIT_MS = { kept: 4_000, lost: 20_000 };
+/** A start still without an answer after this, as when the keyring asks for its password, shows that it is loading. */
+const SLOW_START_MS = 400;
 /** How long after a refused closing the next one closes at once. */
 const CLOSE_AGAIN_MS = 60_000;
 const MAX_RECENT = 12;
@@ -211,7 +213,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const { phase, vaultId, noteId, offline } = store.current;
     if (noteId) forgetFiles(noteId);
     if (phase === "error") store.set({ phase: "loading", error: "" });
-    if (phase !== "ready" || offline) void connect();
+    if (phase !== "ready" || offline) void start();
     else if (vaultId) void readVault(vaultId).then(saveAll);
   },
   chooseVault() {
@@ -301,7 +303,8 @@ const actions: ConstructorParameters<typeof App>[1] = {
   changeNote(id, change) {
     const note = findNote(store.current, id);
     if (!note || ((change.title ?? note.title) === note.title && (change.text ?? note.text) === note.text)) return;
-    patchNote(id, { ...change, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
+    const known = note.known ?? (note.local ? undefined : [{ title: note.title, text: note.text }]);
+    patchNote(id, { ...change, known, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
     saves.touch(id);
   },
   moveNotes(ids, target) {
@@ -429,5 +432,6 @@ store.subscribe(() =>
 watchConnection();
 void readKeyState();
 void start();
+setTimeout(() => app.render(store.current), SLOW_START_MS);
 openOther(takeOpened);
 void errands.take();

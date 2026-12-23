@@ -42,7 +42,7 @@ store.subscribe((state) => {
   if (keeping && timer === undefined && changed(state, written)) timer = setTimeout(() => void keepNow(), WRITE_PAUSE_MS);
 });
 
-/** Turns to an account: shows what was kept of it and keeps it from now on. A copy that cannot be read is set aside first; when that fails too, nothing is written over it. */
+/** Turns to an account: shows what was kept of it and keeps it from now on. A copy that cannot be read is set aside first; when that fails too, nothing is written over it. Without the keyring it throws and the copy stays: it is fine, only its key is missing. */
 export async function openKept(account: Account): Promise<void> {
   await keepNow();
   keeping = null;
@@ -50,7 +50,8 @@ export async function openKept(account: Account): Promise<void> {
   let kept = null;
   try {
     kept = unpackSnapshot(await localStore.read(account.id));
-  } catch {
+  } catch (unreadable) {
+    if (message(unreadable) === TEXT.noKeyring) throw unreadable;
     try {
       await localStore.setAside(account.id);
       notify("error", TEXT.keptSetAside);

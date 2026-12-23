@@ -38,6 +38,8 @@ const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden",
  */
 export type LocalMark = "draft" | "dirty" | "pending" | "failed";
 
+export type NoteVersion = Pick<Note, "title" | "text">;
+
 export interface Note {
   /** The app's own name of the note; it stays the same when a new note gets its Proton id. */
   id: string;
@@ -53,6 +55,8 @@ export interface Note {
   local?: LocalMark;
   /** What was sent to make the note while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { title: string; text: string; known: string[] };
+  /** While it is not saved: the versions of the note Proton can have that are known here. Any other one was written somewhere else. */
+  known?: NoteVersion[];
   /** When this app last saved the note (milliseconds), so an older reading does not undo it. */
   savedAt?: number;
   /** The note was put in another folder here and Proton does not know it yet. */
@@ -123,6 +127,12 @@ export function parseAttachments(json: string): Attachment[] {
     if (id) files.push({ id, name: text(content.name) || id, mime: text(content.mime_type), size: typeof entry.size === "number" ? entry.size : 0 });
   }
   return files;
+}
+
+/** The note in the CLI's answer about one item; null when it is in the trash. */
+export function parseNote(json: string): Note | null {
+  const data: unknown = JSON.parse(json);
+  return isObject(data) ? (parseNotes(JSON.stringify({ items: [data.item] }))[0] ?? null) : null;
 }
 
 export function parseNotes(json: string): Note[] {

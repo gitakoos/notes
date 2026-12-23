@@ -13,6 +13,8 @@ import type { ContextMenu, MenuItem } from "./popover";
 const MAX_SHOWN_BYTES = 100_000_000;
 /** A longer text would only slow the window down. */
 const MAX_TEXT_BYTES = 1_000_000;
+/** WebView2 shows a PDF by itself; Android's web view does not, and WebKit's own viewer needs scripts the page does not allow. */
+const HAS_PDF_VIEW = /Windows/.test(navigator.userAgent) && !isPhone;
 
 function picture(url: string): HTMLElement {
   const image = el("img", "viewer-image");
@@ -67,13 +69,13 @@ export function openFile(menu: ContextMenu, actions: Pick<Actions, "copy">, file
       words = decodeText(bytes);
       return content.replaceChildren(...text(bytes));
     }
-    if (kind === "pdf" && (isPhone || isProtected(bytes))) return void showPages(bytes).catch(() => fail(TEXT.notShown));
+    if (kind === "pdf" && (!HAS_PDF_VIEW || isProtected(bytes))) return void showPages(bytes).catch(() => fail(TEXT.notShown));
     url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const node = kind === "image" ? picture(url) : kind === "pdf" ? pdfFrame(url, file.name) : player(kind, url);
     node.addEventListener("error", () => fail(TEXT.notShown));
     content.replaceChildren(node);
   };
-  /** Android's web view has no PDF viewer of its own, and the one on Windows asks for a password in its own look. */
+  /** The one of WebView2 asks for a password in its own look. */
   const showPages = async (bytes: Uint8Array<ArrayBuffer>): Promise<void> => {
     const { PdfView } = await import("./pdf");
     if (isClosed) return;

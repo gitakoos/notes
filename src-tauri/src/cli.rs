@@ -12,6 +12,11 @@ use std::sync::{Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+#[cfg(not(target_os = "android"))]
+use crate::pages::open_sign_in;
+#[cfg(target_os = "android")]
+use crate::phone::open_sign_in;
+
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_NOTE_BYTES: usize = 1_000_000;
 /// An update puts the text on the command line, which Windows limits to 32 767 UTF-16 units with the program's path.
@@ -53,6 +58,8 @@ fn cli_path() -> OsString {
 fn program() -> Result<Command, String> {
     let mut command = Command::new(cli_path());
     command.envs(QUIET);
+    #[cfg(target_os = "linux")]
+    command.envs(crate::linux::cli_settings()?);
     Ok(command)
 }
 
@@ -125,7 +132,6 @@ pub fn run(args: Vec<String>, stdin: Option<String>, limit: Duration) -> Result<
 }
 
 /// The address of the sign-in page in a line the CLI prints, if it is there.
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
 fn sign_in_page(line: &str) -> Option<&str> {
     line.split_whitespace().find(|word| word.starts_with("https://account.proton.me/"))
 }
@@ -150,34 +156,26 @@ fn signed_in(child: &mut Child, limit: Duration) -> Result<bool, String> {
     }
 }
 
-/// The web sign-in: the CLI opens the browser and waits for it.
-#[cfg(not(target_os = "android"))]
-pub fn sign_in(limit: Duration) -> Result<bool, String> {
-    SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
-    let mut command = program()?;
-    command.arg("login").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
-    quiet(&mut command);
-    let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
-    signed_in(&mut child, limit)
-}
-
-/// The web sign-in where the CLI cannot open the browser itself: the page it prints is opened for it. No other call may
+/// The web sign-in: the CLI only prints the address of the page, which is opened for it here, and waits. No other call may
 /// run meanwhile: one that finds nobody signed in deletes the session the sign-in is working on.
-#[cfg(target_os = "android")]
 pub fn sign_in(limit: Duration) -> Result<bool, String> {
     use std::io::{BufRead, BufReader};
     SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
+    #[cfg(target_os = "android")]
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     if SIGN_IN_GIVEN_UP.load(Ordering::Relaxed) {
         return Ok(false);
     }
-    let mut child = program()?.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
+    let mut command = program()?;
+    command.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    quiet(&mut command);
+    let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
     let lines = BufReader::new(child.stdout.take().ok_or("no output")?).lines();
     let reader = thread::spawn(move || {
         let mut opened = Ok(());
         for line in lines.map_while(Result::ok) {
             if let Some(page) = sign_in_page(&line) {
-                opened = crate::phone::open_sign_in(page);
+                opened = open_sign_in(page);
                 if opened.is_err() {
                     give_up_sign_in();
                 }
@@ -187,6 +185,7 @@ pub fn sign_in(limit: Duration) -> Result<bool, String> {
     });
     let result = signed_in(&mut child, limit);
     let opened = reader.join().map_err(|_| "the sign-in stopped");
+    #[cfg(target_os = "android")]
     crate::phone::sign_in_over()?;
     opened??;
     result
@@ -518,7 +517,8 @@ mod tests {
 
     #[test]
     fn a_program_that_does_not_end_is_stopped() {
-        let mut child = Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        let (program, args): (_, &[_]) = if cfg!(windows) { ("ping", &["-n", "30", "127.0.0.1"]) } else { ("sleep", &["30"]) };
+        let mut child = Command::new(program).args(args).stdout(Stdio::null()).spawn().unwrap();
         assert!(wait(&mut child, Duration::from_millis(50), || false).unwrap().is_none());
         assert!(child.try_wait().unwrap().is_some());
     }

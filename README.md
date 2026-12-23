@@ -1,6 +1,6 @@
 # Notes
 
-An app for Windows and Android for the notes in your Proton Pass account. You pick a vault, write in its folders and search all of it. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
+An app for Windows, Linux and Android for the notes in your Proton Pass account. You pick a vault, write in its folders and search all of it. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
 
 Notes is not made by Proton. It works through Proton's official command line tool, `pass-cli`.
 
@@ -20,6 +20,16 @@ Notes is not made by Proton. It works through Proton's official command line too
 
 The app is in English and Hungarian. You can change the language in the settings.
 
+### Linux
+
+A Flatpak for 64-bit Intel and AMD computers. Download the `.flatpak` file from the [releases](../../releases) and install it:
+
+```sh
+flatpak install --user Notes-*-x86_64.flatpak
+```
+
+`pass-cli` is in the package. You need a keyring, such as GNOME Keyring or KWallet; most desktops have one. [docs/LINUX.md](docs/LINUX.md) says how it works and how to build it.
+
 ### Android
 
 Android 8 or newer. Download the APK from the [releases](../../releases), open it and allow the installation. `pass-cli` is in the app, there is nothing else to install. [docs/ANDROID.md](docs/ANDROID.md) says how it works and how to build it.
@@ -32,7 +42,7 @@ It has a widget for the home screen: search, and today's note in the vault and f
 - A note for today with Ctrl+D, a new one with Ctrl+N, search with Ctrl+K.
 - Highlight, bold, lists, quotes and code, written as plain characters in the note.
 - Hidden values, one-time codes and attached files. Drop a file on a note to attach it.
-- Without a connection you can go on writing. The notes wait on your computer, encrypted, and are saved when Proton can be reached.
+- Without a connection you can read and go on writing. The window says so, and the notes wait on your computer, encrypted, until Proton can be reached.
 - Ask [Lumo](https://proton.me/lumo/api) with your own API key, or a model on your computer through Ollama or LM Studio. This is off until you set it up.
 
 All of it is in [docs/FEATURES.md](docs/FEATURES.md), with what `pass-cli` cannot do.
@@ -41,7 +51,7 @@ All of it is in [docs/FEATURES.md](docs/FEATURES.md), with what `pass-cli` canno
 
 - You sign in on Proton's page. The app never sees your password.
 - There is no server, no account and no tracking of its own.
-- The copy on your device is encrypted, for your Windows account or with a key of your phone, and leaves out hidden values and one-time code secrets. Signing out deletes it.
+- The copy on your device is encrypted, for your Windows account, with a key from your Linux keyring or with a key of your phone, and leaves out hidden values and one-time code secrets. Signing out deletes it.
 - The usage statistics and the update check of `pass-cli` are turned off.
 - A language model gets only what you send with a question, never a hidden value or a code.
 

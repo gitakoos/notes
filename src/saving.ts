@@ -1,9 +1,9 @@
 import { dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
 import { keepNow } from "./keeping";
 import { inBackground, track } from "./background";
-import { createNote, moveNote, OfflineError, readContent, trashNote, updateNote } from "./pass/api";
+import { createNote, moveNote, OfflineError, readContent, readNote, trashNote, updateNote } from "./pass/api";
 import { plainText } from "./pass/markdown";
-import { findSaved } from "./pass/merge";
+import { changedElsewhere, findSaved, versionOf } from "./pass/merge";
 import type { Note } from "./pass/model";
 import { cleanTitle, titleFrom } from "./pass/title";
 import { placeReady, realId, retryPlaces } from "./places";
@@ -29,6 +29,17 @@ async function findSent({ sent, shareId }: Pick<Note, "sent" | "shareId">): Prom
   return findSaved((await readContent(shareId)).notes, sent, sent.known)?.itemId ?? null;
 }
 
+/** Keeps what another device wrote into the note since it was last read, before a save writes over it. */
+async function keepOther(id: string, shareId: string, itemId: string): Promise<void> {
+  const theirs = await readNote(shareId, itemId);
+  const here = findNote(store.current, id);
+  if (!theirs || !here) return;
+  const others = changedElsewhere([theirs], [here], Date.now());
+  if (!others.length) return;
+  patchNote(id, { known: [...(here.known ?? []), versionOf(theirs)] });
+  keepOthers(others);
+}
+
 async function save(id: string): Promise<void> {
   const note = findNote(store.current, id);
   if (!note) return;
@@ -44,6 +55,9 @@ async function save(id: string): Promise<void> {
     const { shareId } = place;
     let itemId = note.itemId ?? (await findSent({ sent: note.sent, shareId }));
     if (itemId) {
+      if (note.itemId) await keepOther(id, shareId, itemId);
+      const known = findNote(store.current, id)?.known;
+      patchNote(id, { known: known && [...known, { title, text }] });
       await updateNote(shareId, itemId, title, text);
     } else {
       const sent = { title, text, known: knownItems() };
@@ -59,15 +73,30 @@ async function save(id: string): Promise<void> {
     }
     const unchanged = now.title.trim() === title && now.text.trimEnd() === text;
     setNotes(shareId, (notes) =>
-      notes.filter((n) => n.id === id || !itemId || n.itemId !== itemId).map((n) => (n.id === id ? { ...n, itemId, sent: itemId ? undefined : n.sent, savedAt: Date.now(), local: unchanged ? undefined : "dirty" } : n)),
+      notes.filter((n) => n.id === id || !itemId || n.itemId !== itemId).map((n) => (n.id === id ? { ...n, itemId, sent: itemId ? undefined : n.sent, savedAt: Date.now(), known: unchanged ? undefined : [{ title, text }], local: unchanged ? undefined : "dirty" } : n)),
     );
     if (!note.itemId && now.folderId !== place.folderId) putInFolder([id], now.folderId);
   } catch (error) {
+    if (error instanceof OfflineError) {
+      patchNote(id, { local: "dirty" });
+      store.set({ offline: true });
+      saves.touch(id);
+      return;
+    }
     patchNote(id, { local: "failed" });
-    if (error instanceof OfflineError) store.set({ offline: true });
     const final = message(error) === TEXT.tooLong;
     if (!final) saves.touch(id);
-    if (note.local !== "failed") notify("error", final ? TEXT.tooLong : error instanceof OfflineError ? TEXT.saveFailed : `${TEXT.saveFailed} ${message(error)}`);
+    if (note.local !== "failed") notify("error", final ? TEXT.tooLong : `${TEXT.saveFailed} ${message(error)}`);
+  }
+}
+
+/** Keeps what was written somewhere else into notes changed here too, each as a new note beside its own. */
+export function keepOthers(others: readonly Note[]): void {
+  for (const { shareId, folderId, title, text, created, modified } of others) {
+    const copy: Note = { id: crypto.randomUUID(), itemId: null, shareId, folderId, title: `${title} (${TEXT.otherDevice})`, text, fields: [], hasFiles: false, local: "dirty", created, modified };
+    setNotes(shareId, (notes) => [copy, ...notes]);
+    saves.touch(copy.id);
+    notify("ok", `${TEXT.changedElsewhere} ${copy.title}`);
   }
 }
 
