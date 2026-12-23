@@ -4,4 +4,9 @@
     <string name="sign_in">Sign-in</string>
     <string name="sign_in_waits">Waiting for the sign-in in the browser</string>
     <string name="sign_in_back">When you are done there, tap here to go back.</string>
+    <string name="widget_name">Search and today\'s note</string>
+    <string name="widget_about">Search your notes and write today\'s note</string>
+    <string name="widget_search">Search</string>
+    <string name="widget_daily">Today\'s note</string>
+    <string name="widget_no_place">Choose a place</string>
 </resources>

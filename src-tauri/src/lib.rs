@@ -123,6 +123,8 @@ fn pass_login_give_up() {
 async fn pass_logout() -> Result<CliResult, String> {
     blocking(|| {
         clipboard::forget_secret();
+        #[cfg(target_os = "android")]
+        let _ = phone::forget_widget_places();
         Ok(())
     })
     .await?;
@@ -295,6 +297,42 @@ async fn set_look(background: String, is_dark: bool) -> Result<(), String> {
         let _ = (background, is_dark);
         Ok(())
     }
+}
+
+/// What a widget on the phone's home screen asked for; a computer has none.
+#[cfg(target_os = "android")]
+#[tauri::command]
+async fn take_errand() -> Result<Option<phone::Errand>, String> {
+    blocking(phone::take_errand).await
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command]
+async fn take_errand() -> Result<Option<()>, String> {
+    Ok(None)
+}
+
+/// Gives a widget the place of today's notes; its name is shown on the home screen.
+#[tauri::command]
+async fn set_widget_place(widget: i32, share_id: String, folder_id: Option<String>, name: String) -> Result<(), String> {
+    if !cli::valid_id(&share_id) || folder_id.as_deref().is_some_and(|id| !cli::valid_id(id)) {
+        return Err("invalid place".into());
+    }
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::set_widget_place(widget, &share_id, folder_id.as_deref(), &name)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (widget, name);
+        Ok(())
+    }
+}
+
+/// Shows the keyboard of the phone for the field that has the cursor.
+#[tauri::command]
+async fn show_keyboard() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    blocking(phone::show_keyboard).await?;
+    Ok(())
 }
 
 /// Puts the app in the background, as Android's back does at the first page of an app.
@@ -551,6 +589,9 @@ pub fn run() {
             clipboard_copy_secret,
             set_look,
             hide_app,
+            take_errand,
+            set_widget_place,
+            show_keyboard,
             store_read,
             store_write,
             store_set_aside,

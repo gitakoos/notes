@@ -99,7 +99,8 @@ Without an open vault the whole window is the vault page: title and number with 
 | Extra field, files | `.field-card`, `.file-row` | a line above, small name |
 | Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
 | Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
-| Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note |
+| Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note; on a phone it is only the icon, lit when it narrows the search |
+| Search in a note, on a phone | `.find-bar`, `.is-found` | takes the place of the path, so the note stays in view: close, the word, which of the places is shown (`2/4`), the one before, the next. Every place is on `--mark`, the current one has an outline too |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
 | Shown file | `.dialog-file`, `.viewer-bar`, `.viewer` | one bar at the top: name and size, "…" with what can be done with it (save, attach, copy a text) and close; the picture, PDF, text, sound or video fills the rest up to the edges, without a frame; a kind it cannot show has an icon, the words and "save as" in the middle; on a phone it fills the screen and closes with an arrow at the left |
 | PDF on a phone, a protected one anywhere | `.pdf`, `.pdf-page`, `.pdf-lock` | pages under each other on `--paper`, white in both themes; a tap enlarges at that point; the password is asked in the middle: a lock, one line, and the field with an arrow in it |
@@ -121,6 +122,15 @@ Without an open vault the whole window is the vault page: title and number with 
 - The bar at the bottom (`--phone-bar`, 64 px) has an icon over a small label for each tool, all the same grey. It is hidden in a note.
 - Menus are sheets from the bottom with `--radius-panel` on top and `--backdrop` behind. The format bar is as wide as the screen and stands on the keyboard.
 - Rows show only "…"; the assistant fills the screen.
+- A sheet can ask a question: it stands over the choices in the style of a group name.
+
+### Widget
+
+One widget with two parts, the search and today's note, each with an icon and words; under "today's note" stands the place it goes to. Four cells wide and one high: beside each other. From 120 dp of height: under each other. Its colours are `--bg` for the frame, `--surface` (light) or `--menu` (dark) for the parts, `--fg` and `--fg-dim` for the words, after the system's theme; the corners are the system's, 24 and 16 dp before Android 12. The values are in `res/values/widget.xml` and `values-night`.
+
+## App icon
+
+A note that comes up from the lower edge, with three lines, the middle one highlighted. Tile `#363636`, paper `#f4f2ec`, lines `#8d8a82`, the highlighter `--mark` with `--mark-ink` on it. No gradient, no letter, no lock. `src-tauri/icons/icon.svg` is the source: the PNG and ICO files are made from it with `npx tauri icon`, the Android one (`ic_launcher_foreground.xml`) is the same drawing on a 108 dp grid, with a one-colour version for themed icons.
 
 ## Marks in the text
 

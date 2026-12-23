@@ -155,6 +155,24 @@ export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer
 /** A file another app asked PassNotes to open, once. */
 export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("take_opened_file") : null);
 
+/** What a widget on the phone's home screen asks for: the search, today's note, or where that one belongs. */
+export interface Errand {
+  kind: "search" | "daily" | "place";
+  widget: number;
+  /** Where the widget puts today's notes; null until it was chosen. */
+  shareId: string | null;
+  folderId: string | null;
+}
+
+/** What a widget asked for, once. */
+export const takeErrand = async (): Promise<Errand | null> => (inApp() ? invoke<Errand | null>("take_errand") : null);
+
+/** Gives a widget the place of today's notes, and the name it shows for it. */
+export const setWidgetPlace = async (widget: number, shareId: string, folderId: string | null, name: string): Promise<void> => (inApp() ? invoke("set_widget_place", { widget, shareId, folderId, name }) : undefined);
+
+/** Shows the keyboard of the phone for the field that has the cursor: without a tap Android does not. */
+export const showKeyboard = async (): Promise<void> => (inApp() ? invoke("show_keyboard") : undefined);
+
 /** The bytes of a chosen file, to show it. */
 export const readOpened = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_opened_file", { fileId })) : demo.readPicked(fileId));
 
@@ -197,7 +215,7 @@ export const copySecret = async (text: string): Promise<void> => (inApp() ? invo
 export const setLook = (background: string, isDark: boolean): Promise<void> => invoke("set_look", { background, isDark });
 
 /** Puts the app in the background, as Android's back does at the first page of an app. */
-export const hideApp = (): Promise<void> => invoke("hide_app");
+export const hideApp = async (): Promise<void> => (inApp() ? invoke("hide_app") : undefined);
 
 type Asked = Exclude<Service, "off">;
 

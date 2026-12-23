@@ -126,6 +126,12 @@ export class ContextMenu {
     anchor.setAttribute("aria-expanded", "true");
   }
 
+  /** Asks something with a few choices. */
+  ask(question: string, choices: readonly MenuItem[]): void {
+    this.show(0, 0, choices);
+    this.node.prepend(el("h2", "group-name", [question]));
+  }
+
   show(x: number, y: number, items: readonly MenuItem[], width?: number): void {
     this.hide();
     (document.querySelector("dialog[open]") ?? document.body).append(...(isPhone ? [this.shade] : []), this.node);

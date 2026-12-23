@@ -2,13 +2,14 @@ import { ICONS } from "../icons";
 import type { Note } from "../pass/model";
 import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, type Snippet } from "../pass/search";
 import { folderPath } from "../pass/tree";
+import { isPhone } from "../phone";
 import { settings } from "../settings";
 import { allNotes, findNote, isRead, openNote, type AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, likelyVaults } from "../vaults";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
-import { button, el, icon, nameTile } from "./dom";
+import { button, el, icon, nameTile, takeWordsAsTyped } from "./dom";
 import type { ContextMenu, MenuItem } from "./popover";
 import { menuTool } from "./tool";
 
@@ -24,7 +25,7 @@ export type Scope = "all" | "title" | "text" | "note";
 
 /** The search over the window: without a word the last notes, the new notes and the vaults, with one what has it, the titles first. */
 export function openPalette(state: AppState, actions: Actions, menu: ContextMenu, firstScope: Scope, reveal: (range: Range) => void): void {
-  const open = openNote(state);
+  const open = isPhone ? undefined : openNote(state);
   const scopes: { scope: Scope; label: string; ask: string }[] = [
     { scope: "all", label: TEXT.scopeAll, ask: TEXT.searchAll },
     { scope: "title", label: TEXT.scopeTitle, ask: TEXT.searchTitles },
@@ -37,6 +38,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
   let limits: Record<string, number> = {};
   const input = el("input", "palette-input");
   input.type = "search";
+  takeWordsAsTyped(input);
   const results = el("div", "choices");
 
   const run = (action: () => void) => (): void => {

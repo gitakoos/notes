@@ -2,4 +2,9 @@
     <string name="sign_in">Belépés</string>
     <string name="sign_in_waits">Várakozás a böngészős belépésre</string>
     <string name="sign_in_back">Ha ott kész vagy, koppints ide a visszatéréshez.</string>
+    <string name="widget_name">Keresés és mai jegyzet</string>
+    <string name="widget_about">Keresés a jegyzetekben és a mai jegyzet</string>
+    <string name="widget_search">Keresés</string>
+    <string name="widget_daily">Mai jegyzet</string>
+    <string name="widget_no_place">Válassz helyet</string>
 </resources>

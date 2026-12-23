@@ -33,3 +33,10 @@ export function iconButton(label: string, markup: string, onClick: (event: Mouse
   node.setAttribute("aria-label", label);
   return node;
 }
+
+/** Keeps a phone's keyboard from changing a word that is looked for. */
+export function takeWordsAsTyped(input: HTMLInputElement): void {
+  input.autocapitalize = "off";
+  input.spellcheck = false;
+  input.setAttribute("autocorrect", "off");
+}

@@ -15,6 +15,7 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 - Two random keys, one for the copy of the notes and one for the CLI's session, sealed with a key of the Android Keystore in `no_backup/keys.bin`.
 - The copy of the notes and the Lumo key, encrypted with AES-256-GCM. The app takes no part in Android's backups.
 - A file that was picked, saved or opened from another app lies in the app's cache until it is done, at the latest until the next start.
+- For each widget the ids of its vault and folder and their names, in the app's private settings, not encrypted. The names stand on the home screen. Signing out deletes them.
 - A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
 
 ## What is different
@@ -22,6 +23,7 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 - A model on the same device is not offered, only Lumo.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
 - PassNotes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
+- The widget (`NoteWidget.kt`) only opens the app and says what for; it reads no notes. `WidgetSetupActivity.kt` answers the launcher when the widget's settings are opened, and the app then asks for the place.
 - Notes are saved when the app goes to the background, and what could not go is sent when it is back. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
 
 ## Build

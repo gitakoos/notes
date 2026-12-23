@@ -1,6 +1,7 @@
 package app.passnotes
 
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipDescription
@@ -19,6 +20,7 @@ import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -75,6 +77,14 @@ class CopyArgs {
 @InvokeArg
 class DropArgs {
   lateinit var place: String
+}
+
+@InvokeArg
+class WidgetArgs {
+  var widget: Int = AppWidgetManager.INVALID_APPWIDGET_ID
+  lateinit var shareId: String
+  var folderId: String? = null
+  lateinit var name: String
 }
 
 @InvokeArg
@@ -154,13 +164,58 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** What another app asked to open here, until the page takes it. */
   @Volatile private var opened: Uri? = null
 
-  override fun load(webView: WebView) = noteOpened(activity.intent)
+  /** What a widget asked for, with its number, until the page takes it. */
+  @Volatile private var errand: Pair<Errand, Int>? = null
+  private lateinit var page: WebView
 
-  override fun onNewIntent(intent: Intent) = noteOpened(intent)
+  override fun load(webView: WebView) {
+    page = webView
+    noteAsked(activity.intent)
+  }
 
-  private fun noteOpened(intent: Intent?) {
-    if (intent?.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-    intent.data?.takeIf { it.scheme == "content" }?.let { opened = it }
+  override fun onNewIntent(intent: Intent) = noteAsked(intent)
+
+  private fun noteAsked(intent: Intent?) {
+    if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    if (intent.action == Intent.ACTION_VIEW) intent.data?.takeIf { it.scheme == "content" }?.let { opened = it }
+    val widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    Errand.of(intent)?.takeIf { NoteWidget.isOurs(activity, widget) }?.let { errand = it to widget }
+  }
+
+  @Command
+  fun takeErrand(invoke: Invoke) {
+    val (asked, widget) = errand ?: return invoke.resolve(value(null))
+    errand = null
+    activity.intent = Intent(Intent.ACTION_MAIN)
+    val place = NoteWidget.placeOf(activity, widget)
+    val answer = JSObject().apply {
+      put("kind", asked.word)
+      put("widget", widget)
+      put("shareId", place?.shareId ?: org.json.JSONObject.NULL)
+      put("folderId", place?.folderId ?: org.json.JSONObject.NULL)
+    }
+    invoke.resolve(JSObject().apply { put("value", answer) })
+  }
+
+  @Command
+  fun setWidgetPlace(invoke: Invoke) {
+    val args = invoke.parseArgs(WidgetArgs::class.java)
+    if (!NoteWidget.isOurs(activity, args.widget)) return invoke.reject("the widget is gone")
+    NoteWidget.setPlace(activity, args.widget, WidgetPlace(args.shareId, args.folderId, args.name))
+    invoke.resolve()
+  }
+
+  @Command
+  fun forgetWidgetPlaces(invoke: Invoke) {
+    NoteWidget.forgetPlaces(activity)
+    invoke.resolve()
+  }
+
+  @Command
+  fun showKeyboard(invoke: Invoke) {
+    page.requestFocus()
+    WindowCompat.getInsetsController(activity.window, page).show(WindowInsetsCompat.Type.ime())
+    invoke.resolve()
   }
 
   @Command

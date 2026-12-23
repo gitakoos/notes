@@ -7,6 +7,7 @@ import { stemLength } from "../pass/files";
 import type { PickedFile } from "../pass/api";
 import type { Format } from "../pass/markdown";
 import type { Note } from "../pass/model";
+import { findRanges, type Range } from "../pass/search";
 import { isPhone } from "../phone";
 import type { Files } from "../state";
 import { settings } from "../settings";
@@ -19,6 +20,7 @@ import { addItems, fieldForm, fileForm } from "./field-form";
 import { fieldCard, filesCard } from "./fields";
 import { openFile } from "./viewer";
 import { takeFiles } from "./file-drop";
+import type { Searched } from "./find-bar";
 import { formatItems } from "./formats";
 import type { ContextMenu, FormatBar, MenuItem } from "./popover";
 
@@ -28,7 +30,7 @@ const TYPING_PAUSE_MS = 400;
 const MAX_TITLE = 500;
 
 /** The open note. It lives as long as the note is open and is updated in place, so the cursor is never lost. */
-export class NoteView {
+export class NoteView implements Searched {
   readonly node: HTMLElement;
   private readonly title = el("input", "note-title");
   private readonly editor: Editor;
@@ -127,6 +129,14 @@ export class NoteView {
   /** Shows a part of the text, selected. */
   reveal(from: number, to: number): void {
     this.editor.reveal(from, to);
+  }
+
+  placesOf(phrase: string): Range[] {
+    return findRanges(this.editor.text, phrase);
+  }
+
+  showFound(places: readonly Range[], current: number): void {
+    this.editor.showFound(places, current);
   }
 
   /** The part of the text that is selected. */

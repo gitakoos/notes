@@ -36,6 +36,16 @@ struct Answer<T> {
     value: Option<T>,
 }
 
+/// What a widget on the home screen asks for; the place is where it puts today's notes.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Errand {
+    kind: String,
+    widget: i32,
+    share_id: Option<String>,
+    folder_id: Option<String>,
+}
+
 pub fn plugin() -> TauriPlugin<Wry> {
     Builder::new("phone")
         .setup(|_, api| {
@@ -108,6 +118,24 @@ pub fn pick_file() -> Result<Option<PathBuf>, String> {
 /// A file another app asked to open here, if there is one that was not taken yet; a copy of it lies in the cache.
 pub fn take_opened() -> Result<Option<PathBuf>, String> {
     ask_value("takeOpened", ())
+}
+
+/// What a widget asked for, if there is something that was not taken yet.
+pub fn take_errand() -> Result<Option<Errand>, String> {
+    ask_value("takeErrand", ())
+}
+
+/// Gives a widget the place of today's notes, and the name it shows for it.
+pub fn set_widget_place(widget: i32, share_id: &str, folder_id: Option<&str>, name: &str) -> Result<(), String> {
+    ask("setWidgetPlace", json!({ "widget": widget, "shareId": share_id, "folderId": folder_id, "name": name }))
+}
+
+pub fn forget_widget_places() -> Result<(), String> {
+    ask("forgetWidgetPlaces", ())
+}
+
+pub fn show_keyboard() -> Result<(), String> {
+    ask("showKeyboard", ())
 }
 
 /// Deletes the copy of a file that was picked or opened.

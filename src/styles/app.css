@@ -631,6 +631,43 @@ kbd {
   border-bottom: 1px solid var(--line-soft);
 }
 
+/* The search in the open note on a phone, in the place of the path */
+.find-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--row-tall);
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.find-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  color: var(--fg);
+  font-size: var(--text-body);
+  user-select: text;
+}
+
+.find-count {
+  flex: none;
+  padding: 0 var(--space-2);
+  color: var(--fg-mute);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.is-found {
+  border-radius: var(--radius-mark);
+  background: var(--mark);
+  color: var(--mark-ink);
+}
+
+.is-found.is-current {
+  outline: 2px solid var(--fg);
+}
+
 .icon-button {
   display: grid;
   flex: none;
@@ -1889,6 +1926,10 @@ kbd {
   padding-top: var(--space-2);
 }
 
+.palette-head + .choices:empty {
+  display: none;
+}
+
 .palette-head {
   display: flex;
   flex: none;
@@ -2429,8 +2470,8 @@ kbd {
     }
   }
 
-  /* The filter of the vaults is only a lit icon: its name has no room beside the search */
-  .picker-tools .tool-value {
+  /* A filter beside a search is only a lit icon: its name has no room there */
+  :is(.picker-tools, .palette-head) .tool-value {
     display: none;
   }
 

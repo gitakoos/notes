@@ -36,7 +36,7 @@ function deleteFolder(actions: Actions, { id, name }: Folder, { notes, folders }
 }
 
 /** The folders of a vault as a menu; `from` is where what moves is now, if it is in one place, `without` a folder left out with everything in it. */
-function folderChoices(folders: readonly Folder[], from: string | null | undefined, move: (folderId: string | null) => void, without?: string): MenuItem[] {
+export function folderChoices(folders: readonly Folder[], from: string | null | undefined, move: (folderId: string | null) => void, without?: string): MenuItem[] {
   const level = (parentId: string | null, depth: number): MenuItem[] =>
     childFolders(folders, parentId)
       .filter((folder) => folder.id !== without)

@@ -5,7 +5,7 @@ import type { AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, noteCount, readingProgress, sortVaults, vaultsWithNotes } from "../vaults";
 import type { Actions } from "./actions";
-import { button, el, icon, nameTile } from "./dom";
+import { button, el, icon, nameTile, takeWordsAsTyped } from "./dom";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
@@ -32,6 +32,7 @@ export class VaultPage {
   ) {
     this.search.type = "search";
     this.search.placeholder = TEXT.findVault;
+    takeWordsAsTyped(this.search);
     this.search.setAttribute("aria-label", TEXT.findVault);
     this.search.addEventListener("input", () => this.draw());
     this.search.addEventListener("keydown", (event) => {

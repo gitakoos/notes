@@ -12,6 +12,7 @@ import { isDialogOpen } from "./dialog";
 import { button, el, icon, iconButton, nameTile } from "./dom";
 import { isDragging } from "./drag";
 import { watchFiles } from "./file-drop";
+import { FindBar } from "./find-bar";
 import { isNaming } from "./naming";
 import { NoteView } from "./note";
 import { openPalette, type Scope } from "./palette";
@@ -75,6 +76,8 @@ export class App {
   private readonly toast = el("div", "toast");
   private toastId: number | undefined;
   private note: { id: string; view: NoteView } | null = null;
+  /** The search in the open note on a phone. */
+  private finding: FindBar | null = null;
   private state: AppState | null = null;
   /** The state to draw when the mouse button is up, and the name typed in a list is finished. */
   private held: AppState | null = null;
@@ -173,6 +176,7 @@ export class App {
     this.ask.sync();
 
     const inVault = state.phase === "ready" && state.vaultId !== null;
+    if (this.finding && (!inVault || moved)) this.stopFinding();
     this.workspace.hidden = !inVault;
     if (this.phoneBar) {
       this.phoneBar.node.hidden = state.phase !== "ready" || state.noteId !== null;
@@ -184,6 +188,7 @@ export class App {
       this.note = null;
       if (state.phase !== "ready") {
         this.ask.close();
+        document.querySelector<HTMLDialogElement>(".palette[open]")?.close();
         this.welcome.render(state);
         if (this.welcome.node.parentNode !== this.full) this.full.replaceChildren(this.welcome.node);
         return;
@@ -221,9 +226,24 @@ export class App {
     else if (dialog) dialog.close();
     else if (isNaming()) (document.activeElement as HTMLElement | null)?.blur();
     else if (!this.ask.node.hidden) this.ask.close();
+    else if (this.finding) this.stopFinding();
     else if (this.state?.phase === "ready" && this.state.vaultId) this.actions.back();
     else return false;
     return true;
+  }
+
+  /** Closes what is open over the page. */
+  clear(): void {
+    this.menu.hide();
+    for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
+    if (isNaming()) (document.activeElement as HTMLElement | null)?.blur();
+    this.ask.close();
+    this.stopFinding();
+  }
+
+  /** Asks a question with a few choices in a sheet. */
+  choose(question: string, choices: MenuItem[]): void {
+    this.menu.ask(question, choices);
   }
 
   /** Shows a file over the window. */
@@ -242,9 +262,26 @@ export class App {
     if (isPhone) this.bar.hide();
   }
 
-  private search(scope: Scope): void {
+  private stopFinding(): void {
+    this.finding?.end();
+    this.finding = null;
+    this.crumbs.hidden = false;
+  }
+
+  /** Looks for a word in the open note while the note stays in view. */
+  private findInNote({ view }: { view: NoteView }): void {
+    this.stopFinding();
+    this.bar.hide();
+    this.finding = new FindBar(view, () => this.stopFinding());
+    this.crumbs.hidden = true;
+    this.crumbs.before(this.finding.node);
+    this.finding.focus();
+  }
+
+  search(scope: Scope): void {
     if (this.state?.phase !== "ready" || isDialogOpen()) return;
     this.commit();
+    if (isPhone && scope === "note") return this.note ? this.findInNote(this.note) : undefined;
     openPalette(this.state, this.actions, this.menu, scope, ({ from, to }: Range) => this.note?.view.reveal(from, to));
   }
 

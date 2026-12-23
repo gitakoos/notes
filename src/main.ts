@@ -5,6 +5,7 @@ import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone } from "./background";
 import { forgetKept, keepNow } from "./keeping";
 import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { Errands } from "./errands";
 import { ICONS } from "./icons";
 import { stemLength } from "./pass/files";
 import type { Attachment, Folder, Note } from "./pass/model";
@@ -152,6 +153,33 @@ const openOther = (choose: () => Promise<PickedFile | null>): void =>
     (error) => notify("error", message(error)),
   );
 
+/** Opens the note of today among these, or starts it in the open folder. */
+function openDaily(isHere: (note: Note) => boolean): void {
+  if (!isRead(store.current)) return;
+  leaveNote();
+  const title = dailyTitle(new Date());
+  const today = openContent(store.current).notes.find((note) => note.title.trim() === title && isHere(note));
+  if (!today) {
+    writeNote(title, store.current.folderId);
+    return;
+  }
+  showNote(today, true);
+  app.startWriting();
+}
+
+/** Today's note where a widget puts it. The kept copy may not know the one another device made: when the reading brings it, one still empty here gives way to it. */
+async function openDailyIn(shareId: string, folderId: string | null): Promise<void> {
+  const isHere = (note: Note): boolean => note.folderId === folderId && note.local !== "draft";
+  actions.openVault(shareId);
+  actions.openFolder(folderId);
+  openDaily(isHere);
+  const { noteId } = store.current;
+  await readVault(shareId);
+  app.commit();
+  const note = openNote(store.current);
+  if (note && note.id === noteId && note.local === "draft" && openContent(store.current).notes.some((other) => isHere(other) && other.title.trim() === note.title)) openDaily(isHere);
+}
+
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
     store.set({ phase: "login", signingIn: "browser", error: "" });
@@ -262,18 +290,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const { noteId } = store.current;
     if (noteId) actions.changeNote(noteId, { text });
   },
-  dailyNote() {
-    if (!isRead(store.current)) return;
-    leaveNote();
-    const title = dailyTitle(new Date());
-    const today = openContent(store.current).notes.find((note) => note.title.trim() === title);
-    if (!today) {
-      writeNote(title, store.current.folderId);
-      return;
-    }
-    showNote(today, true);
-    app.startWriting();
-  },
+  dailyNote: () => openDaily(() => true),
   setEditing(on) {
     if (!on) app.commit();
     if (store.current.noteId && store.current.editing !== on) store.set({ editing: on });
@@ -354,12 +371,19 @@ applyTheme();
 document.documentElement.classList.toggle("is-phone", isPhone);
 document.documentElement.lang = settings().language;
 const app = new App(document.querySelector<HTMLElement>("#app")!, actions);
+const errands = new Errands({
+  clear: () => app.clear(),
+  search: () => app.search("all"),
+  ask: (question, choices) => app.choose(question, choices),
+  writeDaily: (shareId, folderId) => void openDailyIn(shareId, folderId),
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden") {
     if (isPhone) {
       catchUp();
       openOther(takeOpened);
+      void errands.take();
     }
     return;
   }
@@ -394,3 +418,4 @@ watchConnection();
 void readKeyState();
 void start();
 openOther(takeOpened);
+void errands.take();

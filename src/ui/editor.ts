@@ -2,11 +2,13 @@ import { history, historyKeymap, isolateHistory, indentWithTab, standardKeymap, 
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { nextLineSign, plainText, snapToMarks, toggleFormat, type Format } from "../pass/markdown";
+import type { Range } from "../pass/search";
 import { fitIn } from "../assistant/answer";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { callPill, pillField, placePill, type AskPill } from "./ask-pill";
 import { formatOf } from "./formats";
+import { foundPlaces, showPlaces } from "./found";
 import { liveText } from "./live-text";
 
 /** The part of a text that differs from another, so only that is replaced and the cursor stays. */
@@ -87,6 +89,7 @@ export class Editor {
           }),
           this.mode.of(this.modeExtension(false)),
           liveText,
+          foundPlaces,
           callPill((at) => events.call(at)),
         ],
       }),
@@ -177,6 +180,12 @@ export class Editor {
     const { length } = this.view.state.doc;
     this.view.focus();
     this.view.dispatch({ selection: { anchor: Math.min(from, length), head: Math.min(to, length) }, effects: EditorView.scrollIntoView(Math.min(from, length), { y: "center" }) });
+  }
+
+  /** Marks what was found and brings the current one to the middle of the window; the cursor stays where it is. */
+  showFound(places: readonly Range[], current: number): void {
+    const at = places[current];
+    this.view.dispatch({ effects: [showPlaces.of({ places, current }), ...(at ? [EditorView.scrollIntoView(at.from, { y: "center" })] : [])] });
   }
 
   selectAll(): void {

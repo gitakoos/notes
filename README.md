@@ -24,6 +24,8 @@ The app is in English and Hungarian. You can change the language in the settings
 
 Android 8 or newer. Download the APK from the [releases](../../releases), open it and allow the installation. `pass-cli` is in the app, there is nothing else to install. [docs/ANDROID.md](docs/ANDROID.md) says how it works and how to build it.
 
+It has a widget for the home screen: search, and today's note in the vault and folder you choose.
+
 ## What it does
 
 - Folders inside folders, as deep as you like. Drag a note or a folder where you want it.

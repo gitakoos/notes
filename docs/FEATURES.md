@@ -32,6 +32,8 @@
 ## On a phone
 
 - One column with a bar at the bottom: search, new note, today's note, the assistant when it is on, and the account with refresh, settings and sign-out.
+- A widget for the home screen with the search and today's note. The search opens with the keyboard up. Today's note is the one in the vault and folder chosen for that widget; it asks at the first tap, and from Android 12 the widget's settings (a long press) change it. On an older Android, remove the widget and add it again. Every widget has its own place.
+- "Search in this note" takes the place of the path: it marks every match, counts them and steps between them.
 - A long press on a row, or its "…", opens its menu from the bottom. Android's back closes what is open, then goes one step up; the arrow and the name at the top list where to go.
 - While text is selected the format bar stands above the keyboard; copy and paste are in Android's own menu.
 - No dragging and no selecting of several notes; "Move" does it one by one.
