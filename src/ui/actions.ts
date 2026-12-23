@@ -53,6 +53,8 @@ export interface Actions {
   copySecret(text: string): void;
   /** Draws the window again after a setting changed. */
   redraw(): void;
+  /** Shows the settings over the window; `onClose` runs when they are left. */
+  openSettings(onClose?: () => void): void;
   /** Loads the window again in another language, unless something unsaved could be lost by it. */
   changeLanguage(language: Language): void;
 }

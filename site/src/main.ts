@@ -36,7 +36,7 @@ mount(
   element("div", { className: "download-text" }, [
     element("strong", { textContent: "Notes for Windows, Linux and Android" }),
     element("span", { textContent: `Version ${version} · Windows 10 or 11, Linux with Flatpak, Android 8 or newer · free, open source` }),
-    element("span", { textContent: "You need a Proton account. On Windows also Proton's pass-cli; on Linux and Android it is in the app." }),
+    element("span", { textContent: "You need a Proton account. Proton's pass-cli is in the app." }),
   ]),
   element("a", { className: "download-button", href: urls.releases, textContent: "Download", rel: "noopener" }),
 );

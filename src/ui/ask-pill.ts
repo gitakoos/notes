@@ -39,7 +39,7 @@ export class AskPill {
     menu: ContextMenu,
     private readonly host: PillHost,
   ) {
-    this.box = new AskBox(TEXT.askHereHint, actions, menu, { send: (question, files) => void this.send(question, files), stop: () => this.stop() }, true);
+    this.box = new AskBox(TEXT.askHereHint, actions, { send: (question, files) => void this.send(question, files), stop: () => this.stop() }, true);
     this.draft.hidden = true;
     this.node = el("div", "ask-pill", [this.name, this.box.node, this.draft]);
     this.node.addEventListener("keydown", (event) => {

@@ -1859,23 +1859,86 @@ kbd {
   gap: var(--space-4);
 }
 
-/* What the app is, under the settings */
-.about {
-  padding-top: var(--space-3);
+/* The settings and the pages under them */
+.settings {
+  scrollbar-gutter: stable;
+}
+
+.app-shell:has(> .settings:not([hidden])) ~ .ask-window {
+  display: none;
+}
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-page .page-head {
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 0 calc(-1 * (var(--button) + var(--space-2)));
+}
+
+.settings-group {
+  padding: var(--space-4) 0;
+}
+
+.settings-group + .settings-group {
   border-top: 1px solid var(--line-soft);
 }
 
-.about .setting {
-  min-height: var(--button);
+.settings-name {
+  color: var(--fg-mute);
+  font-size: var(--text-xs);
 }
 
-.about .pill {
+.settings-group .setting {
+  min-height: var(--row-tall);
+}
+
+.setting-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting .pill {
   margin-right: calc(-1 * var(--space-3));
   padding: 0 var(--space-3);
 }
 
-.about .hint {
-  padding-bottom: 0;
+.setting-way {
+  width: calc(100% + 2 * var(--space-3));
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-item);
+  text-align: left;
+}
+
+.setting-way:hover {
+  background: var(--hover);
+}
+
+.setting-way .setting-value {
+  flex: none;
+  font-size: var(--text-xs);
+}
+
+.settings-parts {
+  padding-top: var(--space-2);
+}
+
+.licence-text {
+  padding: var(--space-4) 0;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.licence-text + .licence-text {
+  border-top: 1px solid var(--line-soft);
 }
 
 /* Rows to choose from: search results */
@@ -2651,6 +2714,19 @@ kbd {
   .setting {
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
+  }
+
+  .setting-way {
+    flex-wrap: nowrap;
+  }
+
+  .settings-page .page-head {
+    gap: 0;
+    margin: 0 0 0 calc(-1 * var(--space-3));
+  }
+
+  .settings-page .place-title {
+    font-size: var(--text-head);
   }
 
   .segment {

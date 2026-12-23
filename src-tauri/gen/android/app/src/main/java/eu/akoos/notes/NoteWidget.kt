@@ -7,7 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Base64
 import android.widget.RemoteViews
+import java.security.GeneralSecurityException
 import org.json.JSONObject
 
 /** From this height the search and today's note stand under each other. */
@@ -56,14 +58,34 @@ class NoteWidget : AppWidgetProvider() {
     fun isNew(context: Context, widget: Int): Boolean = System.currentTimeMillis() - places(context).getLong(SINCE + widget, 0) in 0 until NEW_MS
 
     fun placeOf(context: Context, widget: Int): WidgetPlace? =
-      places(context).getString(widget.toString(), null)?.let {
+      places(context).getString(widget.toString(), null)?.let(::opened)?.let {
         val kept = JSONObject(it)
         WidgetPlace(kept.getString("shareId"), if (kept.isNull("folderId")) null else kept.getString("folderId"), kept.getString("name"))
       }
 
+    private fun sealed(text: String): String = Base64.encodeToString(Sealing.seal(text.toByteArray()), Base64.NO_WRAP)
+
+    /** Null for what this phone cannot open: the place is asked for again. */
+    private fun opened(kept: String): String? =
+      try {
+        Sealing.open(Base64.decode(kept, Base64.NO_WRAP))?.decodeToString()
+      } catch (_: IllegalArgumentException) {
+        null
+      } catch (_: GeneralSecurityException) {
+        null
+      }
+
+    /** Until 0.7 a place was kept as plain JSON. One that cannot be sealed is asked for again. */
+    private fun sealOld(context: Context, widget: Int) {
+      val kept = places(context).getString(widget.toString(), null)
+      if (kept == null || !kept.startsWith("{")) return
+      val place = runCatching { sealed(kept) }.getOrNull()
+      places(context).edit().putString(widget.toString(), place).apply()
+    }
+
     fun setPlace(context: Context, widget: Int, place: WidgetPlace) {
       val kept = JSONObject().put("shareId", place.shareId).put("folderId", place.folderId ?: JSONObject.NULL).put("name", place.name)
-      places(context).edit().putString(widget.toString(), kept.toString()).apply()
+      places(context).edit().putString(widget.toString(), sealed(kept.toString())).apply()
       draw(context, widget)
     }
 
@@ -74,6 +96,7 @@ class NoteWidget : AppWidgetProvider() {
 
     fun draw(context: Context, widget: Int) {
       if (!places(context).contains(SINCE + widget)) places(context).edit().putLong(SINCE + widget, System.currentTimeMillis()).apply()
+      sealOld(context, widget)
       val manager = AppWidgetManager.getInstance(context)
       val isTall = manager.getAppWidgetOptions(widget).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= TALL_DP
       val views = RemoteViews(context.packageName, if (isTall) R.layout.widget_tall else R.layout.widget_row)

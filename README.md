@@ -9,14 +9,10 @@ Notes is not made by Proton. It works through Proton's official command line too
 ## Install
 
 1. You need Windows 10 or 11 and a Proton account.
-2. Install [`pass-cli`](https://protonpass.github.io/pass-cli/get-started/installation/), version 2.7 or newer. In PowerShell:
+2. Download `Notes_*_x64-setup.exe` from the [releases](../../releases) and run it. It installs for your Windows account only, without administrator rights. It is not signed, so Windows may warn about an unknown publisher.
+3. Start Notes, sign in to Proton in your browser and choose a vault.
 
-   ```powershell
-   Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1
-   ```
-
-3. Download the installer from the [releases](../../releases) and run it. It is not signed, so Windows may warn about an unknown publisher.
-4. Start Notes, sign in to Proton in your browser and choose a vault.
+`pass-cli` is in the installer. If you have your own in `%LOCALAPPDATA%\Programs\ProtonPass`, Notes uses that one; it needs version 2.7 or newer.
 
 The app is in English and Hungarian. You can change the language in the settings.
 
@@ -64,8 +60,10 @@ You need [Node.js](https://nodejs.org) and the [Tauri prerequisites](https://v2.
 ```powershell
 npm install
 npm run tauri dev
-npm run tauri build
+npm run tauri build -- --no-bundle
 ```
+
+The last one makes `src-tauri\target\release\notes.exe`, which runs without an installation but needs `pass-cli` on the computer. [docs/WINDOWS.md](docs/WINDOWS.md) says how to make the installer.
 
 `npm run dev` opens the page alone in a browser with sample data, without Proton. The checks are `npm run typecheck`, `npm test`, and `cargo test --lib` in `src-tauri`.
 
@@ -73,4 +71,4 @@ The website is in `site/`: `npm run site:dev` shows it, `npm run site:build` bui
 
 ## License
 
-[GPL-3.0](LICENSE). The icons are from [Lucide](https://lucide.dev), under the ISC license. PDFs are drawn with [pdf.js](https://mozilla.github.io/pdf.js/), under the Apache 2.0 license.
+[GPL-3.0](LICENSE). The programs inside the app are listed with their licences in the settings, under About. `npm run licences` writes that list. The icons are from [Lucide](https://lucide.dev), under the ISC license. PDFs are drawn with [pdf.js](https://mozilla.github.io/pdf.js/), under the Apache 2.0 license.

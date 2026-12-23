@@ -68,4 +68,5 @@ modules:
           - dist
           - node_modules
           - src-tauri/gen
+          - src-tauri/pass-cli
           - src-tauri/target

@@ -55,7 +55,7 @@ export class Sidebar implements NamingList {
     this.writing = [side(TEXT.newNote, ICONS.noteAdd, "Ctrl+N", () => actions.newNote()), side(TEXT.dailyNote, ICONS.today, "Ctrl+D", () => actions.dailyNote())];
     this.askRow = askButton(openAsk);
     const heading = el("div", "tree-head", [el("span", "", [TEXT.notes]), noteSortTool(menu, redraw), iconButton(TEXT.newFolder, ICONS.folderAdd, () => this.newFolder(this.state?.folderId ?? null))]);
-    this.account = new AccountBar(actions, menu);
+    this.account = new AccountBar(actions);
     this.tree.addEventListener("contextmenu", (event) => {
       if (event.defaultPrevented) return;
       event.preventDefault();

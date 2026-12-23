@@ -13,9 +13,12 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 ## What is kept on the phone
 
 - Two random keys, one for the copy of the notes and one for the CLI's session, sealed with a key of the Android Keystore in `no_backup/keys.bin`.
-- The copy of the notes and the Lumo key, encrypted with AES-256-GCM. The app takes no part in Android's backups.
+- The copy of the notes and the Lumo key, encrypted with AES-256-GCM, so a copy of the app's folder is of no use without the phone's key store.
+- Nothing of it leaves the phone: Google's backup, `adb backup` and the move to a new phone are all turned off (`allowBackup`, `res/xml/backup_rules.xml`). On a new phone you sign in again.
+- From Android 13 the list of recent apps has no picture of the window. An older Android keeps one there.
 - A file that was picked, saved or opened from another app lies in the app's cache until it is done, at the latest until the next start.
-- For each widget the ids of its vault and folder and their names, in the app's private settings, not encrypted. The names stand on the home screen. Signing out deletes them.
+- For each widget the ids of its vault and folder and their names, sealed with the same key of the Android Keystore (`Sealing.kt`). The launcher gets the names, because they stand on the home screen.
+- The settings of the page, with the ids of the account and of the vaults used last, are not encrypted. Nothing of a note is in them. Signing out deletes them.
 - A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
 
 ## What is different

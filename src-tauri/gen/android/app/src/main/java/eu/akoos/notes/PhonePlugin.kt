@@ -14,8 +14,6 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import android.security.keystore.KeyGenParameterSpec
-import android.security.keystore.KeyProperties
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
@@ -30,19 +28,9 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.io.IOException
-import java.security.KeyStore
 import java.security.SecureRandom
-import javax.crypto.Cipher
-import javax.crypto.KeyGenerator
-import javax.crypto.SecretKey
-import javax.crypto.spec.GCMParameterSpec
 import kotlin.concurrent.thread
 
-private const val KEY_STORE = "AndroidKeyStore"
-private const val KEY_NAME = "notes"
-private const val CIPHER = "AES/GCM/NoPadding"
-private const val IV_BYTES = 12
-private const val TAG_BITS = 128
 private const val KEY_BYTES = 32
 private const val SECRET_LABEL = "Notes"
 /** Where `phone.rs` lets the CLI keep its session. */
@@ -387,42 +375,20 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   private val keysFile get() = File(activity.noBackupFilesDir, "keys.bin")
 
-  private fun sealingKey(): SecretKey? = KeyStore.getInstance(KEY_STORE).apply { load(null) }.getKey(KEY_NAME, null) as SecretKey?
-
   /** The kept keys, or null when there are none yet, or when the key store has lost what opens them. */
   @Synchronized
-  private fun readKeys(): ByteArray? {
-    if (!keysFile.exists()) return null
-    val key = sealingKey() ?: return null
-    val sealed = keysFile.readBytes()
-    return Cipher.getInstance(CIPHER).run {
-      init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, sealed, 0, IV_BYTES))
-      doFinal(sealed, IV_BYTES, sealed.size - IV_BYTES)
-    }
-  }
+  private fun readKeys(): ByteArray? = if (keysFile.exists()) Sealing.open(keysFile.readBytes()) else null
 
   @Synchronized
   private fun makeKeys(): ByteArray {
     readKeys()?.let { return it }
     // (a session of the CLI encrypted with lost keys would only fail at every call)
     File(activity.filesDir, CLI_FOLDER).deleteRecursively()
-    val maker = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEY_STORE)
-    maker.init(
-      KeyGenParameterSpec.Builder(KEY_NAME, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-        .setKeySize(KEY_BYTES * 8)
-        .build(),
-    )
-    val key = maker.generateKey()
+    Sealing.renew()
     val bytes = ByteArray(2 * KEY_BYTES).also { SecureRandom().nextBytes(it) }
-    val sealed = Cipher.getInstance(CIPHER).run {
-      init(Cipher.ENCRYPT_MODE, key)
-      iv + doFinal(bytes)
-    }
     val fresh = File(keysFile.path + ".new")
     fresh.outputStream().use {
-      it.write(sealed)
+      it.write(Sealing.seal(bytes))
       it.fd.sync()
     }
     check(fresh.renameTo(keysFile)) { "the keys could not be kept" }

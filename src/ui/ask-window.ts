@@ -95,7 +95,7 @@ export class AskWindow {
   }
 
   private start(): void {
-    this.box = new AskBox(TEXT.askWindowHint, this.actions, this.menu, { send: (question, files) => void this.send(question, files), stop: () => this.stop() }, false);
+    this.box = new AskBox(TEXT.askWindowHint, this.actions, { send: (question, files) => void this.send(question, files), stop: () => this.stop() }, false);
     const size = iconButton(TEXT.enlarge, ICONS.enlarge, () => {
       const isLarge = this.node.classList.toggle("is-large");
       this.node.removeAttribute("style");

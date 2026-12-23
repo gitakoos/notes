@@ -10,7 +10,6 @@ import { button, el, icon } from "./dom";
 import { savingDot } from "./marks";
 import type { ContextMenu, MenuItem } from "./popover";
 import { askSignOut } from "./prompts";
-import { openSettings } from "./settings-dialog";
 
 /** The bar at the bottom of a phone: the search, the new notes, the assistant, and the account with how saving stands. */
 export class PhoneBar {
@@ -42,7 +41,7 @@ export class PhoneBar {
     return [
       { label: TEXT.refresh, icon: ICONS.refresh, hint: [saving, read].filter(Boolean).join(", "), run: () => this.actions.reload() },
       { label: TEXT.openFile, icon: ICONS.openFile, run: () => this.actions.openOther() },
-      { label: TEXT.settings, icon: ICONS.settings, run: () => openSettings(this.actions, this.menu) },
+      { label: TEXT.settings, icon: ICONS.settings, run: () => this.actions.openSettings() },
       { label: TEXT.signOut, icon: ICONS.signOut, hint: state.account?.name, run: () => askSignOut(this.actions) },
     ];
   }

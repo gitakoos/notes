@@ -11,7 +11,7 @@ A quiet notes window: grey frame, one panel, no colour except the highlighter. E
 5. **Soft but readable.** No pure black or white. Text is at least 4.5:1 on its background, in dark and light.
 6. **Small, thin icons.** Lucide outlines (ISC), 18 px with a 1.75 line: columns are centred with `round()`, popups are placed on screen pixels. The window's own buttons are one pixel lines, 10 px, the maximize one a square with sharp corners, as in Windows.
 7. **Values can be clicked.** A hidden value shows itself, a one-time code copies itself. The icons beside them do the same.
-8. **In place, not in a popup.** A name is typed where it will stand: a new vault, a new folder, a rename, a new field, and the yes to trashing several notes. A dialog is only for signing out, the settings, a file and the yes to deleting something. Everything that deletes asks first, except for an empty new note.
+8. **In place, not in a popup.** A name is typed where it will stand: a new vault, a new folder, a rename, a new field, and the yes to trashing several notes. A dialog is only for signing out, a file and the yes to deleting something. Everything that deletes asks first, except for an empty new note.
 9. **At once.** What is made, renamed, moved or deleted shows right away, and Proton gets it in the background. A small dot is all that tells it is on its way; a red one that it was refused.
 10. **Long lists stay short.** Five vaults in the sidebar's list, 60 notes of a folder, 20 results of a kind, then "more". The vault page has a search.
 11. **One family with Photos for Proton.** Tools, menus, fields and dialogs have the shapes of its desktop app, in this app's neutral greys: a page starts with its name and what is in it, its tools at the right; filter and sort are each an icon with a small arrow and a menu, with a dot before the chosen one.
@@ -111,7 +111,8 @@ Without an open vault the whole window is the vault page: title and number with 
 | Question box | `.ask-box`, `.ask-chip` | one line that grows, attach and send at its right; what goes with the question stands above it as chips that can be taken off |
 | Assistant in a note | `.ask-pill`, `.ask-name` | where `@lumo` was typed: the name as a filled pill, the question box beside it, the answer growing under it until it takes the pill's place |
 | Files held over the window | `.is-files` | a dashed line inside what takes them |
-| About | `.about` | last in the settings: the version, then akoos.eu and the source code as links in `--fg-dim`, and one line that the app is not Proton's and collects nothing |
+| Settings | `.settings`, `.settings-group`, `.setting` | a page over the whole window, as wide as the list of vaults: arrow and name, then groups of rows with a line between them and a small name over them. At the left of a row what it sets, at its right the choices. Escape, Alt+Left and the arrow go one page up |
+| About, licences | `.setting-way`, `.licence-text` | pages under the settings: a row with an arrow at its right opens one. About has the version, akoos.eu and the source code as links in `--fg-dim`, and one line that the app is not Proton's and collects nothing. The licences have the app first, then a search and every program in it; each opens its text, set to the width of the page |
 | Toast | `.toast`, `.toast-error`, `.toast-busy` | 3.5 s, bottom centre; a file on its way stays until it is done |
 | Loading | `.skeleton` | rows in the shape of what comes, and one line at the head of the page that says what is read |
 
@@ -128,6 +129,7 @@ Without an open vault the whole window is the vault page: title and number with 
 - **One search**, the one of the bottom bar. It fills the screen: arrow, field and, with a word in it, a cross in one bar, no filter. Without a word it has the last eight notes. With one it has a single list: vaults, then titles with their place under them, then texts with the line that has the word.
 - A row is an icon, a name and one number or date. Its menu opens on a long press; only a row that Proton refused shows "…". A date is the time for today, and has no year in this year.
 - The assistant fills the screen.
+- The settings and the pages under them have the arrow and the name in the size of the bar of a vault, without the bar at the bottom.
 - A sheet can ask a question: it stands over the choices in the style of a group name.
 
 ### Widget

@@ -20,6 +20,7 @@ import { applyTheme, changeSettings, rememberVault, settings } from "./settings"
 import { countUnsaved, findNote, isRead, openContent, openNote, openPath } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
+import { reopenSettings } from "./ui/settings-page";
 import type { MenuItem } from "./ui/popover";
 import { inApp, windowControls } from "./window";
 
@@ -361,9 +362,11 @@ const actions: ConstructorParameters<typeof App>[1] = {
         return;
       }
       changeSettings({ language });
+      reopenSettings();
       location.reload();
     });
   },
+  openSettings: (onClose) => app.openSettings(onClose),
   redraw: () => store.set({}),
   copy(text) {
     void navigator.clipboard.writeText(text).then(

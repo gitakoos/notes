@@ -7,8 +7,6 @@ import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton } from "./dom";
 import { takeFiles } from "./file-drop";
-import type { ContextMenu } from "./popover";
-import { openSettings } from "./settings-dialog";
 
 export interface Chosen {
   file: PickedFile;
@@ -39,7 +37,6 @@ export class AskBox {
   constructor(
     placeholder: string,
     private readonly actions: Actions,
-    private readonly menu: ContextMenu,
     private readonly events: AskBoxEvents,
     /** Whether files can be attached to a note from here. */
     private readonly canAttach: boolean,
@@ -67,7 +64,7 @@ export class AskBox {
   private draw(): void {
     this.wasReady = isReady();
     if (!this.wasReady) {
-      const open = button("pill", TEXT.settings, () => openSettings(this.actions, this.menu, () => {
+      const open = button("pill", TEXT.settings, () => this.actions.openSettings(() => {
         this.update();
         this.focus();
       }));

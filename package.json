@@ -9,8 +9,10 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "licences": "node scripts/licences.ts",
     "site:dev": "vite site",
     "site:build": "tsc --noEmit -p site && vite build site",
+    "installer": "tauri build --config src-tauri/installer.conf.json",
     "tauri": "tauri"
   },
   "dependencies": {

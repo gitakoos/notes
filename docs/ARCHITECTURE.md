@@ -1,6 +1,6 @@
 # Architecture
 
-Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows; what is different is in [LINUX.md](LINUX.md) and [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
+Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows, with the installer in [WINDOWS.md](WINDOWS.md); what is different is in [LINUX.md](LINUX.md) and [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
 
 ```
 page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli  --> Proton
@@ -15,9 +15,10 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 - `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
 - `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
 - `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language, lists and the vaults used last. `src/text.ts` every word of the window in both languages.
+- `src/licences.json` every program inside the app with its licence, written by `scripts/licences.ts` (`npm run licences`, after a change of the dependencies); `src/licences.ts` searches it.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
-- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-dialog.ts`, `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
+- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-page.ts` (the settings, with About and the licences under them), `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
 - `src/phone.ts` whether the page is laid out for a phone, Android's back button and the colours of its bars; `src/ui/phone-bar.ts` the bar at the bottom there.
 - `src/window.ts` the controls of the own title bar; the window has no system frame.
 
@@ -56,7 +57,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `assistant_models`, `assistant_ask`, `assistant_stop` | no CLI, `GET /models` and `POST /chat/completions` of the chosen service |
 | `store_read`, `store_write`, `store_set_aside`, `store_clear` | no CLI, the encrypted copy |
 
-Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
+Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then beside the app, where the installer puts it, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
 
 A changed text and a new field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer.
 
@@ -64,10 +65,10 @@ A changed text and a new field's value are on the command line of `pass-cli` whi
 
 - `%LOCALAPPDATA%\eu.akoos.notes\kept\<account>.bin`: the vaults, folders, notes and notes not saved yet, encrypted with Windows DPAPI, so only the same Windows user can read it. Hidden values and one-time code secrets are left out. A file that cannot be read is set aside under another name, never overwritten. Signing out deletes the copy, but not one that was set aside.
 - `%LOCALAPPDATA%\eu.akoos.notes\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
-- `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last.
+- `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last. This is not encrypted; nothing of a note is in it.
 - An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
 - A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and when the app closes, unless something else was copied since.
-- The Proton session lives in `pass-cli`'s own store. The app never sees a password or a token.
+- The Proton session lives in `pass-cli`'s own store in `%APPDATA%\proton-pass-cli`, encrypted by it. The app never sees a password or a token.
 - The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
 
 ## Which addresses are used

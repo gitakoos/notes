@@ -23,6 +23,7 @@ import { PlaceView } from "./place";
 import { savingDot } from "./marks";
 import { ContextMenu, FormatBar, type MenuItem } from "./popover";
 import { noteItems } from "./prompts";
+import { SettingsPage } from "./settings-page";
 import { Sidebar } from "./sidebar";
 import { VaultPage } from "./vault-page";
 import { openFile, type FileToShow } from "./viewer";
@@ -71,6 +72,7 @@ export class App {
   private readonly welcome: WelcomePage;
   private readonly ask: AskWindow;
   private readonly phoneBar: PhoneBar | null;
+  private readonly settings: SettingsPage;
   private readonly offline = el("p", "offline");
   private readonly crumbs = el("header", "crumbs");
   private readonly back = iconButton(isPhone ? TEXT.backTo : `${TEXT.back} (Alt+←)`, ICONS.back, () => this.goBack());
@@ -122,6 +124,7 @@ export class App {
     this.vaultPage = new VaultPage(actions, this.menu, redraw);
     this.workspace = el("div", "workspace", [this.sidebar.node, el("main", "panel", [this.crumbs, this.content])]);
     this.welcome = new WelcomePage(actions);
+    this.settings = new SettingsPage(actions, this.menu, redraw);
     for (const node of [this.back, this.here]) {
       node.setAttribute("aria-haspopup", "menu");
       this.menu.openOnHover(node, () => this.ways);
@@ -131,7 +134,7 @@ export class App {
     this.phoneBar = isPhone ? new PhoneBar(actions, this.menu, () => this.search("all"), () => this.askAbout()) : null;
     this.offline.setAttribute("role", "status");
     for (const node of [this.workspace, this.offline, this.phoneBar?.node]) if (node) node.hidden = true;
-    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.offline, this.phoneBar.node] : [this.titlebar(), this.workspace, this.full]), this.ask.node, this.toast);
+    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.settings.node, this.offline, this.phoneBar.node] : [this.titlebar(), this.workspace, this.full, this.settings.node]), this.ask.node, this.toast);
     watchFiles();
     document.addEventListener("contextmenu", (event) => {
       if (event.defaultPrevented) return;
@@ -139,7 +142,7 @@ export class App {
       event.preventDefault();
       const field = (event.target as HTMLElement).closest<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
       if (field) this.showFieldMenu(field, event.clientX, event.clientY);
-      else if (this.state?.vaultId && !isDialogOpen()) this.showPaneMenu(event.clientX, event.clientY);
+      else if (this.state?.vaultId && !isDialogOpen() && !this.settings.isOpen) this.showPaneMenu(event.clientX, event.clientY);
     });
     window.addEventListener("resize", () => {
       const trail = this.crumbs.querySelector(".trail");
@@ -180,6 +183,8 @@ export class App {
     const isArriving = state.vaultId === null && this.state?.vaultId !== null;
     const isDeeper = !this.state || depthOf(state) >= depthOf(this.state);
     const way = isDeeper ? "is-forward" : "is-backward";
+    const hasOtherNote = state.noteId !== null && state.noteId !== this.state?.noteId;
+    const wasReady = this.state?.phase === "ready";
     this.held = null;
     this.state = state;
     this.renderToast(state.toast);
@@ -190,13 +195,16 @@ export class App {
     if (words !== null && this.offline.textContent !== words) this.offline.replaceChildren(words);
 
     const inVault = state.phase === "ready" && state.vaultId !== null;
+    if (this.settings.isOpen && (hasOtherNote || state.phase !== "ready")) this.settings.close();
+    if (state.phase === "ready" && !wasReady) this.settings.resume();
+    const isCovered = this.settings.isOpen;
     if (this.finding && (!inVault || moved)) this.stopFinding();
-    this.workspace.hidden = !inVault;
+    this.workspace.hidden = !inVault || isCovered;
     if (this.phoneBar) {
-      this.phoneBar.node.hidden = state.phase !== "ready" || state.noteId !== null;
+      this.phoneBar.node.hidden = state.phase !== "ready" || state.noteId !== null || isCovered;
       this.phoneBar.render(state);
     }
-    this.full.hidden = inVault;
+    this.full.hidden = inVault || isCovered;
     if (!inVault) {
       this.note?.view.leave();
       this.note = null;
@@ -239,6 +247,7 @@ export class App {
     if (this.menu.isOpen) this.menu.hide();
     else if (dialog) dialog.close();
     else if (isNaming()) (document.activeElement as HTMLElement | null)?.blur();
+    else if (this.settings.isOpen) this.settings.back();
     else if (!this.ask.node.hidden) this.ask.close();
     else if (this.finding) this.stopFinding();
     else if (this.state?.phase === "ready" && this.state.vaultId) this.actions.back();
@@ -252,7 +261,14 @@ export class App {
     for (const dialog of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) dialog.close();
     if (isNaming()) (document.activeElement as HTMLElement | null)?.blur();
     this.ask.close();
+    this.settings.close();
     this.stopFinding();
+  }
+
+  openSettings(onClose?: () => void): void {
+    this.commit();
+    this.bar.hide();
+    this.settings.open(onClose);
   }
 
   /** Asks a question with a few choices in a sheet. */
@@ -301,6 +317,7 @@ export class App {
 
   private onKey(event: KeyboardEvent): void {
     if (isDialogOpen() || isNaming() || event.defaultPrevented) return;
+    if (this.settings.isOpen) return this.settings.onKey(event);
     const run = (action: () => void): void => {
       event.preventDefault();
       if (this.state?.phase === "ready") action();

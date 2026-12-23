@@ -1,6 +1,7 @@
 package eu.akoos.notes
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.enableEdgeToEdge
@@ -13,6 +14,8 @@ class MainActivity : TauriActivity() {
     // (made again by Android: what it was opened for is done)
     if (savedInstanceState != null) intent = Intent(Intent.ACTION_MAIN)
     super.onCreate(savedInstanceState)
+    // (the picture for the list of recent apps would lie on the phone with the open note in it)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
     keepClearOfBars(findViewById(android.R.id.content))
   }
 

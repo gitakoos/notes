@@ -29,7 +29,7 @@
 - Saving 30 s after the last change, and at once when the note is left or the window is closed. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
 - Without a connection the title bar says so, with the number of notes that wait. All notes can be read and written, and new notes, folders and vaults can be made; they are on this computer, encrypted, and go to Proton when it can be reached again. Attached files, hidden values and one-time codes need a connection.
 - A note changed here and on another device keeps both texts: the other one becomes a note beside it, with "from another device" in its title.
-- Settings: theme (system, dark, light), language (Hungarian, English; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). At their end the version, with links to akoos.eu and to the source code.
+- Settings, a page of their own: theme (system, dark, light), language (Hungarian, English; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). Under them About has the version, akoos.eu, the source code, and the licence of the app and of every program in it, with a search.
 
 ## On a phone
 

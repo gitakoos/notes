@@ -5,9 +5,7 @@ import type { AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon } from "./dom";
-import type { ContextMenu } from "./popover";
 import { askSignOut } from "./prompts";
-import { openSettings } from "./settings-dialog";
 
 export const SAVE_WORDS: Record<SaveStatus, string> = { saved: TEXT.allSaved, waiting: TEXT.dirty, saving: TEXT.pending, failed: TEXT.notSaved };
 
@@ -19,10 +17,7 @@ export class AccountBar {
   private readonly sheet = el("div", "account-sheet");
   readonly node = el("div", "account", [this.sheet, this.bar]);
 
-  constructor(
-    private readonly actions: Actions,
-    private readonly menu: ContextMenu,
-  ) {
+  constructor(private readonly actions: Actions) {
     this.node.addEventListener("mouseleave", () => this.node.classList.remove("is-open"));
   }
 
@@ -43,7 +38,7 @@ export class AccountBar {
       ...(note ? [note] : []),
       refresh,
       button("sheet-row", [icon(ICONS.openFile), TEXT.openFile, el("kbd", "", ["Ctrl+O"])], () => this.actions.openOther()),
-      button("sheet-row", [icon(ICONS.settings), TEXT.settings], () => openSettings(this.actions, this.menu)),
+      button("sheet-row", [icon(ICONS.settings), TEXT.settings], () => this.actions.openSettings()),
       button("sheet-row", [icon(ICONS.signOut), TEXT.signOut], () => askSignOut(this.actions)),
     );
   }

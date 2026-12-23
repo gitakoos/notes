@@ -5,6 +5,8 @@ use serde::Serialize;
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
+#[cfg(not(target_os = "android"))]
+use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(target_os = "android")]
@@ -38,19 +40,21 @@ pub struct CliResult {
     pub stderr: String,
 }
 
-/// `PASS_CLI_PATH`, then the Windows per-user install, then the PATH.
+/// `PASS_CLI_PATH`, then the user's own install on Windows, the one the installer put beside the app, and the PATH. The own one
+/// comes first: both work on the same session, and the user keeps that one up to date.
 #[cfg(not(target_os = "android"))]
 fn cli_path() -> OsString {
     if let Some(path) = std::env::var_os("PASS_CLI_PATH") {
         return path;
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-        let candidate = Path::new(&local).join("Programs").join("ProtonPass").join("pass-cli.exe");
-        if candidate.exists() {
-            return candidate.into_os_string();
-        }
-    }
-    OsString::from("pass-cli")
+    let own = std::env::var_os("LOCALAPPDATA").map(|local| Path::new(&local).join("Programs").join("ProtonPass").join("pass-cli.exe"));
+    let packed = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.join("pass-cli").join("pass-cli.exe")));
+    first_there([own, packed]).map_or_else(|| OsString::from("pass-cli"), PathBuf::into_os_string)
+}
+
+#[cfg(not(target_os = "android"))]
+fn first_there(places: [Option<PathBuf>; 2]) -> Option<PathBuf> {
+    places.into_iter().flatten().find(|place| place.is_file())
 }
 
 /// The CLI, ready to be given its arguments.
@@ -506,6 +510,16 @@ mod tests {
         let args = upload_args("s1", "i1", Path::new("C:/a/scan0001.pdf"), "Lease.pdf").unwrap();
         assert_eq!(args, ["item", "attachment", "upload", "--share-id=s1", "--item-id=i1", "--name=Lease.pdf", "--file=C:/a/scan0001.pdf"]);
         assert!(upload_args("s1", "i1", Path::new("a.pdf"), " ").is_err());
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn the_own_cli_comes_before_the_packed_one() {
+        let here = std::env::current_exe().unwrap();
+        let missing = here.with_file_name("no-such-program");
+        assert_eq!(first_there([Some(here.clone()), Some(missing.clone())]), Some(here.clone()));
+        assert_eq!(first_there([Some(missing.clone()), Some(here.clone())]), Some(here));
+        assert_eq!(first_there([None, Some(missing)]), None);
     }
 
     #[cfg(windows)]
