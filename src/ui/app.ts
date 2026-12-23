@@ -15,6 +15,7 @@ import { watchFiles } from "./file-drop";
 import { isNaming } from "./naming";
 import { NoteView } from "./note";
 import { openPalette, type Scope } from "./palette";
+import { play } from "./motion";
 import { PhoneBar } from "./phone-bar";
 import { PlaceView } from "./place";
 import { savingDot } from "./marks";
@@ -22,25 +23,30 @@ import { ContextMenu, FormatBar, type MenuItem } from "./popover";
 import { noteItems } from "./prompts";
 import { Sidebar } from "./sidebar";
 import { VaultPage } from "./vault-page";
+import { openFile, type FileToShow } from "./viewer";
+import { WelcomePage } from "./welcome";
 
 /** The name of the open note or folder keeps at least this much of a narrow path. */
 const LAST_CRUMB_PX = 112;
 
-/** Hides steps from the middle of the path, the topmost first, until its last step has room for its name. */
+/** Hides steps of the path, the topmost first, until its last step has room for its name. */
 function fitTrail(trail: Element): void {
   const crumbs = [...trail.querySelectorAll<HTMLElement>(".crumb")];
   const last = crumbs.at(-1);
   const name = last?.querySelector(".crumb-name");
-  const middle = crumbs.slice(1, -1);
+  const above = crumbs.slice(0, -1);
   const hide = (crumb: HTMLElement, hidden: boolean): void => {
     crumb.hidden = hidden;
     (crumb.nextElementSibling as HTMLElement).hidden = hidden;
   };
-  for (const crumb of middle) hide(crumb, false);
+  for (const crumb of above) hide(crumb, false);
   if (!last || !name) return;
   const isTight = (): boolean => trail.scrollWidth > trail.clientWidth || (name.scrollWidth > name.clientWidth && last.clientWidth < LAST_CRUMB_PX);
-  for (const crumb of middle) if (isTight()) hide(crumb, true);
+  for (const crumb of above) if (isTight()) hide(crumb, true);
 }
+
+/** How deep the window is in the vaults: a page that is deeper than the one before comes from the right. */
+const depthOf = (state: AppState): number => (state.vaultId ? 1 : 0) + openPath(state).length + (state.noteId ? 1 : 0);
 
 /** On a phone a long press on text is Android's own: it selects, and has its own menu for copy and paste. */
 function keepOwnMenu(event: Event): void {
@@ -54,9 +60,15 @@ export class App {
   private readonly sidebar: Sidebar;
   private readonly place: PlaceView;
   private readonly vaultPage: VaultPage;
+  private readonly welcome: WelcomePage;
   private readonly ask: AskWindow;
   private readonly phoneBar: PhoneBar | null;
   private readonly crumbs = el("header", "crumbs");
+  private readonly back = iconButton(isPhone ? TEXT.backTo : `${TEXT.back} (Alt+←)`, ICONS.back, () => this.goBack());
+  /** The end of the path: the name of what is open. */
+  private readonly here = button("crumb crumb-here", [], () => this.menu.toggleUnder(this.here, this.ways));
+  /** The places above the open one, the topmost first. */
+  private ways: MenuItem[] = [];
   private readonly content = el("div", "content");
   private readonly workspace: HTMLElement;
   private readonly full = el("main", "full");
@@ -98,6 +110,11 @@ export class App {
     this.place = new PlaceView(actions, this.menu, redraw);
     this.vaultPage = new VaultPage(actions, this.menu, redraw);
     this.workspace = el("div", "workspace", [this.sidebar.node, el("main", "panel", [this.crumbs, this.content])]);
+    this.welcome = new WelcomePage(actions);
+    for (const node of [this.back, this.here]) {
+      node.setAttribute("aria-haspopup", "menu");
+      this.menu.openOnHover(node, () => this.ways);
+    }
     this.toast.setAttribute("role", "status");
     this.toast.popover = "manual";
     this.phoneBar = isPhone ? new PhoneBar(actions, this.menu, () => this.search("all"), () => this.askAbout()) : null;
@@ -126,10 +143,11 @@ export class App {
   private renderToast(toast: AppState["toast"]): void {
     if (toast?.id === this.toastId) return;
     this.toastId = toast?.id;
-    this.toast.className = `toast toast-${toast?.kind ?? "ok"}`;
-    this.toast.textContent = toast?.text ?? "";
     this.toast.hidePopover();
-    if (toast) this.toast.showPopover();
+    if (!toast) return;
+    this.toast.className = `toast toast-${toast.kind}`;
+    this.toast.textContent = toast.text;
+    this.toast.showPopover();
   }
 
   private release(): void {
@@ -147,6 +165,8 @@ export class App {
     }
     const moved = !this.state || state.vaultId !== this.state.vaultId || state.folderId !== this.state.folderId || state.noteId !== this.state.noteId;
     const isArriving = state.vaultId === null && this.state?.vaultId !== null;
+    const isDeeper = !this.state || depthOf(state) >= depthOf(this.state);
+    const way = isDeeper ? "is-forward" : "is-backward";
     this.held = null;
     this.state = state;
     this.renderToast(state.toast);
@@ -162,20 +182,25 @@ export class App {
     if (!inVault) {
       this.note?.view.leave();
       this.note = null;
-      if (state.phase === "login" || state.phase === "error") {
+      if (state.phase !== "ready") {
         this.ask.close();
-        this.full.replaceChildren(this.splash(state));
+        this.welcome.render(state);
+        if (this.welcome.node.parentNode !== this.full) this.full.replaceChildren(this.welcome.node);
         return;
       }
       if (isArriving) this.vaultPage.reset();
       this.vaultPage.render(state);
-      if (this.vaultPage.node.parentNode !== this.full) this.full.replaceChildren(this.vaultPage.node);
+      const isShown = this.vaultPage.node.parentNode === this.full;
+      if (!isShown) this.full.replaceChildren(this.vaultPage.node);
+      if (!isShown || isArriving) play(this.vaultPage.node, way);
       return;
     }
     this.sidebar.render(state);
     this.renderCrumbs(state);
     this.renderContent(state);
-    if (moved) this.content.scrollTop = 0;
+    if (!moved) return;
+    this.content.scrollTop = 0;
+    if (this.content.firstElementChild) play(this.content.firstElementChild as HTMLElement, way);
   }
 
   /** Takes over what is being typed in the open note. */
@@ -199,6 +224,11 @@ export class App {
     else if (this.state?.phase === "ready" && this.state.vaultId) this.actions.back();
     else return false;
     return true;
+  }
+
+  /** Shows a file over the window. */
+  showFile(file: FileToShow): void {
+    openFile(this.menu, this.actions, file);
   }
 
   startWriting(): void {
@@ -256,13 +286,14 @@ export class App {
     return bar;
   }
 
-  private splash(state: AppState): HTMLElement {
-    if (state.phase === "error") return el("div", "picker", [el("p", "hint is-error", [TEXT.errorPrefix + state.error]), button("pill", TEXT.retry, () => this.actions.reload())]);
-    const sign = state.signingIn ? button("pill", TEXT.cancel, () => this.actions.giveUpSignIn()) : button("pill pill-strong", TEXT.signIn, () => this.actions.signIn());
-    return el("div", "picker", [el("h1", "place-title", [TEXT.signInTitle]), el("p", "hint", [state.signingIn ? (isPhone ? TEXT.signingInPhone : TEXT.signingIn) : TEXT.signInHint]), sign]);
+  /** The arrow of the path: a phone has its own way for one step back, so there it asks where to, when there is more than one place. */
+  private goBack(): void {
+    if (isPhone && this.ways.length > 1) return this.menu.toggleUnder(this.back, this.ways);
+    this.menu.hide();
+    this.actions.back();
   }
 
-  /** Where the window is, as "Széfek › vault › folder › note"; every step but the last one goes there. */
+  /** Where the window is, as "vault › folder › note"; the arrow and the last step list all that is above, the vaults too. */
   private renderCrumbs(state: AppState): void {
     const note = openNote(state);
     const vaultName = openVault(state)?.name ?? "";
@@ -272,17 +303,17 @@ export class App {
       ...openPath(state).map((folder) => ({ name: folder.name, lead: icon(ICONS.folder), go: () => this.actions.openFolder(folder.id) })),
     ];
     if (note) steps.push({ name: note.title || TEXT.newNote, lead: icon(ICONS.note), go: () => undefined });
-    const trail = el("nav", "trail");
-    steps.forEach((step, index) => {
-      if (index) trail.append(icon(ICONS.chevronRight));
-      const parts = [step.lead, el("span", "crumb-name", [step.name])];
-      const isLast = index === steps.length - 1;
-      const crumb = isLast ? el("span", "crumb is-here", parts) : button("crumb", parts, step.go);
-      crumb.title = isLast ? steps.map(({ name }) => name).join(" › ") : step.name;
-      crumb.classList.toggle("is-root", index === 0);
-      trail.append(crumb);
-    });
-    this.crumbs.replaceChildren(iconButton(`${TEXT.back} (Alt+←)`, ICONS.back, () => this.actions.back()), trail);
+    const here = steps.pop()!;
+    this.ways = steps.map(({ name, lead, go }, depth) => ({ label: name, lead, depth, run: go }));
+    const above = steps.slice(1);
+    const names = above.map(({ name }) => name).join(" › ");
+    const crumbs = isPhone ? [] : above.flatMap(({ name, lead, go }) => [button("crumb", [lead.cloneNode(true), el("span", "crumb-name", [name])], go), icon(ICONS.chevronRight)]);
+    this.here.replaceChildren(here.lead, el("span", "crumb-text", [el("span", "crumb-name", [here.name]), isPhone && names ? el("span", "crumb-where", [names]) : null]), icon(ICONS.chevronDown));
+    this.here.setAttribute("aria-label", `${here.name}, ${TEXT.backTo.toLocaleLowerCase()}`);
+    const trail = el("nav", "trail", [...crumbs, this.here]);
+    if (this.crumbs.firstChild !== this.back) this.crumbs.replaceChildren(this.back);
+    for (const old of [...this.crumbs.children].slice(1)) old.remove();
+    this.crumbs.append(trail);
     if (note) this.crumbs.append(this.noteTools(state, note));
     fitTrail(trail);
   }

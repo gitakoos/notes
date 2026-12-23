@@ -27,13 +27,15 @@ export interface MenuItem {
 
 const MARGIN = 8;
 const ANCHOR_GAP = 4;
+/** The pointer rests this long on a button before its list opens, and may be away this long before it closes. */
+const HOVER_MS = { open: 180, close: 280 };
 
 /** Puts a floating element at x, y (viewport pixels), moved in if it would leave the window or go left of `from`, and on whole screen pixels so it is sharp. */
 function place(node: HTMLElement, x: number, y: number, above: boolean, from = 0): void {
   const snap = (value: number): string => `${Math.round(value * devicePixelRatio) / devicePixelRatio}px`;
   node.style.left = "0px";
   node.style.top = "0px";
-  const { width, height } = node.getBoundingClientRect();
+  const { offsetWidth: width, offsetHeight: height } = node;
   const left = Math.max(from + MARGIN, Math.min(x - (above ? width / 2 : 0), window.innerWidth - width - MARGIN));
   const top = above ? Math.max(MARGIN, y - height - MARGIN) : Math.max(MARGIN, Math.min(y, window.innerHeight - height - MARGIN));
   node.style.left = snap(left);
@@ -48,9 +50,14 @@ export class ContextMenu {
   /** The button the menu is the list of, while it is open. */
   private anchor: HTMLElement | null = null;
   private at = { x: 0, y: 0 };
+  /** Opened by the pointer alone: it closes when the pointer leaves. */
+  private isHovered = false;
+  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    this.node.hidden = true;
+    this.node.hidden = this.shade.hidden = true;
+    this.node.addEventListener("pointerenter", () => clearTimeout(this.timer));
+    this.node.addEventListener("pointerleave", () => this.hideSoon());
     this.node.addEventListener("mousedown", (event) => event.preventDefault());
     this.shade.addEventListener("click", () => this.hide());
     document.addEventListener("mousedown", (event) => {
@@ -70,6 +77,10 @@ export class ContextMenu {
 
   /** Opens the list of a button right under it, or closes it when it is open: from its left edge, up to its right edge, or as wide as it is. */
   toggleUnder(anchor: HTMLElement, items: readonly MenuItem[], fit: "start" | "end" | "wide" = "start"): void {
+    if (this.anchor === anchor && this.isHovered) {
+      this.isHovered = false;
+      return;
+    }
     if (this.anchor === anchor) {
       this.hide();
       return;
@@ -79,6 +90,27 @@ export class ContextMenu {
     if (fit === "end") place(this.node, at.right - this.node.offsetWidth, at.bottom + ANCHOR_GAP, false);
     this.anchor = anchor;
     anchor.setAttribute("aria-expanded", "true");
+  }
+
+  /** Opens the list of a button also when the mouse rests on it; a click on the button then keeps it open. */
+  openOnHover(anchor: HTMLElement, items: () => MenuItem[]): void {
+    if (isPhone) return;
+    anchor.addEventListener("pointerenter", (event) => {
+      clearTimeout(this.timer);
+      if (event.buttons || this.isOpen) return;
+      this.timer = setTimeout(() => {
+        if (this.isOpen || !anchor.isConnected) return;
+        this.toggleUnder(anchor, items());
+        this.isHovered = true;
+      }, HOVER_MS.open);
+    });
+    anchor.addEventListener("pointerdown", () => clearTimeout(this.timer));
+    anchor.addEventListener("pointerleave", () => this.hideSoon());
+  }
+
+  private hideSoon(): void {
+    clearTimeout(this.timer);
+    if (this.isHovered) this.timer = setTimeout(() => this.hide(), HOVER_MS.close);
   }
 
   /** Opens the list of a button at its right, growing upwards when there is no room below; or closes it when it is open. */
@@ -114,7 +146,7 @@ export class ContextMenu {
       }),
     );
     this.node.scrollTop = 0;
-    this.node.hidden = false;
+    this.node.hidden = this.shade.hidden = false;
     this.at = { x, y };
     place(this.node, x, y, false);
   }
@@ -125,8 +157,9 @@ export class ContextMenu {
   }
 
   hide(): void {
-    this.node.hidden = true;
-    this.shade.remove();
+    clearTimeout(this.timer);
+    this.isHovered = false;
+    this.node.hidden = this.shade.hidden = true;
     this.anchor?.setAttribute("aria-expanded", "false");
     this.anchor = null;
   }

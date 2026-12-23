@@ -181,7 +181,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun choosePlace(invoke: Invoke) {
     val name = invoke.parseArgs(PlaceArgs::class.java).name
-    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name)
+    // (with its own type Android keeps the ending last when it numbers a name that is taken)
+    val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
+    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name)
     startActivityForResult(invoke, intent, "placeChosen")
   }
 
@@ -193,7 +195,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val args = invoke.parseArgs(SaveArgs::class.java)
     answer(invoke) {
       activity.contentResolver.openOutputStream(Uri.parse(args.place), "wt")!!.use { output -> File(args.from).inputStream().use { it.copyTo(output) } }
-      JSObject()
+      null
     }
   }
 
@@ -202,7 +204,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val place = Uri.parse(invoke.parseArgs(DropArgs::class.java).place)
     answer(invoke) {
       DocumentsContract.deleteDocument(activity.contentResolver, place)
-      JSObject()
+      null
     }
   }
 
@@ -251,11 +253,12 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   private fun value(text: String?) = JSObject().apply { put("value", text ?: org.json.JSONObject.NULL) }
 
-  /** Does slow work beside the window's thread; what fails goes back as its message. */
-  private fun answer(invoke: Invoke, work: () -> JSObject) {
+  /** Does slow work beside the window's thread; what fails goes back as its message. `null` is an answer without a value: the host does not take an empty object for that. */
+  private fun answer(invoke: Invoke, work: () -> JSObject?) {
     thread {
       try {
-        invoke.resolve(work())
+        val result = work()
+        if (result == null) invoke.resolve() else invoke.resolve(result)
       } catch (error: Exception) {
         invoke.reject(error.message ?: error.javaClass.simpleName)
       }

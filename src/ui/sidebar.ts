@@ -35,6 +35,8 @@ export class Sidebar implements NamingList {
   private readonly askRow: ReturnType<typeof askButton>;
   private readonly limits: Limits;
   private state: AppState | null = null;
+  /** The folder opened by the last drawing: what is in it comes down from it. */
+  private opened: string | null = null;
   /** Where a selection with Shift starts. */
   private selectFrom: string | null = null;
   private isAsking = false;
@@ -77,6 +79,8 @@ export class Sidebar implements NamingList {
   }
 
   render(state: AppState): void {
+    const before = this.state;
+    this.opened = before?.vaultId === state.vaultId ? ([...state.expanded].find((id) => !before.expanded.has(id)) ?? null) : null;
     this.state = state;
     const name = openVault(state)?.name ?? "";
     this.vault.replaceChildren(nameTile(name), el("span", "vault-name", [name]), icon(ICONS.chevronDown));
@@ -211,7 +215,7 @@ export class Sidebar implements NamingList {
     const level = (parentId: string | null, depth: number): HTMLElement[] => {
       const here = notesIn(notes, folders, parentId);
       return [
-        ...childFolders(folders, parentId).flatMap((folder) => [this.folderRow(folder, depth, state), ...(state.expanded.has(folder.id) ? level(folder.id, depth + 1) : [])]),
+        ...childFolders(folders, parentId).flatMap((folder) => [this.folderRow(folder, depth, state), ...(state.expanded.has(folder.id) ? this.unfold(folder.id, level(folder.id, depth + 1)) : [])]),
         ...this.limits.rows(
           `${state.vaultId}/${parentId}`,
           here,
@@ -223,10 +227,16 @@ export class Sidebar implements NamingList {
     return level(null, 0);
   }
 
+  private unfold(folderId: string, rows: HTMLElement[]): HTMLElement[] {
+    if (folderId === this.opened) for (const row of rows) row.classList.add("is-unfolding");
+    return rows;
+  }
+
   private folderRow(folder: Folder, depth: number, state: AppState): HTMLElement {
     const isOpen = state.expanded.has(folder.id);
     const toggle = iconButton(TEXT.openFolder, isOpen ? ICONS.chevronDown : ICONS.chevronRight, () => this.actions.toggleFolder(folder.id), "tree-toggle");
     toggle.setAttribute("aria-expanded", String(isOpen));
+    toggle.classList.toggle("is-turning", folder.id === this.opened);
     const name = button("tree-name", [icon(ICONS.folder), el("span", "tree-label", [folder.name]), savingDot(state.changing.has(folder.id) ? "pending" : folder.local)], () => this.actions.openFolder(folder.id));
     name.dataset.open = "";
     const row = el("div", "tree-row tree-folder", [toggle, name]);

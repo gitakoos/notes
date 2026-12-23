@@ -52,7 +52,7 @@ export class PlaceView implements NamingList {
       return;
     }
     if (!isRead(state)) {
-      this.node.replaceChildren(title, ...skeletonRows());
+      this.node.replaceChildren(el("div", "page-head", [el("div", "page-name", [title, el("p", "page-count", [TEXT.loadingNotes])])]), ...skeletonRows());
       return;
     }
     const { notes, folders } = openContent(state);

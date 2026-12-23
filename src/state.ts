@@ -36,7 +36,10 @@ export interface AppState {
   /** The folders open in the sidebar. */
   expanded: ReadonlySet<string>;
   files: Record<string, Files>;
-  signingIn: boolean;
+  /** The sign-in waits for the browser, or it is done and the vaults are on their way. */
+  signingIn: "browser" | "done" | null;
+  /** The vaults whose notes are read for the first time in this round; empty when it is over. */
+  indexing: ReadonlySet<string>;
   refreshing: boolean;
   /** When the open vault was last read. */
   refreshedAt: number | null;
@@ -63,7 +66,8 @@ export const INITIAL_STATE: AppState = {
   changing: new Set(),
   expanded: new Set(),
   files: {},
-  signingIn: false,
+  signingIn: null,
+  indexing: new Set(),
   refreshing: false,
   refreshedAt: null,
   offline: false,
@@ -71,6 +75,16 @@ export const INITIAL_STATE: AppState = {
   toast: null,
   error: "",
 };
+
+/** What the page before the vaults is about: the sign-in, what is waited for, or what went wrong. */
+export type Stage = "sign-in" | "browser" | "proton" | "vaults" | "error";
+
+export function stageOf({ phase, signingIn, account }: Pick<AppState, "phase" | "signingIn" | "account">): Stage {
+  if (phase === "error") return "error";
+  if (signingIn) return signingIn === "browser" ? "browser" : "vaults";
+  if (phase === "login") return "sign-in";
+  return account ? "vaults" : "proton";
+}
 
 const NOTHING: VaultContent = { notes: [], folders: [] };
 

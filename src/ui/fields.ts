@@ -6,7 +6,7 @@ import type { Files } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton } from "./dom";
-import { openFile } from "./viewer";
+import type { FileToShow } from "./viewer";
 
 const MASK = "••••••••";
 const TICK_MS = 1000;
@@ -65,10 +65,10 @@ export function fieldCard(field: ExtraField, actions: Actions): HTMLElement {
   return card(field.name, glyph, el("div", "secret-row", [value, reveal, iconButton(TEXT.copy, ICONS.copy, () => actions.copySecret(field.value))]));
 }
 
-export function filesCard(note: Note, files: Files | undefined, actions: Actions): HTMLElement {
+export function filesCard(note: Note, files: Files | undefined, actions: Actions, show: (file: FileToShow) => void): HTMLElement {
   const row = (file: Attachment): HTMLElement =>
     el("li", "file-row", [
-      button("file-name", file.name, () => openFile({ name: file.name, size: file.size, read: () => actions.readFile(note, file), save: () => actions.saveFile(note, file) })),
+      button("file-name", file.name, () => show({ name: file.name, size: file.size, read: () => actions.readFile(note, file), items: () => [{ label: TEXT.saveAs, icon: ICONS.download, run: () => actions.saveFile(note, file) }] })),
       el("span", "file-size", [formatSize(file.size)]),
       iconButton(TEXT.saveAs, ICONS.download, () => actions.saveFile(note, file)),
     ]);

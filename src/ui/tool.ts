@@ -1,10 +1,10 @@
 import { ICONS } from "../icons";
-import { button, icon } from "./dom";
+import { button, el, icon } from "./dom";
 import type { ContextMenu, MenuItem } from "./popover";
 
 /** A tool in the head of a page: an icon and a small arrow, with a menu under it. `value` is what is chosen, when it narrows the page. */
 export function menuTool(menu: ContextMenu, label: string, glyph: string, items: () => MenuItem[], value = ""): HTMLButtonElement {
-  const tool = button(`tool${value ? " is-on" : ""}`, [icon(glyph), value || null, icon(ICONS.chevronDown)], () => menu.toggleUnder(tool, items(), "end"));
+  const tool = button(`tool${value ? " is-on" : ""}`, [icon(glyph), value ? el("span", "tool-value", [value]) : null, icon(ICONS.chevronDown)], () => menu.toggleUnder(tool, items(), "end"));
   tool.title = label;
   tool.setAttribute("aria-label", value ? `${label}: ${value}` : label);
   tool.setAttribute("aria-haspopup", "menu");

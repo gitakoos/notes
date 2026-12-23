@@ -45,6 +45,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `clipboard_read`, `clipboard_copy_secret` | no CLI, the Windows clipboard |
 | `take_opened_file` | no CLI, a file another app asked to open (Android) |
 | `read_opened_file`, `close_opened_file` | no CLI, the bytes of a file the user chose, up to 100 MB, to show it; closing deletes the copy Android made |
+| `save_opened_file` | no CLI, asks for the place with the system's dialog, then writes a copy of a file the user chose there |
 | `read_picked_file` | no CLI, the bytes of a file the user chose or dropped, up to 40 MB, for a question |
 | `assistant_has_key`, `assistant_set_key` | no CLI, whether a Lumo key is kept; keeps or deletes it |
 | `assistant_models`, `assistant_ask`, `assistant_stop` | no CLI, `GET /models` and `POST /chat/completions` of the chosen service |

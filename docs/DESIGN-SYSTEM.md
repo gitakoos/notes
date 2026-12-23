@@ -11,7 +11,7 @@ A quiet notes window: grey frame, one panel, no colour except the highlighter. E
 5. **Soft but readable.** No pure black or white. Text is at least 4.5:1 on its background, in dark and light.
 6. **Small, thin icons.** Lucide outlines (ISC), 18 px with a 1.75 line: columns are centred with `round()`, popups are placed on screen pixels. The window's own buttons are one pixel lines, 10 px, the maximize one a square with sharp corners, as in Windows.
 7. **Values can be clicked.** A hidden value shows itself, a one-time code copies itself. The icons beside them do the same.
-8. **In place, not in a popup.** A name is typed where it will stand: a new vault, a new folder, a rename, a new field, and the yes to trashing several notes. A dialog is only for signing out, the settings, an attached file and the yes to deleting something. Everything that deletes asks first, except for an empty new note.
+8. **In place, not in a popup.** A name is typed where it will stand: a new vault, a new folder, a rename, a new field, and the yes to trashing several notes. A dialog is only for signing out, the settings, a file and the yes to deleting something. Everything that deletes asks first, except for an empty new note.
 9. **At once.** What is made, renamed, moved or deleted shows right away, and Proton gets it in the background. A small dot is all that tells it is on its way; a red one that it was refused.
 10. **Long lists stay short.** Five vaults in the sidebar's list, 60 notes of a folder, 20 results of a kind, then "more". The vault page has a search.
 11. **One family with Photos for Proton.** Tools, menus, fields and dialogs have the shapes of its desktop app, in this app's neutral greys: a page starts with its name and what is in it, its tools at the right; filter and sort are each an icon with a small arrow and a menu, with a dot before the chosen one.
@@ -54,7 +54,7 @@ Weights: 450 text, 550 buttons and names, 650 titles and bold. Lighter than 450 
 
 ## Space and sizes
 
-Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px and `--viewer-rest` 224 px (a shown file and what is around it), `--pdf-enlarged` 250 % of the width (a tapped PDF), `--pdf-lock` 288 px and `--pdf-lock-icon` 36 px (the question for its password). The smallest window is 720 × 480.
+Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px (the widest a shown file gets), `--welcome` 320 px, `--welcome-mark` 80 px and `--welcome-words` 176 px (the page before the vaults, its mark, and the room its words keep so the mark stands still), `--progress` 2 px, `--pdf-enlarged` 250 % of the width (a tapped PDF), `--pdf-lock` 288 px and `--pdf-lock-icon` 36 px (the question for its password). The smallest window is 720 × 480.
 
 ## Layout
 
@@ -62,7 +62,7 @@ Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a 
 ┌───────────────────────────────────────────────── ─ □ ✕ ┐
 │ PassNotes                                              │
 ├──────────────────┬─────────────────────────────────────┤
-│ Work ⌄           │ ← ≡ › Work › Linux › Title     mode … │
+│ Work ⌄           │ ← Work › Linux › Title ⌄       mode … │
 │──────────────────│─────────────────────────────────────│
 │ Search     Ctrl+K│   Title                             │
 │ New note   Ctrl+N│   Text of the note                  │
@@ -77,18 +77,19 @@ Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a 
 └──────────────────┴─────────────────────────────────────┘
 ```
 
-Without an open vault the whole window is the vault page: title and number with sort and filter at the right, search and "new vault", then the vaults.
+Without an open vault the whole window is the vault page: title and number with "new vault" at the right, the search with sort and filter beside it, then the vaults. Before the vaults are known it is the welcome page.
 
 ## Components
 
 | Component | Class | Notes |
 |---|---|---|
+| Welcome page | `.welcome`, `.welcome-mark` | sign-in, waiting and errors in the middle of the window: a note in a thin ring, a title, one line, one button. While something is waited for a part of the ring turns, and the title says for what: the browser, Proton, the vaults |
 | Head of a page | `.page-head`, `.page-count`, `.tool` | name, number of folders, notes or vaults, the tools; a filter that hides something shows its name on the button |
-| Vault page | `.picker`, `.picker-head`, `.place-row`, `.tile` | the head stays while the list scrolls; first letter on a tile and the number of notes; the CLI does not give the vault's own icon and colour |
+| Vault page | `.picker`, `.picker-head`, `.place-row`, `.tile` | the head stays while the list scrolls; first letter on a tile and the number of notes; while the notes are read the first time the number says how many vaults are done, a thin line under the head grows, and no row moves or leaves until all are read; the CLI does not give the vault's own icon and colour |
 | Vault button | `.vault-button` | the five vaults used last, "all vaults" and "new vault" right under it, as wide as the button |
 | Shortcut | `kbd` | a small key in code type, at the right of its action; in the sidebar only faint letters until the pointer is over the row |
 | Tree | `.tree-row`, `.current`, `.tree-mark` | folders first; under the pointer the quick icons show; notes and folders can be dragged onto a folder; the indent stops growing after eight levels, so the names stay readable |
-| Path | `.crumbs`, `.trail`, `.crumb` | an icon and a name for each step; when there is no room the steps in the middle go away |
+| Path | `.crumbs`, `.trail`, `.crumb`, `.crumb-here` | the arrow goes one step back; under the pointer it lists every place above, and so does the name at the end of the path. When there is no room the topmost steps go away. On a phone there is only the arrow and the name with its place under it, and both open the list |
 | Name typed in place | `.name-input` | Enter or leaving it takes it over, Escape does not |
 | Not in Proton yet | `.dot`, `.is-failed` | grey: on its way or waiting; red: refused, "try again" in the menu |
 | Selection | `.selected`, `.selection` | Ctrl or Shift with a click; the bar above the bottom bar moves, trashes or clears it |
@@ -100,7 +101,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
 | Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
-| Shown file | `.dialog-file`, `.viewer` | name and size, then the picture, PDF, text, sound or video itself; close, and "save as" for an attached one; a kind it cannot show has only the words and the buttons; on a phone it fills the screen |
+| Shown file | `.dialog-file`, `.viewer-bar`, `.viewer` | one bar at the top: name and size, "…" with what can be done with it (save, attach, copy a text) and close; the picture, PDF, text, sound or video fills the rest up to the edges, without a frame; a kind it cannot show has an icon, the words and "save as" in the middle; on a phone it fills the screen and closes with an arrow at the left |
 | PDF on a phone, a protected one anywhere | `.pdf`, `.pdf-page`, `.pdf-lock` | pages under each other on `--paper`, white in both themes; a tap enlarges at that point; the password is asked in the middle: a lock, one line, and the field with an arrow in it |
 | Right-click menu | `.context-menu` | icon, words, key |
 | Format bar | `.format-bar` | over text selected with the mouse, wherever the button is let go; never over the sidebar |
@@ -109,7 +110,7 @@ Without an open vault the whole window is the vault page: title and number with 
 | Assistant in a note | `.ask-pill`, `.ask-name` | where `@lumo` was typed: the name as a filled pill, the question box beside it, the answer growing under it until it takes the pill's place |
 | Files held over the window | `.is-files` | a dashed line inside what takes them |
 | Toast | `.toast`, `.toast-error`, `.toast-busy` | 3.5 s, bottom centre; a file on its way stays until it is done |
-| Loading | `.skeleton` | rows, never the word |
+| Loading | `.skeleton` | rows in the shape of what comes, and one line at the head of the page that says what is read |
 
 ## On a phone
 
@@ -127,7 +128,15 @@ Kept as plain characters: `==highlight==`, `**bold**`, `*italic*`, `<u>underline
 
 ## Motion
 
-Only popups move (140 ms, `--ease`), the refresh icon turns while reading, skeletons shimmer. Nothing moves under `prefers-reduced-motion`.
+Short, and only where something changes. `--ease` for all; `--dur-fast` 140 ms for colours, presses and what goes away, `--dur-move` 220 ms for what comes, `--travel` 12 px the way it comes from, `--press` 0.96 the size of a pressed button.
+
+- A page comes from the right when going deeper and from the left when going back.
+- Menus fade in and grow a little, dialogs fade in and come up by `--travel`; on a phone a menu slides up from the bottom. All of them go away with a fade.
+- What opens in the tree comes down from its folder, and the arrow of the folder turns.
+- A pressed button gets a little smaller; hover colours fade.
+- A shown file, the password question and the message at the bottom fade in.
+- The ring of the welcome page and the refresh icon turn while something is waited for, skeletons shimmer, the line of the reading grows.
+- Rows never move by themselves, and nothing moves while someone types. Nothing moves at all under `prefers-reduced-motion`.
 
 ## Rules
 

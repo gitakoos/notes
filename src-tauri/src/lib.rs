@@ -250,14 +250,23 @@ async fn pass_save_file(window: WebviewWindow, share_id: String, item_id: String
         let Some(target) = dialogs::choose_place(&window, &files::safe_name(&name))? else {
             return Ok(false);
         };
-        let saved = fetch(&share_id, &item_id, &attachment_id).and_then(|file| file.save_as(&target));
-        #[cfg(target_os = "android")]
-        if saved.is_err() {
-            let _ = phone::drop_place(&target); // (Android made the file empty when the place was chosen)
-        }
-        saved.map(|()| true)
+        saved(&target, fetch(&share_id, &item_id, &attachment_id).and_then(|file| file.save_as(&target)))
     })
     .await
+}
+
+/// How a saving ended. Android made the file empty when the place was chosen, so a failed one goes away.
+#[cfg(target_os = "android")]
+fn saved(place: &str, result: Result<(), String>) -> Result<bool, String> {
+    if result.is_err() {
+        let _ = phone::drop_place(place);
+    }
+    result.map(|()| true)
+}
+
+#[cfg(not(target_os = "android"))]
+fn saved(_place: &Path, result: Result<(), String>) -> Result<bool, String> {
+    result.map(|()| true)
 }
 
 #[tauri::command]
@@ -358,6 +367,19 @@ async fn take_opened_file(picked: State<'_, Picked>) -> Result<Option<PickedFile
 async fn read_opened_file(picked: State<'_, Picked>, file_id: usize) -> Result<Response, String> {
     let path = picked.path(file_id)?;
     blocking(move || files::read_shown(&path).map(Response::new)).await
+}
+
+/// Asks where to save a copy of a file the user chose, then saves it there; false when no place was chosen.
+#[tauri::command]
+async fn save_opened_file(window: WebviewWindow, picked: State<'_, Picked>, file_id: usize, name: String) -> Result<bool, String> {
+    let path = picked.path(file_id)?;
+    blocking(move || {
+        let Some(target) = dialogs::choose_place(&window, &files::safe_name(&name))? else {
+            return Ok(false);
+        };
+        saved(&target, files::copy_to(&path, &target))
+    })
+    .await
 }
 
 /// A shown file is closed: its copy goes, where the system gave one instead of the file itself.
@@ -518,6 +540,7 @@ pub fn run() {
             read_picked_file,
             take_opened_file,
             read_opened_file,
+            save_opened_file,
             close_opened_file,
             assistant_has_key,
             assistant_set_key,

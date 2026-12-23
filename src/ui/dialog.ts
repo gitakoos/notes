@@ -1,6 +1,7 @@
 import { message } from "../app-store";
 import { TEXT } from "../text";
 import { button, el } from "./dom";
+import { removeFaded } from "./motion";
 
 /** A window over the app. Escape and a click beside it close it, unless it is `held`. */
 export function openDialog(className: string, children: HTMLElement[], onClose: () => void = () => undefined, held: () => boolean = () => false): HTMLDialogElement {
@@ -12,7 +13,7 @@ export function openDialog(className: string, children: HTMLElement[], onClose: 
     if (event.key === "Escape" && held()) event.preventDefault();
   });
   dialog.addEventListener("close", () => {
-    dialog.remove();
+    void removeFaded(dialog);
     onClose();
   });
   document.body.append(dialog);

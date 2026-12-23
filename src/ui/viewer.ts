@@ -5,7 +5,9 @@ import { decodeText, isProtected, shownAs, type Shown } from "../pass/files";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { openDialog } from "./dialog";
-import { button, el, icon } from "./dom";
+import type { Actions } from "./actions";
+import { button, el, icon, iconButton } from "./dom";
+import type { ContextMenu, MenuItem } from "./popover";
 
 /** The host shows files up to this size (`MAX_SHOWN_BYTES` there). */
 const MAX_SHOWN_BYTES = 100_000_000;
@@ -39,26 +41,32 @@ const text = (bytes: Uint8Array): HTMLElement[] => [
   ...(bytes.length > MAX_TEXT_BYTES ? [el("p", "hint", [TEXT.textCut])] : []),
 ];
 
-/** A file to show: one attached to a note, or one from outside, which has nothing to save. */
+/** A file to show, attached to a note or from outside, with what can be done with it. */
 export interface FileToShow {
   name: string;
   size: number;
   read(): Promise<Uint8Array<ArrayBuffer>>;
-  save?(): void;
+  items(close: () => void): MenuItem[];
   closed?(): void;
 }
 
-/** Shows a file over the window. It is only in memory while it is open. */
-export function openFile(file: FileToShow): void {
+/** Shows a file over the window, under one bar. It is only in memory while it is open. */
+export function openFile(menu: ContextMenu, actions: Pick<Actions, "copy">, file: FileToShow): void {
   const shown = shownAs(file.name);
   const isTooBig = file.size > MAX_SHOWN_BYTES;
   const content = el("div", "viewer");
+  content.tabIndex = -1;
+  content.autofocus = true;
   let url = "";
   let pdf: { close(): void } | null = null;
   let isClosed = false;
+  let words = "";
 
   const show = ({ kind, mime }: Shown, bytes: Uint8Array<ArrayBuffer>): void => {
-    if (kind === "text") return content.replaceChildren(...text(bytes));
+    if (kind === "text") {
+      words = decodeText(bytes);
+      return content.replaceChildren(...text(bytes));
+    }
     if (kind === "pdf" && (isPhone || isProtected(bytes))) return void showPages(bytes).catch(() => fail(TEXT.notShown));
     url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     const node = kind === "image" ? picture(url) : kind === "pdf" ? pdfFrame(url, file.name) : player(kind, url);
@@ -73,25 +81,26 @@ export function openFile(file: FileToShow): void {
     pdf = view;
     content.replaceChildren(view.node);
   };
-  const fail = (words: string): void => content.replaceChildren(el("p", "hint", [words]));
+  const fail = (why: string): void => {
+    const [first] = items();
+    content.replaceChildren(el("div", "viewer-note", [icon(ICONS.note), el("p", "hint", [why]), first ? button("pill pill-strong", first.label, first.run) : null]));
+  };
+  const items = (): MenuItem[] => [...file.items(() => dialog.close()), ...(words ? [{ label: TEXT.copyText, icon: ICONS.copy, run: () => actions.copy(words) }] : [])];
 
   const isShown = shown !== null && !isTooBig;
+  const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, items(), "end"));
+  const close = iconButton(isPhone ? TEXT.back : TEXT.close, isPhone ? ICONS.back : ICONS.close, () => dialog.close());
+  const name = el("div", "viewer-name", [el("h2", "", [file.name]), el("span", "file-size", [formatSize(file.size)])]);
   const dialog = openDialog(
-    isShown ? "dialog-file" : "dialog-ask",
-    [
-      el("div", "viewer-head", [el("h2", "dialog-title", [file.name]), el("span", "file-size", [formatSize(file.size)])]),
-      content,
-      el("div", "dialog-actions", [
-        button("pill", TEXT.close, () => dialog.close()),
-        file.save ? button("pill pill-strong", [icon(ICONS.download), TEXT.saveAs], () => file.save?.()) : null,
-      ]),
-    ],
+    "dialog-file",
+    [el("header", "viewer-bar", isPhone ? [close, name, more] : [name, more, close]), content],
     () => {
       isClosed = true;
       if (url) URL.revokeObjectURL(url);
       pdf?.close();
       file.closed?.();
     },
+    () => menu.isOpen,
   );
   if (!isShown) return fail(isTooBig ? TEXT.tooBigToShow : TEXT.onlySaved);
   content.replaceChildren(el("div", "skeleton viewer-loading"));

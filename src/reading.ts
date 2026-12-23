@@ -53,17 +53,26 @@ async function readOnce(shareId: string): Promise<void> {
     readNow.add(shareId);
     if (isOpen()) store.set({ refreshedAt: Date.now(), noteId: openNote(store.current)?.id ?? null, folderId: openPath(store.current).at(-1)?.id ?? null });
   } catch (error) {
-    if (error instanceof SignedOutError) store.set({ phase: "login" });
+    if (error instanceof SignedOutError) store.set({ phase: "login", offline: false });
     else if (error instanceof OfflineError && store.current.contents[shareId]) store.set({ offline: true });
     else if (isOpen() && store.current.contents[shareId]) notify("error", `${TEXT.refreshFailed} ${message(error)}`);
     else if (isOpen()) store.set({ error: message(error) });
   }
 }
 
-/** Signs in to what the CLI has, reads the vaults, then saves what is still waiting. */
-export function connect(): Promise<void> {
+/** Signs in to what the CLI has, reads the vaults, then saves what is still waiting. Not while the browser signs in: a call that finds nobody signed in would end that. */
+export async function connect(): Promise<void> {
+  if (store.current.signingIn === "browser") return;
   connecting ??= connectOnce().finally(() => (connecting = null));
-  return connecting;
+  await connecting;
+}
+
+/** Connects after a sign-in: what was asked before it can only say that nobody is signed in. */
+export async function connectSignedIn(): Promise<void> {
+  store.set({ signingIn: "done" });
+  await connecting;
+  store.set({ signingIn: "done" });
+  await connect();
 }
 
 async function connectOnce(): Promise<void> {
@@ -81,19 +90,26 @@ async function connectOnce(): Promise<void> {
     const open = vaults.find((vault) => vault.shareId === (vaultId ?? (store.current.phase === "loading" ? settings().vault : null)));
     store.set({
       phase: "ready",
-      signingIn: false,
+      signingIn: null,
       offline: false,
+      indexing: new Set(vaults.filter((vault) => !vault.local && !contents[vault.shareId]).map((vault) => vault.shareId)),
       vaults,
       contents: Object.fromEntries(Object.entries(contents).filter(([shareId]) => here.has(shareId))),
       vaultId: open?.shareId ?? null,
     });
     if (open) await readVault(open.shareId);
-    for (const vault of vaults) if (!vault.local && !readNow.has(vault.shareId)) await readVault(vault.shareId);
+    for (const vault of vaults) {
+      if (store.current.phase !== "ready") return;
+      if (!vault.local && !readNow.has(vault.shareId)) await readVault(vault.shareId);
+    }
     void saveAll();
   } catch (error) {
-    if (error instanceof SignedOutError) store.set({ phase: "login", signingIn: false });
-    else if (store.current.vaults.length) store.set({ phase: "ready", signingIn: false, offline: true });
-    else store.set({ phase: "error", signingIn: false, error: message(error) });
+    if (store.current.signingIn === "browser") return;
+    if (error instanceof SignedOutError) store.set({ phase: "login", signingIn: null, offline: false });
+    else if (store.current.vaults.length) store.set({ phase: "ready", signingIn: null, offline: true });
+    else store.set({ phase: "error", signingIn: null, error: message(error) });
+  } finally {
+    if (store.current.indexing.size) store.set({ indexing: new Set() });
   }
 }
 

@@ -84,7 +84,10 @@
   --popup-max: 32rem;
   --dialog: 28rem;
   --dialog-file: 60rem;
-  --viewer-rest: 14rem;
+  --welcome: 20rem;
+  --welcome-mark: 5rem;
+  --welcome-words: 11rem;
+  --progress: 0.125rem;
   --pdf-enlarged: 250%;
   --pdf-lock: 18rem;
   --pdf-lock-icon: 2.25rem;
@@ -106,6 +109,9 @@
   /* Motion */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --dur-fast: 140ms;
+  --dur-move: 220ms;
+  --travel: 0.75rem;
+  --press: 0.96;
 
   color-scheme: dark;
 }

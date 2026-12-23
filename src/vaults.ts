@@ -6,8 +6,12 @@ import type { AppState } from "./state";
 /** How many notes a vault has, or null while it was not read yet. */
 export const noteCount = (state: AppState, shareId: string): number | null => state.contents[shareId]?.notes.length ?? null;
 
-/** Whether a vault is listed among the ones with notes: also when it was not read yet, or was just made here. */
-const hasNotes = (state: AppState, vault: Vault): boolean => noteCount(state, vault.shareId) !== 0 || vault.local !== undefined || state.madeHere.has(vault.shareId);
+/** How far the first reading of the vaults is, or null when it is over. */
+export const readingProgress = ({ indexing, contents, vaults }: AppState): { done: number; total: number } | null =>
+  indexing.size ? { done: vaults.filter(({ shareId }) => contents[shareId] !== undefined).length, total: vaults.length } : null;
+
+/** Whether a vault is listed among the ones with notes: also when it was not read yet, or was just made here. While the vaults are read none of them leaves the list. */
+const hasNotes = (state: AppState, vault: Vault): boolean => state.indexing.has(vault.shareId) || noteCount(state, vault.shareId) !== 0 || vault.local !== undefined || state.madeHere.has(vault.shareId);
 
 export const vaultsWithNotes = (state: AppState): Vault[] => state.vaults.filter((vault) => hasNotes(state, vault));
 
@@ -22,7 +26,7 @@ export function sortVaults(state: AppState, vaults: readonly Vault[], { by, asc 
     const at = recentIds.indexOf(vault.shareId);
     return at < 0 ? -recentIds.length : -at;
   };
-  return sortNamed(vaults, asc, by === "name" ? null : by === "notes" ? (vault) => noteCount(state, vault.shareId) ?? 0 : usedLast);
+  return sortNamed(vaults, asc, by === "name" ? null : by === "notes" ? (vault) => (state.indexing.has(vault.shareId) ? 0 : (noteCount(state, vault.shareId) ?? 0)) : usedLast);
 }
 
 /** The few vaults worth a click: the ones opened last, then the ones with notes, then the rest. */

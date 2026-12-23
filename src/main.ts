@@ -4,19 +4,21 @@ import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { ICONS } from "./icons";
+import { stemLength } from "./pass/files";
 import type { Attachment, Folder, Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
-import { catchUp, connect, isReading, readAgain, readVault, start, watchConnection } from "./reading";
+import { catchUp, connect, connectSignedIn, isReading, readAgain, readVault, start, watchConnection } from "./reading";
 import { putInFolder, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
 import { applyTheme, changeSettings, rememberVault, settings } from "./settings";
 import { countUnsaved, findNote, isRead, openContent, openNote, openPath } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
-import { openFile } from "./ui/viewer";
+import type { MenuItem } from "./ui/popover";
 import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
@@ -95,14 +97,53 @@ function writeNote(title: string, target: string | null): void {
 async function savedNote(id: string): Promise<Note & { itemId: string }> {
   app.commit();
   const note = findNote(store.current, id);
-  if (note?.local === "draft") actions.changeNote(id, { title: TEXT.untitled });
+  if (note?.local === "draft") {
+    patchNote(id, { title: note.title || TEXT.untitled, local: "dirty" });
+    saves.touch(id);
+  }
   await saves.flush(id);
   const now = findNote(store.current, id);
   if (!now?.itemId) throw new Error(TEXT.saveFailed);
   return { ...now, itemId: now.itemId };
 }
 
-const showOther = ({ id, name, size }: PickedFile): void => openFile({ name, size, read: () => readOpened(id), closed: () => void closeOpened(id) });
+/** Shows a file from outside. It stays open in the host until what was started with it is done. */
+function showOther({ id, name, size }: PickedFile): void {
+  let inUse: Promise<unknown> = Promise.resolve();
+  const use = (work: Promise<unknown>): void => void (inUse = Promise.allSettled([inUse, work]));
+  const attachTo = (noteId: string): void => use(actions.attach(noteId, id, name));
+  const items = (close: () => void): MenuItem[] => {
+    const note = openNote(store.current);
+    return [
+      { label: TEXT.saveAs, icon: ICONS.download, run: () => use(savePlace(() => saveOpened(id, name))) },
+      ...(note ? [{ label: TEXT.attachHere, icon: ICONS.file, run: () => (attachTo(note.id), close()) }] : []),
+      ...(isRead(store.current)
+        ? [
+            {
+              label: TEXT.noteWithFile,
+              icon: ICONS.noteAdd,
+              run: () => {
+                leaveNote();
+                writeNote(name.slice(0, stemLength(name)), store.current.folderId);
+                attachTo(store.current.noteId!);
+                close();
+              },
+            },
+          ]
+        : []),
+    ];
+  };
+  app.showFile({ name, size, read: () => readOpened(id), items, closed: () => void inUse.finally(() => closeOpened(id)) });
+}
+
+/** Saves a file where the user says, and tells how it went. */
+const savePlace = (save: () => Promise<boolean>): Promise<void> =>
+  busy(TEXT.savingFile, save).then(
+    (isSaved) => {
+      if (isSaved) notify("ok", TEXT.fileSaved);
+    },
+    (error) => notify("error", message(error)),
+  );
 
 /** Asks for a file from outside, in the system's window or as another app gave it, and shows it. */
 const openOther = (choose: () => Promise<PickedFile | null>): void =>
@@ -113,10 +154,13 @@ const openOther = (choose: () => Promise<PickedFile | null>): void =>
 
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
-    store.set({ signingIn: true });
+    store.set({ phase: "login", signingIn: "browser", error: "" });
     void signIn().then(
-      (ok) => (ok ? connect() : store.set({ signingIn: false })),
-      (error) => store.set({ phase: "error", signingIn: false, error: message(error) }),
+      (ok) => {
+        if (ok) void connectSignedIn();
+        else store.set({ signingIn: null });
+      },
+      (error) => store.set({ phase: "error", signingIn: null, error: message(error) }),
     );
   },
   giveUpSignIn: () => void giveUpSignIn(),
@@ -135,6 +179,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   reload() {
     const { phase, vaultId, noteId, offline } = store.current;
     if (noteId) forgetFiles(noteId);
+    if (phase === "error") store.set({ phase: "loading", error: "" });
     if (phase !== "ready" || offline) void connect();
     else if (vaultId) void readVault(vaultId).then(saveAll);
   },
@@ -276,11 +321,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   },
   readFile: ({ shareId, itemId }, file) => (itemId ? readFile(shareId, itemId, file.id) : Promise.reject(new Error(TEXT.saveFailed))),
   saveFile({ shareId, itemId }, file: Attachment) {
-    if (!itemId) return;
-    void busy(TEXT.savingFile, () => saveFile(shareId, itemId, file)).then(
-      (isSaved) => isSaved && notify("ok", TEXT.fileSaved),
-      (error) => notify("error", message(error)),
-    );
+    if (itemId) void savePlace(() => saveFile(shareId, itemId, file));
   },
   openOther: () => openOther(pickFile),
   changeLanguage(language) {

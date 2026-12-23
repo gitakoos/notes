@@ -3,12 +3,11 @@ import type { Vault } from "../pass/model";
 import { changeSettings, settings } from "../settings";
 import type { AppState } from "../state";
 import { TEXT } from "../text";
-import { findVaults, noteCount, sortVaults, vaultsWithNotes } from "../vaults";
+import { findVaults, noteCount, readingProgress, sortVaults, vaultsWithNotes } from "../vaults";
 import type { Actions } from "./actions";
 import { button, el, icon, nameTile } from "./dom";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
-import { skeletonRows } from "./place";
 import type { ContextMenu, MenuItem } from "./popover";
 import { vaultItems } from "./prompts";
 import { withTools } from "./row-tools";
@@ -21,6 +20,8 @@ export class VaultPage {
   private readonly search = el("input", "search-input");
   private readonly count = el("p", "page-count");
   private readonly filter = el("div", "page-tools");
+  /** How far the first reading of the notes is. */
+  private readonly progress = el("div", "progress");
   private readonly list = el("div", "vault-list");
   private state: AppState | null = null;
 
@@ -41,8 +42,9 @@ export class VaultPage {
     });
     this.node = el("div", "picker", [
       el("div", "picker-head", [
-        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), vaultSortTool(menu, () => this.draw()), this.filter]),
-        el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())]),
+        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())]),
+        el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]),
+        this.progress,
       ]),
       this.list,
     ]);
@@ -78,21 +80,28 @@ export class VaultPage {
   private draw(): void {
     const { state } = this;
     if (!state) return;
-    if (state.phase === "loading") {
-      this.count.textContent = "\u00a0";
-      this.list.replaceChildren(...skeletonRows());
-      return;
-    }
     const query = this.search.value.trim();
     const some = vaultsWithNotes(state);
     const isFiltered = settings().onlyWithNotes && some.length > 0;
     const vaults = query ? findVaults(state.vaults, query) : isFiltered ? some : state.vaults;
     const total = state.vaults.length;
-    this.count.textContent = `${vaults.length === total ? total : `${vaults.length} / ${total}`} ${total === 1 ? TEXT.oneVault : TEXT.vaultsCounted}`;
+    const progress = readingProgress(state);
+    this.showProgress(progress ? progress.done / progress.total : null);
+    this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? total : `${vaults.length} / ${total}`} ${total === 1 ? TEXT.oneVault : TEXT.vaultsCounted}`;
     this.filter.replaceChildren(menuTool(this.menu, TEXT.filter, ICONS.filter, () => this.filterItems(some.length, total), isFiltered && some.length < total ? TEXT.withNotes : ""));
     const { vaultSort, recentVaults } = settings();
     const rows = sortVaults(state, vaults, vaultSort, recentVaults).map((vault) => this.row(vault, state));
     this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [total ? TEXT.noMatch : TEXT.noVaults])]));
+  }
+
+  /** The line starts from nothing at each reading, and fades out full. */
+  private showProgress(done: number | null): void {
+    if (done !== null && !this.progress.classList.contains("is-on")) {
+      this.progress.style.setProperty("--done", "0");
+      void this.progress.offsetWidth;
+    }
+    this.progress.classList.toggle("is-on", done !== null);
+    this.progress.style.setProperty("--done", String(done ?? 1));
   }
 
   private filterItems(withNotes: number, total: number): MenuItem[] {
@@ -108,11 +117,12 @@ export class VaultPage {
   }
 
   private row(vault: Vault, state: AppState): HTMLElement {
-    const open = button("place-open", [nameTile(vault.name), el("span", "row-title", [vault.name]), savingDot(vault.local), el("span", "row-meta", [String(noteCount(state, vault.shareId) ?? "")])], () => this.actions.openVault(vault.shareId));
+    const count = noteCount(state, vault.shareId);
+    const open = button("place-open", [nameTile(vault.name), el("span", "row-title", [vault.name]), savingDot(vault.local), state.indexing.has(vault.shareId) && count === null ? el("span", "row-meta skeleton skel-count") : el("span", "row-meta", [String(count ?? "")])], () => this.actions.openVault(vault.shareId));
     open.dataset.open = "";
     const row = el("div", "place-row", [open]);
     if (vault.local !== "failed") return row;
     const rename = (): void => renameRow(row, vault.name, TEXT.vaultName, (name) => this.actions.renameVault(vault.shareId, name), this.redraw);
-    return withTools(row, this.menu, [{ label: TEXT.retry, icon: ICONS.refresh, run: () => this.actions.retryPlace(vault.shareId) }], () => vaultItems(this.actions, vault, noteCount(state, vault.shareId) ?? 0, rename));
+    return withTools(row, this.menu, [{ label: TEXT.retry, icon: ICONS.refresh, run: () => this.actions.retryPlace(vault.shareId) }], () => vaultItems(this.actions, vault, count ?? 0, rename));
   }
 }

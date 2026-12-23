@@ -158,6 +158,9 @@ export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? inv
 /** The bytes of a chosen file, to show it. */
 export const readOpened = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_opened_file", { fileId })) : demo.readPicked(fileId));
 
+/** Asks where to save a copy of a chosen file and saves it there; false when no place was chosen. */
+export const saveOpened = async (fileId: number, name: string): Promise<boolean> => inApp() && invoke<boolean>("save_opened_file", { fileId, name }).catch(orFailure);
+
 /** A chosen file is not shown any more; Android made a copy of it, which goes now. */
 export const closeOpened = async (fileId: number): Promise<void> => (inApp() ? invoke("close_opened_file", { fileId }) : undefined);
 

@@ -17,6 +17,7 @@ import { button, el, icon } from "./dom";
 import { Editor, type Picked } from "./editor";
 import { addItems, fieldForm, fileForm } from "./field-form";
 import { fieldCard, filesCard } from "./fields";
+import { openFile } from "./viewer";
 import { takeFiles } from "./file-drop";
 import { formatItems } from "./formats";
 import type { ContextMenu, FormatBar, MenuItem } from "./popover";
@@ -293,6 +294,6 @@ export class NoteView {
     const fields = JSON.stringify([this.note.fields, this.note.hasFiles, this.note.itemId]);
     if (this.shown?.fields === fields && this.shown.files === files) return;
     this.shown = { fields, files };
-    this.extra.replaceChildren(...this.note.fields.map((field) => fieldCard(field, this.actions)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions)] : []));
+    this.extra.replaceChildren(...this.note.fields.map((field) => fieldCard(field, this.actions)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions, (file) => openFile(this.menu, this.actions, file))] : []));
   }
 }

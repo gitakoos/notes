@@ -64,13 +64,13 @@ impl Fetched {
 
     #[cfg(target_os = "android")]
     pub fn save_as(&self, place: &str) -> Result<(), String> {
-        crate::phone::save_file(&self.path(), place).map_err(|e| format!("the file could not be written: {e}"))
+        copy_to(&self.path(), place)
     }
 
     /// Puts the whole file where the user wants it, marked like any download, so Windows warns before it runs a program.
     #[cfg(not(target_os = "android"))]
     pub fn save_as(&self, target: &Path) -> Result<(), String> {
-        fs::copy(self.path(), target).map_err(|e| format!("the file could not be written: {e}"))?;
+        copy_to(&self.path(), target)?;
         #[cfg(windows)]
         {
             let mut mark = target.as_os_str().to_owned();
@@ -85,6 +85,21 @@ impl Drop for Fetched {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);
     }
+}
+
+/// Puts a copy of a file where the user wants it.
+#[cfg(target_os = "android")]
+pub fn copy_to(from: &Path, place: &str) -> Result<(), String> {
+    crate::phone::save_file(from, place).map_err(|e| format!("the file could not be written: {e}"))
+}
+
+/// Puts a copy of a file where the user wants it; a file over itself is left as it is, copying would empty it.
+#[cfg(not(target_os = "android"))]
+pub fn copy_to(from: &Path, target: &Path) -> Result<(), String> {
+    if fs::canonicalize(from).is_ok_and(|from| fs::canonicalize(target).is_ok_and(|target| from == target)) {
+        return Ok(());
+    }
+    fs::copy(from, target).map(|_| ()).map_err(|e| format!("the file could not be written: {e}"))
 }
 
 /// The bytes of a file to show in the window.
@@ -156,5 +171,15 @@ mod tests {
         fetched.save_as(&target).unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
         fs::remove_file(&target).unwrap();
+    }
+
+    #[test]
+    #[cfg(not(target_os = "android"))]
+    fn a_file_saved_over_itself_stays_whole() {
+        let file = std::env::temp_dir().join(format!("passnotes-same-{}.txt", std::process::id()));
+        fs::write(&file, b"whole").unwrap();
+        copy_to(&file, &file).unwrap();
+        assert_eq!(fs::read(&file).unwrap(), b"whole");
+        fs::remove_file(&file).unwrap();
     }
 }

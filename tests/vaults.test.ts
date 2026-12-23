@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Note, Vault } from "../src/pass/model";
 import { INITIAL_STATE, type AppState } from "../src/state";
-import { findVaults, likelyVaults, vaultsWithNotes } from "../src/vaults";
+import { findVaults, likelyVaults, readingProgress, sortVaults, vaultsWithNotes } from "../src/vaults";
 
 const note = { id: "n" } as Note;
 const vault = (shareId: string, over: Partial<Vault> = {}): Vault => ({ name: `Széf ${shareId}`, shareId, ...over });
@@ -20,6 +20,27 @@ describe("vaultsWithNotes", () => {
 
   it("keeps an empty vault that was made here", () => {
     expect(ids(vaultsWithNotes(state([vault("a", { local: "pending" }), vault("b"), vault("c")], [], ["a", "b", "c"], { madeHere: new Set(["b"]) })))).toEqual(["a", "b"]);
+  });
+});
+
+describe("while the notes are read the first time", () => {
+  const vaults = [vault("a"), vault("b"), vault("c")];
+  const half = state(vaults, ["c"], ["a"], { indexing: new Set(["a", "b", "c"]) });
+
+  it("keeps the vaults already found empty in the list", () => {
+    expect(ids(vaultsWithNotes(half))).toEqual(["a", "b", "c"]);
+  });
+
+  it("does not reorder them by the notes counted so far", () => {
+    expect(ids(sortVaults(half, vaults, { by: "notes", asc: false }, []))).toEqual(["a", "b", "c"]);
+  });
+
+  it("tells how many are read", () => {
+    expect(readingProgress(half)).toEqual({ done: 2, total: 3 });
+  });
+
+  it("tells nothing when it is over", () => {
+    expect(readingProgress(state(vaults, ["c"], ["a", "b"]))).toBeNull();
   });
 });
 

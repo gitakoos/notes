@@ -21,7 +21,7 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 - A model on the same device is not offered, only Lumo.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
-- PassNotes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed. This works without a sign-in too.
+- PassNotes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
 - Notes are saved when the app goes to the background, and what could not go is sent when it is back. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
 
 ## Build
