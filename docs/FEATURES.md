@@ -19,6 +19,7 @@
 - New vaults and folders, renames and moves show at once and go to Proton in the background. A new vault or folder that is refused stays with a red dot and can be tried again; a refused rename or move goes back to what it was.
 - Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added; a click shows a hidden value or copies a code.
 - Attached files: attach, with a name typed before; open pictures, PDF, text, sound and video inside the app; save where the user says. Other kinds, programs too, are only saved, never opened.
+- Open a file from outside, only to look at it: Ctrl+O or the bottom bar, on a phone the account menu or "open with" in another app. Nothing of it goes to Proton. A PDF protected by a password asks for it.
 - A file dropped on an open note is attached to it under its own name; several go one after the other.
 - The assistant, off until it is set up: Proton's Lumo with the user's own API key, or a model on this computer (Ollama, LM Studio or another OpenAI-compatible program).
   - Ctrl+J, the sidebar, the bar over a selected text or the right click opens a small window about the selection or the open note; text files and pictures can be added. The answer can replace the selection, go into the note, become a new note or be copied.

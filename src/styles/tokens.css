@@ -27,6 +27,9 @@
   --backdrop: rgba(0, 0, 0, 0.45);
   --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.35);
 
+  /* The page of a PDF, in both themes */
+  --paper: #ffffff;
+
   /* The highlighter: the one colour a note can have */
   --mark: #ecd07f;
   --mark-ink: #262008;
@@ -82,6 +85,9 @@
   --dialog: 28rem;
   --dialog-file: 60rem;
   --viewer-rest: 14rem;
+  --pdf-enlarged: 250%;
+  --pdf-lock: 18rem;
+  --pdf-lock-icon: 2.25rem;
   --text-min-height: 3.5rem;
   /* The window of the assistant, small and enlarged, and the tallest a question in it gets */
   --ask: 25rem;

@@ -232,6 +232,7 @@ export class App {
     if (key === "d") run(() => this.actions.dailyNote());
     if (key === "e") run(() => this.state?.noteId && this.actions.setEditing(!this.state.editing));
     if (key === "j") run(() => this.askAbout());
+    if (key === "o") run(() => this.actions.openOther());
     if (key === "k") run(() => this.search("all"));
     if (key === "f") run(() => (this.state?.noteId ? this.search("note") : this.state?.vaultId ? this.search("all") : this.vaultPage.focusSearch()));
     if (key === "r") run(() => this.actions.reload());
@@ -258,7 +259,7 @@ export class App {
   private splash(state: AppState): HTMLElement {
     if (state.phase === "error") return el("div", "picker", [el("p", "hint is-error", [TEXT.errorPrefix + state.error]), button("pill", TEXT.retry, () => this.actions.reload())]);
     const sign = state.signingIn ? button("pill", TEXT.cancel, () => this.actions.giveUpSignIn()) : button("pill pill-strong", TEXT.signIn, () => this.actions.signIn());
-    return el("div", "picker", [el("h1", "place-title", [TEXT.signInTitle]), el("p", "hint", [state.signingIn ? TEXT.signingIn : TEXT.signInHint]), sign]);
+    return el("div", "picker", [el("h1", "place-title", [TEXT.signInTitle]), el("p", "hint", [state.signingIn ? (isPhone ? TEXT.signingInPhone : TEXT.signingIn) : TEXT.signInHint]), sign]);
   }
 
   /** Where the window is, as "Széfek › vault › folder › note"; every step but the last one goes there. */

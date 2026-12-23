@@ -59,11 +59,7 @@ impl Fetched {
     }
 
     pub fn read(&self) -> Result<Vec<u8>, String> {
-        let path = self.path();
-        if fs::metadata(&path).map_err(|e| e.to_string())?.len() > MAX_SHOWN_BYTES {
-            return Err("the file is too big to show".into());
-        }
-        fs::read(path).map_err(|e| e.to_string())
+        read_shown(&self.path())
     }
 
     #[cfg(target_os = "android")]
@@ -89,6 +85,14 @@ impl Drop for Fetched {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);
     }
+}
+
+/// The bytes of a file to show in the window.
+pub fn read_shown(path: &Path) -> Result<Vec<u8>, String> {
+    if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_SHOWN_BYTES {
+        return Err("the file is too big to show".into());
+    }
+    fs::read(path).map_err(|e| e.to_string())
 }
 
 /// The bytes of a file on this computer the user gave to the app, up to the given size.

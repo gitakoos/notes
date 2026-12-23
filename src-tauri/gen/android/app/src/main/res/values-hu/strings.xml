@@ -1,0 +1,5 @@
+<resources>
+    <string name="sign_in">Belépés</string>
+    <string name="sign_in_waits">Várakozás a böngészős belépésre</string>
+    <string name="sign_in_back">Ha ott kész vagy, koppints ide a visszatéréshez.</string>
+</resources>

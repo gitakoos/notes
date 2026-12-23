@@ -4,7 +4,7 @@ import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { addField, attachFile, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, saveFile, signIn, signOut } from "./pass/api";
+import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import type { Attachment, Folder, Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
@@ -16,6 +16,7 @@ import { applyTheme, changeSettings, rememberVault, settings } from "./settings"
 import { countUnsaved, findNote, isRead, openContent, openNote, openPath } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
+import { openFile } from "./ui/viewer";
 import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
@@ -100,6 +101,15 @@ async function savedNote(id: string): Promise<Note & { itemId: string }> {
   if (!now?.itemId) throw new Error(TEXT.saveFailed);
   return { ...now, itemId: now.itemId };
 }
+
+const showOther = ({ id, name, size }: PickedFile): void => openFile({ name, size, read: () => readOpened(id), closed: () => void closeOpened(id) });
+
+/** Asks for a file from outside, in the system's window or as another app gave it, and shows it. */
+const openOther = (choose: () => Promise<PickedFile | null>): void =>
+  void choose().then(
+    (file) => file && showOther(file),
+    (error) => notify("error", message(error)),
+  );
 
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
@@ -272,6 +282,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
       (error) => notify("error", message(error)),
     );
   },
+  openOther: () => openOther(pickFile),
   changeLanguage(language) {
     app.commit();
     void keepNow().then((isKept) => {
@@ -305,7 +316,10 @@ const app = new App(document.querySelector<HTMLElement>("#app")!, actions);
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden") {
-    if (isPhone) catchUp();
+    if (isPhone) {
+      catchUp();
+      openOther(takeOpened);
+    }
     return;
   }
   app.commit();
@@ -338,3 +352,4 @@ store.subscribe(() =>
 watchConnection();
 void readKeyState();
 void start();
+openOther(takeOpened);

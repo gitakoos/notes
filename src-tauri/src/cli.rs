@@ -130,31 +130,49 @@ pub fn give_up_sign_in() {
     SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
 }
 
-/// The web sign-in: the CLI opens the browser and waits for it. False when it was given up or refused.
+/// What went wrong with a sign-in, without any address: one could carry the sign-in link.
+fn without_links(complaint: &str) -> String {
+    complaint.lines().filter(|line| !line.contains("://")).collect::<Vec<_>>().join("\n")
+}
+
+/// Waits for the sign-in in the browser. False when it was given up or took too long, an error with the CLI's complaint when it failed.
+fn signed_in(child: &mut Child, limit: Duration) -> Result<bool, String> {
+    let complaint = read_all(child.stderr.take().ok_or("no output")?);
+    match wait(child, limit, || SIGN_IN_GIVEN_UP.load(Ordering::Relaxed))? {
+        None => Ok(false),
+        Some(status) if status.success() => Ok(true),
+        Some(_) => Err(without_links(&String::from_utf8_lossy(&complaint.join().unwrap_or_default()))),
+    }
+}
+
+/// The web sign-in: the CLI opens the browser and waits for it.
 #[cfg(not(target_os = "android"))]
 pub fn sign_in(limit: Duration) -> Result<bool, String> {
     SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
     let mut command = program()?;
-    command.arg("login").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    command.arg("login").stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
     quiet(&mut command);
     let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
-    let status = wait(&mut child, limit, || SIGN_IN_GIVEN_UP.load(Ordering::Relaxed))?;
-    Ok(status.is_some_and(|status| status.success()))
+    signed_in(&mut child, limit)
 }
 
-/// The web sign-in where the CLI cannot open the browser itself: the page it prints is opened for it.
+/// The web sign-in where the CLI cannot open the browser itself: the page it prints is opened for it. No other call may
+/// run meanwhile: one that finds nobody signed in deletes the session the sign-in is working on.
 #[cfg(target_os = "android")]
 pub fn sign_in(limit: Duration) -> Result<bool, String> {
     use std::io::{BufRead, BufReader};
     SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
-    let mut child = program()?.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
-    let id = child.id();
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    if SIGN_IN_GIVEN_UP.load(Ordering::Relaxed) {
+        return Ok(false);
+    }
+    let mut child = program()?.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
     let lines = BufReader::new(child.stdout.take().ok_or("no output")?).lines();
     let reader = thread::spawn(move || {
         let mut opened = Ok(());
         for line in lines.map_while(Result::ok) {
             if let Some(page) = sign_in_page(&line) {
-                opened = crate::phone::open_sign_in(page, id);
+                opened = crate::phone::open_sign_in(page);
                 if opened.is_err() {
                     give_up_sign_in();
                 }
@@ -162,10 +180,11 @@ pub fn sign_in(limit: Duration) -> Result<bool, String> {
         }
         opened
     });
-    let status = wait(&mut child, limit, || SIGN_IN_GIVEN_UP.load(Ordering::Relaxed))?;
+    let result = signed_in(&mut child, limit);
+    let opened = reader.join().map_err(|_| "the sign-in stopped");
     crate::phone::sign_in_over()?;
-    reader.join().map_err(|_| "the sign-in stopped")??;
-    Ok(status.is_some_and(|status| status.success()))
+    opened??;
+    result
 }
 
 pub fn strings(parts: &[&str]) -> Vec<String> {
@@ -347,6 +366,11 @@ mod tests {
         assert_eq!(sign_in_page("Open https://account.proton.me/desktop/login#payload=x now"), Some("https://account.proton.me/desktop/login#payload=x"));
         assert_eq!(sign_in_page("https://account.proton.me.example.com/login"), None);
         assert_eq!(sign_in_page("Waiting for authentication to complete..."), None);
+    }
+
+    #[test]
+    fn a_failed_sign_in_is_told_without_its_link() {
+        assert_eq!(without_links("Error: no\nopen https://account.proton.me/desktop/login#payload=x\n0: timed out"), "Error: no\n0: timed out");
     }
 
     #[test]

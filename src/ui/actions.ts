@@ -46,6 +46,8 @@ export interface Actions {
   attach(id: string, fileId: number, name: string): Promise<void>;
   readFile(note: Note, file: Attachment): Promise<Uint8Array<ArrayBuffer>>;
   saveFile(note: Note, file: Attachment): void;
+  /** Asks for a file from outside and shows it; nothing of it goes anywhere. */
+  openOther(): void;
   copy(text: string): void;
   /** Copies a hidden value or a code, which does not stay on the clipboard. */
   copySecret(text: string): void;

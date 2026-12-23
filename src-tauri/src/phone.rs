@@ -91,9 +91,9 @@ pub fn cli_settings() -> Result<Vec<(&'static str, String)>, String> {
     ])
 }
 
-/// Opens the sign-in page; the CLI with this process id waits for it, and rests while the app is in the background.
-pub fn open_sign_in(url: &str, waiting: u32) -> Result<(), String> {
-    ask("openSignIn", json!({ "url": url, "waiting": waiting }))
+/// Opens the sign-in page in the browser, and keeps the app and its network awake until `sign_in_over`.
+pub fn open_sign_in(url: &str) -> Result<(), String> {
+    ask("openSignIn", json!({ "url": url }))
 }
 
 pub fn sign_in_over() -> Result<(), String> {
@@ -103,6 +103,16 @@ pub fn sign_in_over() -> Result<(), String> {
 /// Lets the user choose a file; a copy of it lies in the cache until the next start.
 pub fn pick_file() -> Result<Option<PathBuf>, String> {
     ask_value("pickFile", ())
+}
+
+/// A file another app asked to open here, if there is one that was not taken yet; a copy of it lies in the cache.
+pub fn take_opened() -> Result<Option<PathBuf>, String> {
+    ask_value("takeOpened", ())
+}
+
+/// Deletes the copy of a file that was picked or opened.
+pub fn drop_copy(file: &Path) -> Result<(), String> {
+    ask("dropCopy", json!({ "file": file }))
 }
 
 /// Asks where to save a file; the place is only an address for `save_file`.

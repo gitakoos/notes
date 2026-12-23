@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { failure, OfflineError, SignedOutError } from "../src/pass/api";
+import { failure, signInFailure, OfflineError, SignedOutError } from "../src/pass/api";
 
 describe("failure", () => {
   it("takes the line of the error", () => {
@@ -22,5 +22,19 @@ describe("failure", () => {
     const error = failure("Error: Invalid share id");
     expect(error).not.toBeInstanceOf(OfflineError);
     expect(error).not.toBeInstanceOf(SignedOutError);
+  });
+});
+
+describe("signInFailure", () => {
+  it("tells the reason, which stands last", () => {
+    expect(signInFailure("Error: Error in web login flow\n\nCaused by:\n    0: Session fork failed\n    1: Refused by the server\n").message).toBe("Refused by the server");
+  });
+
+  it("knows when Proton cannot be reached", () => {
+    expect(signInFailure("Error: Error in web login flow\n\nCaused by:\n    0: error sending request")).toBeInstanceOf(OfflineError);
+  });
+
+  it("says something when the CLI did not", () => {
+    expect(signInFailure("").message).toBe("pass-cli failed");
   });
 });

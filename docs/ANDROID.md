@@ -6,20 +6,22 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 - Android starts programs only from the folder of an app's native libraries. The CLI is in the APK as `libpasscli.so` and is unpacked at installation (`useLegacyPackaging`).
 - `src-tauri/src/phone.rs` tells it where to write (`PROTON_PASS_SESSION_DIR`, the app's private files) and the key it encrypts its session with (`PROTON_PASS_ENCRYPTION_KEY`).
-- It prints the sign-in page, and `PhonePlugin.kt` opens it in the browser, only on `https://account.proton.me`. Android cuts the network of an app in the background, so the waiting CLI is stopped while the browser is in front and goes on when the app is back.
+- It prints the sign-in page, and `PhonePlugin.kt` opens it as a normal tab of the default browser, only on `https://account.proton.me`. The page does not send the user back: the CLI asks Proton every ten seconds whether the sign-in is done. Android cuts the network of an app in the background, so a foreground service (`SignInService.kt`) runs until the sign-in ends. Its notification shows only up to Android 12, because the app does not ask for the right to notify.
+- No other call runs during the sign-in: one that finds nobody signed in deletes the session the sign-in is working on.
 - It cannot lock its session file on Android, so the host runs one call at a time. A large attachment on its way holds up the saving of notes until it is done.
 
 ## What is kept on the phone
 
 - Two random keys, one for the copy of the notes and one for the CLI's session, sealed with a key of the Android Keystore in `no_backup/keys.bin`.
 - The copy of the notes and the Lumo key, encrypted with AES-256-GCM. The app takes no part in Android's backups.
-- An attached file that was picked or saved lies in the app's cache until it is done, at the latest until the next start.
+- A file that was picked, saved or opened from another app lies in the app's cache until it is done, at the latest until the next start.
 - A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
 
 ## What is different
 
 - A model on the same device is not offered, only Lumo.
-- A PDF is saved, not shown: Android's web view cannot draw one.
+- Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
+- PassNotes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed. This works without a sign-in too.
 - Notes are saved when the app goes to the background, and what could not go is sent when it is back. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
 
 ## Build

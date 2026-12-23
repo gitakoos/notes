@@ -1,4 +1,7 @@
 <resources>
-    <string name="app_name">"PassNotes"</string>
-    <string name="main_activity_title">"PassNotes"</string>
+    <string name="app_name">PassNotes</string>
+    <string name="main_activity_title">PassNotes</string>
+    <string name="sign_in">Sign-in</string>
+    <string name="sign_in_waits">Waiting for the sign-in in the browser</string>
+    <string name="sign_in_back">When you are done there, tap here to go back.</string>
 </resources>

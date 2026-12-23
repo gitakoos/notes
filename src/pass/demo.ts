@@ -134,7 +134,7 @@ export const demo = {
     find(shareId, itemId)?.fields.push({ name, kind, value });
   },
   picked: { id: -1, name: "scan0042.pdf", size: 184_320 },
-  readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("router")),
+  readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("lease")),
   onFiles(drag: FileDrag): void {
     document.addEventListener("dragover", (event) => {
       event.preventDefault();

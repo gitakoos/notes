@@ -41,6 +41,7 @@ export class PhoneBar {
     const read = state.offline ? TEXT.offline : state.refreshedAt ? formatTime(state.refreshedAt) : "";
     return [
       { label: TEXT.refresh, icon: ICONS.refresh, hint: [saving, read].filter(Boolean).join(", "), run: () => this.actions.reload() },
+      { label: TEXT.openFile, icon: ICONS.openFile, run: () => this.actions.openOther() },
       { label: TEXT.settings, icon: ICONS.settings, run: () => openSettings(this.actions, this.menu) },
       { label: TEXT.signOut, icon: ICONS.signOut, hint: state.account?.name, run: () => askSignOut(this.actions) },
     ];

@@ -341,6 +341,38 @@ fn lumo_key(service: assistant::Service, file: &Path) -> Result<Option<String>, 
     if service == assistant::Service::Lumo { store::read(file) } else { Ok(None) }
 }
 
+/// A file another app asked PassNotes to open; `None` when there is none, and always on a computer.
+#[tauri::command]
+async fn take_opened_file(picked: State<'_, Picked>) -> Result<Option<PickedFile>, String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::take_opened).await?.map(|path| picked.add(path)).transpose();
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = picked;
+        Ok(None)
+    }
+}
+
+/// The bytes of a file the user chose, to show it in the window.
+#[tauri::command]
+async fn read_opened_file(picked: State<'_, Picked>, file_id: usize) -> Result<Response, String> {
+    let path = picked.path(file_id)?;
+    blocking(move || files::read_shown(&path).map(Response::new)).await
+}
+
+/// A shown file is closed: its copy goes, where the system gave one instead of the file itself.
+#[tauri::command]
+async fn close_opened_file(picked: State<'_, Picked>, file_id: usize) -> Result<(), String> {
+    let path = picked.path(file_id)?;
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::drop_copy(&path)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
 /// The bytes of a file the user chose or dropped, for a question.
 #[tauri::command]
 async fn read_picked_file(picked: State<'_, Picked>, file_id: usize) -> Result<Response, String> {
@@ -484,6 +516,9 @@ pub fn run() {
             pass_read_file,
             pass_save_file,
             read_picked_file,
+            take_opened_file,
+            read_opened_file,
+            close_opened_file,
             assistant_has_key,
             assistant_set_key,
             assistant_models,

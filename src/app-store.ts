@@ -18,6 +18,8 @@ const KNOWN: readonly (readonly [RegExp, string])[] = [
   [/the folder is not empty/, TEXT.folderNotEmpty],
   [/invalid field name/, TEXT.badFieldName],
   [/the file is too big to show/, TEXT.tooBigToShow],
+  [/the file cannot be read/, TEXT.notShown],
+  [/extra password/, TEXT.extraPassword],
   [/the file could not be written/, TEXT.fileNotWritten],
   [/^the clipboard/, TEXT.clipboardFailed],
   [/due to permissions|PermissionDenied/, TEXT.noPermission],

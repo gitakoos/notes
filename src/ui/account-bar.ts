@@ -42,6 +42,7 @@ export class AccountBar {
       el("div", "sheet-account", [icon(ICONS.account), el("span", "choice-name", [state.account?.name || TEXT.account])]),
       ...(note ? [note] : []),
       refresh,
+      button("sheet-row", [icon(ICONS.openFile), TEXT.openFile, el("kbd", "", ["Ctrl+O"])], () => this.actions.openOther()),
       button("sheet-row", [icon(ICONS.settings), TEXT.settings], () => openSettings(this.actions, this.menu)),
       button("sheet-row", [icon(ICONS.signOut), TEXT.signOut], () => askSignOut(this.actions)),
     );

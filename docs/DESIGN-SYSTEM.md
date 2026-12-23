@@ -54,7 +54,7 @@ Weights: 450 text, 550 buttons and names, 650 titles and bold. Lighter than 450 
 
 ## Space and sizes
 
-Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px and `--viewer-rest` 224 px (an attached file and what is around it). The smallest window is 720 × 480.
+Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px and `--viewer-rest` 224 px (a shown file and what is around it), `--pdf-enlarged` 250 % of the width (a tapped PDF), `--pdf-lock` 288 px and `--pdf-lock-icon` 36 px (the question for its password). The smallest window is 720 × 480.
 
 ## Layout
 
@@ -97,10 +97,11 @@ Without an open vault the whole window is the vault page: title and number with 
 | Note | `.note-title`, `.note-body` | a double click starts writing, Escape stops it |
 | Extra field, files | `.field-card`, `.file-row` | a line above, small name |
 | Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
-| Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, settings and sign-out |
+| Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
 | Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
-| Attached file | `.dialog-file`, `.viewer` | name and size, then the picture, PDF, text, sound or video itself; close and "save as"; a kind it cannot show has only the words and the buttons |
+| Shown file | `.dialog-file`, `.viewer` | name and size, then the picture, PDF, text, sound or video itself; close, and "save as" for an attached one; a kind it cannot show has only the words and the buttons; on a phone it fills the screen |
+| PDF on a phone, a protected one anywhere | `.pdf`, `.pdf-page`, `.pdf-lock` | pages under each other on `--paper`, white in both themes; a tap enlarges at that point; the password is asked in the middle: a lock, one line, and the field with an arrow in it |
 | Right-click menu | `.context-menu` | icon, words, key |
 | Format bar | `.format-bar` | over text selected with the mouse, wherever the button is let go; never over the sidebar |
 | Assistant's window | `.ask-window` | bottom right over the panel, not a dialog, so the note stays usable; name, where the question goes, larger, close; its top left corner pulls it larger. The answers have plain icons: replace the selection, insert, new note, copy |

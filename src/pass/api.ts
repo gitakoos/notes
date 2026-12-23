@@ -47,8 +47,21 @@ export const readAccount = async (): Promise<Account> => (inApp() ? parseAccount
 /** Ends the sign-in that waits for the browser; `signIn` then gives false. */
 export const giveUpSignIn = (): Promise<void> => invoke("pass_login_give_up");
 
-/** The web sign-in; false when it was given up or refused. */
-export const signIn = async (): Promise<boolean> => (inApp() ? invoke<boolean>("pass_login") : true);
+/** Why a sign-in failed: the first line only says that it did, the reason stands in the last one. */
+export function signInFailure(complaint: string): Error {
+  const error = failure(complaint);
+  if (error instanceof OfflineError) return error;
+  const reason = complaint.replace(ANSI, "").trim().split(/\r?\n/).at(-1)?.replace(/^\s*(?:\d+:|Error:)\s*/, "");
+  return new Error(reason || error.message, { cause: error.cause });
+}
+
+/** The web sign-in; false when it was given up. */
+export async function signIn(): Promise<boolean> {
+  if (!inApp()) return true;
+  return invoke<boolean>("pass_login").catch((error: unknown) => {
+    throw typeof error === "string" ? signInFailure(error) : error;
+  });
+}
 
 export async function signOut(): Promise<void> {
   if (inApp()) await run("pass_logout");
@@ -138,6 +151,15 @@ export async function attachFile(shareId: string, itemId: string, fileId: number
 
 /** The bytes of a file the user chose or dropped, for a question. */
 export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_picked_file", { fileId })) : demo.readPicked(fileId));
+
+/** A file another app asked PassNotes to open, once. */
+export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("take_opened_file") : null);
+
+/** The bytes of a chosen file, to show it. */
+export const readOpened = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_opened_file", { fileId })) : demo.readPicked(fileId));
+
+/** A chosen file is not shown any more; Android made a copy of it, which goes now. */
+export const closeOpened = async (fileId: number): Promise<void> => (inApp() ? invoke("close_opened_file", { fileId }) : undefined);
 
 /** Files from outside held over the window or dropped on it, in the window's pixels. */
 export interface FileDrag {

@@ -10,13 +10,13 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.PersistableBundle
-import android.os.Process
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.webkit.MimeTypeMap
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.core.view.WindowCompat
 import app.tauri.annotation.ActivityCallback
@@ -27,6 +27,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
+import java.io.IOException
 import java.security.KeyStore
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -44,14 +45,15 @@ private const val KEY_BYTES = 32
 private const val SECRET_LABEL = "PassNotes"
 /** Where `phone.rs` lets the CLI keep its session. */
 private const val CLI_FOLDER = "pass"
-private const val SIGNAL_CONTINUE = 18
-private const val SIGNAL_STOP = 19
+private const val MAX_STEM_CHARS = 100
+/** What can be the ending of a file's name; a date or a number after a dot is not one. */
+private val ENDING = Regex("[A-Za-z][A-Za-z0-9]{0,9}")
+private const val MAX_OPENED_BYTES = 100_000_000L
 private const val SIGN_IN_HOST = "account.proton.me"
 
 @InvokeArg
 class SignInArgs {
   lateinit var url: String
-  var waiting: Int = 0
 }
 
 @InvokeArg
@@ -63,6 +65,11 @@ class PlaceArgs {
 class SaveArgs {
   lateinit var from: String
   lateinit var place: String
+}
+
+@InvokeArg
+class CopyArgs {
+  lateinit var file: String
 }
 
 @InvokeArg
@@ -112,32 +119,20 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
-  /** The CLI that waits for the browser. Android cuts the network of an app in the background, and the CLI gives up after a few failed tries, so it rests until the app is back. */
-  @Volatile private var waiting: Int? = null
-
-  override fun onStop() {
-    waiting?.let { Process.sendSignal(it, SIGNAL_STOP) }
-  }
-
-  override fun onResume() {
-    waiting?.let { Process.sendSignal(it, SIGNAL_CONTINUE) }
-  }
-
   @Command
   fun signInOver(invoke: Invoke) {
-    waiting = null
+    activity.stopService(Intent(activity, SignInService::class.java))
     invoke.resolve()
   }
 
   @Command
   fun openSignIn(invoke: Invoke) {
-    val args = invoke.parseArgs(SignInArgs::class.java)
-    val page = Uri.parse(args.url)
+    val page = Uri.parse(invoke.parseArgs(SignInArgs::class.java).url)
     if (page.scheme != "https" || page.host != SIGN_IN_HOST) return invoke.reject("not a sign-in page")
-    val inTab = Intent(Intent.ACTION_VIEW, page).putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
     try {
-      activity.startActivity(inTab)
-      waiting = args.waiting
+      activity.startService(Intent(activity, SignInService::class.java))
+      // (a full tab in the browser's own task stays while the user looks up a password or a code in another app)
+      activity.startActivity(Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       invoke.resolve()
     } catch (_: ActivityNotFoundException) {
       invoke.reject("no browser")
@@ -153,12 +148,34 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @ActivityCallback
   fun filePicked(invoke: Invoke, result: ActivityResult) {
     val uri = result.data?.data ?: return invoke.resolve(value(null))
-    answer(invoke) {
-      val folder = File(pickedFolder, System.nanoTime().toString()).apply { mkdirs() }
-      val file = File(folder, fileName(uri))
-      activity.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
-      value(file.path)
-    }
+    answer(invoke) { value(copyOf(uri, Long.MAX_VALUE).path) }
+  }
+
+  /** What another app asked to open here, until the page takes it. */
+  @Volatile private var opened: Uri? = null
+
+  override fun load(webView: WebView) = noteOpened(activity.intent)
+
+  override fun onNewIntent(intent: Intent) = noteOpened(intent)
+
+  private fun noteOpened(intent: Intent?) {
+    if (intent?.action != Intent.ACTION_VIEW || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+    intent.data?.takeIf { it.scheme == "content" }?.let { opened = it }
+  }
+
+  @Command
+  fun takeOpened(invoke: Invoke) {
+    val uri = opened ?: return invoke.resolve(value(null))
+    opened = null
+    activity.intent = Intent(Intent.ACTION_MAIN)
+    answer(invoke) { value(copyOf(uri, MAX_OPENED_BYTES).path) }
+  }
+
+  @Command
+  fun dropCopy(invoke: Invoke) {
+    val file = File(invoke.parseArgs(CopyArgs::class.java).file)
+    if (file.parentFile?.parentFile == pickedFolder) file.parentFile?.deleteRecursively()
+    invoke.resolve()
   }
 
   @Command
@@ -245,10 +262,41 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
   }
 
+  private fun copyOf(uri: Uri, limit: Long): File {
+    val folder = File(pickedFolder, System.nanoTime().toString()).apply { mkdirs() }
+    val file = File(folder, fileName(uri))
+    try {
+      (activity.contentResolver.openInputStream(uri) ?: throw IOException("the file cannot be read")).use { input ->
+        file.outputStream().use { output ->
+          val piece = ByteArray(1 shl 16)
+          var size = 0L
+          while (true) {
+            val count = input.read(piece)
+            if (count < 0) break
+            size += count
+            if (size > limit) throw IOException("the file is too big to show")
+            output.write(piece, 0, count)
+          }
+        }
+      }
+    } catch (error: Exception) {
+      folder.deleteRecursively()
+      throw error
+    }
+    return file
+  }
+
+  /** The name the other app gives the file; one without an ending gets it from its type. */
   private fun fileName(uri: Uri): String {
     val given = activity.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-    val clean = given.orEmpty().replace(Regex("[/\\p{Cntrl}]"), "_").take(120)
-    return if (clean.isBlank() || clean.all { it == '.' }) "file" else clean
+    val clean = given.orEmpty().replace(Regex("[/\\p{Cntrl}]"), "_")
+    val types = MimeTypeMap.getSingleton()
+    val last = clean.substringAfterLast('.', "")
+    val own = last.takeIf { types.hasExtension(it.lowercase()) || it.matches(ENDING) }
+    val ending = own ?: types.getExtensionFromMimeType(activity.contentResolver.getType(uri))
+    val stem = (if (own == null) clean else clean.dropLast(own.length + 1)).take(MAX_STEM_CHARS)
+    val whole = if (ending == null) stem else "$stem.$ending"
+    return if (whole.isBlank() || whole.all { it == '.' }) "file" else whole
   }
 
   private val keysFile get() = File(activity.noBackupFilesDir, "keys.bin")

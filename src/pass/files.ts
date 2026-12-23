@@ -10,10 +10,10 @@ export interface Shown {
 const MIMES: Record<Exclude<FileKind, "text">, Record<string, string>> = {
   image: { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif", ico: "image/x-icon", svg: "image/svg+xml" },
   pdf: { pdf: "application/pdf" },
-  audio: { mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", m4a: "audio/mp4" },
-  video: { mp4: "video/mp4", webm: "video/webm", mov: "video/mp4" },
+  audio: { mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac", opus: "audio/ogg" },
+  video: { mp4: "video/mp4", webm: "video/webm", mov: "video/mp4", m4v: "video/mp4", "3gp": "video/3gpp" },
 };
-const TEXTS = new Set("txt md csv tsv log json xml yml yaml toml ini conf cfg env html css js ts py rs go java c h cpp sh bat ps1 sql srt vtt pem crt pub asc".split(" "));
+const TEXTS = new Set("txt md csv tsv log json xml yml yaml toml ini conf cfg env html css js ts py rs go java c h cpp sh bat ps1 sql srt vtt ics vcf kt pem crt pub asc".split(" "));
 
 const splitName = (name: string): { stem: string; extension: string } => {
   const dot = name.lastIndexOf(".");
@@ -29,6 +29,15 @@ export function shownAs(name: string): Shown | null {
     if (mime) return { kind, mime };
   }
   return null;
+}
+
+/** The ends of a PDF, where it says whether it is encrypted. */
+const PDF_END_BYTES = 65_536;
+
+/** Whether a PDF is protected, with or without a password to open it. */
+export function isProtected(pdf: Uint8Array): boolean {
+  const latin = new TextDecoder("latin1");
+  return [pdf.subarray(0, PDF_END_BYTES), pdf.subarray(-PDF_END_BYTES)].some((end) => latin.decode(end).includes("/Encrypt"));
 }
 
 /** How long the part of a file name is that a new name replaces. */

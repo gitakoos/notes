@@ -1819,6 +1819,75 @@ button.crumb:hover {
   border: none;
 }
 
+.pdf {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.pdf:has(.pdf-page) {
+  cursor: zoom-in;
+}
+
+.pdf.is-full {
+  width: var(--pdf-enlarged);
+  cursor: zoom-out;
+}
+
+.pdf-page {
+  background: var(--paper);
+}
+
+.pdf-page canvas {
+  display: block;
+  width: 100%;
+}
+
+.pdf:has(.pdf-lock) {
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+}
+
+.pdf-lock {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  width: min(var(--pdf-lock), calc(100% - 2 * var(--space-4)));
+  text-align: center;
+}
+
+.pdf-lock > .icon {
+  --icon: var(--pdf-lock-icon);
+  color: var(--fg-dim);
+}
+
+.pdf-lock > .icon svg {
+  stroke-width: 1.25;
+}
+
+.pdf-lock .hint {
+  min-height: var(--leading-ui);
+}
+
+.pdf-key {
+  position: relative;
+  width: 100%;
+}
+
+.pdf-key .field-input {
+  width: 100%;
+  padding-right: var(--control);
+}
+
+.pdf-key .icon-button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--control);
+  height: var(--control);
+}
+
 .viewer-text {
   margin: 0;
   padding: var(--space-4);
@@ -2073,6 +2142,26 @@ button.crumb:hover {
   .dialog-body {
     padding: var(--space-4);
     overflow-y: auto;
+  }
+
+  .dialog-file {
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  .dialog-file .dialog-body {
+    height: 100%;
+    padding: var(--space-3);
+  }
+
+  .dialog-file .viewer {
+    flex: 1;
+    height: auto;
+    min-height: 0;
   }
 
   .palette {

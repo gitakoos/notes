@@ -68,7 +68,7 @@ export function fieldCard(field: ExtraField, actions: Actions): HTMLElement {
 export function filesCard(note: Note, files: Files | undefined, actions: Actions): HTMLElement {
   const row = (file: Attachment): HTMLElement =>
     el("li", "file-row", [
-      button("file-name", file.name, () => openFile(actions, note, file)),
+      button("file-name", file.name, () => openFile({ name: file.name, size: file.size, read: () => actions.readFile(note, file), save: () => actions.saveFile(note, file) })),
       el("span", "file-size", [formatSize(file.size)]),
       iconButton(TEXT.saveAs, ICONS.download, () => actions.saveFile(note, file)),
     ]);

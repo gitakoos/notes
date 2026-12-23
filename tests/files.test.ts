@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeText, renamedFile, shownAs, stemLength } from "../src/pass/files";
+import { decodeText, isProtected, renamedFile, shownAs, stemLength } from "../src/pass/files";
 
 describe("shownAs", () => {
   it("knows a picture, a document and a text by the end of the name", () => {
@@ -56,5 +56,21 @@ describe("decodeText", () => {
 
   it("reads UTF-16 with its mark", () => {
     expect(decodeText(new Uint8Array([0xff, 0xfe, 0x71, 0x01]))).toBe("ű");
+  });
+});
+
+describe("isProtected", () => {
+  const pdf = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+  it("finds the encryption at the end of a long PDF", () => {
+    expect(isProtected(pdf(`%PDF-1.7${" ".repeat(200_000)}trailer << /Encrypt 5 0 R >>`))).toBe(true);
+  });
+
+  it("finds it at the start, where a PDF made for the web has it", () => {
+    expect(isProtected(pdf(`%PDF-1.7 << /Encrypt 5 0 R >>${" ".repeat(200_000)}%%EOF`))).toBe(true);
+  });
+
+  it("lets an open PDF be", () => {
+    expect(isProtected(pdf("%PDF-1.7 trailer << /Root 1 0 R >>"))).toBe(false);
   });
 });

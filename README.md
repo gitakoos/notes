@@ -58,4 +58,4 @@ npm run tauri build
 
 ## License
 
-[GPL-3.0](LICENSE). The icons are from [Lucide](https://lucide.dev), under the ISC license.
+[GPL-3.0](LICENSE). The icons are from [Lucide](https://lucide.dev), under the ISC license. PDFs are drawn with [pdf.js](https://mozilla.github.io/pdf.js/), under the Apache 2.0 license.
