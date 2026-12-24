@@ -22,7 +22,8 @@ android {
         applicationId = "eu.akoos.notes"
         minSdk = 26
         targetSdk = 37
-        versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
+        // the test builds before 0.1.0 went up to 9000, and Android never installs a lower one over them
+        versionCode = 10000 + tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
     signingConfigs {

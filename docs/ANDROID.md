@@ -34,7 +34,8 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 You need the Android SDK with NDK 28, a JDK 21, and the Rust target `aarch64-linux-android` (`x86_64-linux-android` for an emulator).
 
 1. Get [pass-cli](https://github.com/protonpass/pass-cli) 2.8.1 (commit `cf3395e8`). Its workspace names a member that is not in the repository, `pass-uniffi-bindgen`: take those lines out of `Cargo.toml`. Nothing else is changed.
-2. Build it with the NDK's clang for API 26: `cargo build --release --target aarch64-linux-android -p pass-cli`. It needs OpenSSL for the same target. The build makes its own where Perl and make work; on Windows a static OpenSSL 3.6 was built first and given with `OPENSSL_NO_VENDOR=1`, `OPENSSL_STATIC=1` and `OPENSSL_DIR`.
+2. Build it with the NDK's clang for API 26: `cargo build --release --target aarch64-linux-android -p pass-cli`. It needs OpenSSL for the same target. The build makes its own where Perl and make work; on Windows a static OpenSSL 3.6 was built first and given with `OPENSSL_NO_VENDOR=1`, `OPENSSL_STATIC=1` and `OPENSSL_DIR`. Configure OpenSSL with `--prefix=/usr/local`, or the folder of the build gets into the program.
 3. Copy it, stripped, to `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libpasscli.so` (`x86_64/` for an emulator). It is not in the repository.
 4. For a signed APK put `keystore.properties` in `src-tauri/gen/android` with `storeFile`, `keyAlias` and `password`. An app can only be updated by an APK signed with the same key.
-5. `npm run tauri android build -- --apk --target aarch64 --split-per-abi`.
+5. After a new version of `pass-cli` run `npm run licences -- <folder of its source>`, so that the list in the settings has its parts too.
+6. `npm run tauri android build -- --apk --target aarch64 --split-per-abi`.

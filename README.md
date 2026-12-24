@@ -1,34 +1,41 @@
 # Notes
 
-An app for Windows, Linux and Android for the notes in your Proton Pass account. You pick a vault, write in its folders and search all of it. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
+An app for Windows, Linux and Android for the notes in your Proton Pass account. You write in your vaults and folders and search all of them. Your notes stay in Proton Pass, so you also see them in Proton's own apps.
 
 Notes is not made by Proton. It works through Proton's official command line tool, `pass-cli`.
 
 ![A note with a hidden value, a one-time code and an attached file](docs/images/note.png)
 
+<p align="center">
+  <img src="site/public/shots/vaults-dark.webp" width="260" alt="The first page on a phone: the last notes and the vaults">
+  <img src="site/public/shots/phone-dark.webp" width="260" alt="A note open on a phone">
+</p>
+
 ## Install
 
-1. You need Windows 10 or 11 and a Proton account.
-2. Download `Notes_*_x64-setup.exe` from the [releases](../../releases) and run it. It installs for your Windows account only, without administrator rights. It is not signed, so Windows may warn about an unknown publisher.
-3. Start Notes, sign in to Proton in your browser and choose a vault.
-
-`pass-cli` is in the installer. If you have your own in `%LOCALAPPDATA%\Programs\ProtonPass`, Notes uses that one; it needs version 2.7 or newer.
+You need a Proton account. Download the file for your system from the [latest release](../../releases/latest), start Notes and sign in to Proton in your browser. `pass-cli` is in every package, there is nothing else to install. Notes does not update itself: a new version is installed over the old one.
 
 The app is in English and Hungarian. You can change the language in the settings.
 
+### Windows
+
+Windows 10 or 11, 64-bit. Run `Notes_*_x64-setup.exe`. It installs for your Windows account only, without administrator rights. It is not signed, so Windows may warn about an unknown publisher.
+
+If you have your own `pass-cli` in `%LOCALAPPDATA%\Programs\ProtonPass`, Notes uses that one; it needs version 2.7 or newer.
+
 ### Linux
 
-A Flatpak for 64-bit Intel and AMD computers. Download the `.flatpak` file from the [releases](../../releases) and install it:
+A Flatpak for 64-bit Intel and AMD computers:
 
 ```sh
 flatpak install --user Notes-*-x86_64.flatpak
 ```
 
-`pass-cli` is in the package. You need a keyring, such as GNOME Keyring or KWallet; most desktops have one. [docs/LINUX.md](docs/LINUX.md) says how it works and how to build it.
+You need a keyring, such as GNOME Keyring or KWallet; most desktops have one. [docs/LINUX.md](docs/LINUX.md) says how it works and how to build it.
 
 ### Android
 
-Android 8 or newer. Download the APK from the [releases](../../releases), open it and allow the installation. `pass-cli` is in the app, there is nothing else to install. [docs/ANDROID.md](docs/ANDROID.md) says how it works and how to build it.
+Android 8 or newer, 64-bit ARM. Open `Notes-*-arm64.apk` and allow the installation. [docs/ANDROID.md](docs/ANDROID.md) says how it works and how to build it.
 
 It has a widget for the home screen: search, and today's note in the vault and folder you choose.
 
@@ -68,6 +75,10 @@ The last one makes `src-tauri\target\release\notes.exe`, which runs without an i
 `npm run dev` opens the page alone in a browser with sample data, without Proton. The checks are `npm run typecheck`, `npm test`, and `cargo test --lib` in `src-tauri`.
 
 The website is in `site/`: `npm run site:dev` shows it, `npm run site:build` builds it. It takes its colours and the version from the app.
+
+## Problems
+
+Open an [issue](../../issues) and say which system and version you have. Leave out the text of your notes. A security problem should not be public: report it under Security, with "Report a vulnerability".
 
 ## License
 
