@@ -1,18 +1,12 @@
 /**
  * Writes src/licences.json: everything that is part of the app on some system, with its licence and the text of it.
  * Run it after a change of the dependencies: `npm run licences`. It needs every crate on the disk: `cargo fetch` in src-tauri.
+ * After a new version of pass-cli: `npm run licences -- <folder of its source>`, fetched too. Without it the parts of pass-cli stay as they are.
  */
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-
-interface Part {
-  name: string;
-  version: string;
-  licence: string;
-  /** The places of its texts in `texts`. */
-  texts: number[];
-}
+import type { Licences, Part } from "../src/licences.ts";
 
 interface CargoPackage {
   id: string;
@@ -26,7 +20,7 @@ interface CargoPackage {
 
 interface Metadata {
   packages: CargoPackage[];
-  resolve: { root: string; nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[] };
+  resolve: { root: string | null; nodes: { id: string; deps: { pkg: string; dep_kinds: { kind: string | null }[] }[] }[] };
 }
 
 const SYSTEMS = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu", "aarch64-linux-android"];
@@ -70,9 +64,10 @@ function textsOf(folder: string, licence: string): string[] {
   return (own.length ? own : files).map((name) => readFileSync(join(folder, name), "utf8"));
 }
 
-function add(name: string, version: string, licence: string, found: string[], authors: string): void {
+function add(name: string, version: string, licence: string, found: string[], authors: string, within?: string): void {
+  if (within && parts.has(`${name} ${version}`)) return;
   if (!found.length) bare.set(`${name} ${version}`, authors);
-  parts.set(`${name} ${version}`, { name, version, licence, texts: [...new Set(found.map(keep))] });
+  parts.set(`${name} ${version}`, { name, version, licence, texts: [...new Set(found.map(keep))], ...(within && { within }) });
 }
 
 /** A package without the text gets the one of another package under the same licence, with its own authors. */
@@ -86,10 +81,11 @@ function lendText(key: string, authors: string): void {
 }
 
 /** Only what is linked into the program: not what builds it, and no macros. */
-function addCrates(system: string): void {
-  const out = execFileSync("cargo", ["metadata", "--offline", "--locked", "--format-version", "1", "--manifest-path", "src-tauri/Cargo.toml", "--filter-platform", system], { encoding: "utf8", maxBuffer: 1 << 28 });
+function addCrates(system: string, project = "src-tauri", within?: string): void {
+  const out = execFileSync("cargo", ["metadata", "--offline", "--locked", "--format-version", "1", "--filter-platform", system], { cwd: project, encoding: "utf8", maxBuffer: 1 << 28 });
   const { packages, resolve } = JSON.parse(out) as Metadata;
   const byId = new Map(packages.map((one) => [one.id, one]));
+  const root = resolve.root ?? packages.find(({ name }) => name === within)!.id;
   const nodes = new Map(resolve.nodes.map((node) => [node.id, node]));
   const seen = new Set<string>();
   const walk = (id: string): void => {
@@ -97,10 +93,18 @@ function addCrates(system: string): void {
     seen.add(id);
     const one = byId.get(id)!;
     if (one.targets.some(({ kind }) => kind.includes("proc-macro"))) return;
-    if (id !== resolve.root) add(one.name, one.version, one.license ?? "?", textsOf(dirname(one.manifest_path), one.license ?? ""), one.authors.join(", "));
+    // (Proton's own crates name no licence: they stand under the one of pass-cli)
+    if (id !== root && (one.license || !within)) add(one.name, one.version, one.license ?? "?", textsOf(dirname(one.manifest_path), one.license ?? ""), one.authors.join(", "), within);
     for (const { pkg, dep_kinds } of nodes.get(id)!.deps) if (dep_kinds.some(({ kind }) => kind === null)) walk(pkg);
   };
-  walk(resolve.root);
+  walk(root);
+}
+
+/** Only the one for Android is built for this app, the others are Proton's own files. */
+function addPassCli(source: string | undefined): void {
+  if (source) return addCrates("aarch64-linux-android", source, "pass-cli");
+  const old = JSON.parse(readFileSync("src/licences.json", "utf8")) as Licences;
+  for (const { name, version, licence, texts: places, within } of old.parts) if (within) add(name, version, licence, places.map((at) => old.texts[at]!), "", within);
 }
 
 function addNpm(): void {
@@ -111,8 +115,9 @@ function addNpm(): void {
 }
 
 for (const { name, version, licence, text } of PACKED) add(name, version, licence, [readFileSync(text, "utf8")], "");
-SYSTEMS.forEach(addCrates);
+SYSTEMS.forEach((system) => addCrates(system));
 addNpm();
+addPassCli(process.argv[2]);
 for (const [key, authors] of bare) lendText(key, authors);
 const apache = texts.findIndex((text) => /^\s*Apache License\s+Version 2\.0/.test(text));
 for (const name of APACHE) parts.set(name, { name, version: "", licence: "Apache-2.0", texts: [apache] });

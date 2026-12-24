@@ -5,6 +5,8 @@ export interface Part {
   licence: string;
   /** The places of its texts in `texts`. */
   texts: number[];
+  /** The program it is a part of, when that is not the app itself. */
+  within?: string;
 }
 
 /** What `scripts/licences.ts` writes; `own` is the text of this app's licence. */

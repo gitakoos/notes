@@ -36,7 +36,7 @@ describe("licences.json", () => {
   const inNpm = new Set(Object.entries(lock.packages as Record<string, { version?: string }>).map(([folder, { version }]) => `${folder.split("node_modules/").at(-1)} ${version}`));
 
   it("has only versions that are still in the lock files", () => {
-    const old = licences.parts.filter(({ version }) => version).map(({ name, version }) => `${name} ${version}`).filter((key) => !inCrates.has(key) && !inNpm.has(key));
+    const old = (licences.parts as Part[]).filter(({ version, within }) => version && !within).map(({ name, version }) => `${name} ${version}`).filter((key) => !inCrates.has(key) && !inNpm.has(key));
     expect(old).toEqual([]);
   });
 
