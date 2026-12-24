@@ -99,7 +99,7 @@ export function nextLineSign(line: string): { sign: string; ends: boolean } {
 
 /** Moves a selection that covers the whole content of a mark, with or without its hidden signs, onto that content. */
 export function snapToMarks(src: string, start: number, end: number): [number, number] {
-  const lineStart = src.lastIndexOf("\n", start - 1) + 1;
+  const lineStart = src.slice(0, start).lastIndexOf("\n") + 1;
   const lineEnd = src.indexOf("\n", start);
   for (const mark of parseMarks(src, lineStart, lineEnd === -1 ? src.length : lineEnd)) {
     if (start >= mark.from && start <= mark.innerFrom && end >= mark.innerTo && end <= mark.to) [start, end] = [mark.innerFrom, mark.innerTo];
@@ -123,7 +123,7 @@ const WRAP: Record<MarkKind, [string, string]> = {
 };
 
 function lineBounds(text: string, start: number, end: number): [number, number] {
-  const from = text.lastIndexOf("\n", start - 1) + 1;
+  const from = text.slice(0, start).lastIndexOf("\n") + 1;
   const stop = text.indexOf("\n", Math.max(end, start));
   return [from, stop === -1 ? text.length : stop];
 }
@@ -181,6 +181,65 @@ export function toggleFormat(text: string, start: number, end: number, format: F
   const all = lines.every((l) => l.startsWith(prefix));
   const next = lines.map((l) => (all ? l.slice(prefix.length) : prefix + l)).join("\n");
   return { text: text.slice(0, from) + next + text.slice(stop), start: from, end: from + next.length };
+}
+
+/** The word a place in a text is in or beside. */
+function wordAt(text: string, at: number): [number, number] {
+  const before = /[\p{L}\p{N}_]*$/u.exec(text.slice(0, at))![0].length;
+  const after = /^[\p{L}\p{N}_]*/u.exec(text.slice(at))![0].length;
+  return [at - before, at + after];
+}
+
+/** Gives a line the sign of a list or a quote, in the place of another sign it has, or takes the same one off. */
+function signLine(text: string, at: number, line: Line, format: "list" | "quote"): Edit {
+  const words = text.slice(line.from, line.to);
+  const item = LIST_ITEM.exec(words);
+  const old = item?.[0] ?? QUOTE.exec(words)?.[0] ?? "";
+  const has = format === "list" ? item !== null && !/\d/.test(item[2]!) : !item && old !== "";
+  const start = line.from + (format === "list" ? (item?.[1]!.length ?? 0) : 0);
+  const end = line.from + old.length;
+  const sign = has ? "" : format === "list" ? "- " : "> ";
+  const next = start + sign.length + Math.max(0, at - end);
+  return { text: text.slice(0, start) + sign + text.slice(end), start: next, end: next };
+}
+
+/** Puts a line in a code block, or takes away the fences of the one it is in. */
+function toggleCodeAt(text: string, at: number, lines: readonly Line[], line: Line): Edit {
+  if (line.kind !== "code" && line.kind !== "fence") {
+    const next = at + "```\n".length;
+    return { text: `${text.slice(0, line.from)}\`\`\`\n${text.slice(line.from, line.to)}\n\`\`\`${text.slice(line.to)}`, start: next, end: next };
+  }
+  const fences = lines.filter(({ kind }) => kind === "fence");
+  const before = fences.filter((fence) => fence.from <= line.from).length;
+  const opening = before - (before % 2 || 2);
+  const [first, last] = [fences[opening]!, fences[opening + 1]];
+  const inside = text.slice(Math.min(first.to + 1, text.length), last ? Math.max(first.to + 1, last.from - 1) : text.length);
+  const next = first.from + Math.min(inside.length, Math.max(0, at - first.to - 1));
+  return { text: text.slice(0, first.from) + inside + (last ? text.slice(last.to) : ""), start: next, end: next };
+}
+
+/** Whether a mark was just opened at a place and has nothing in it yet. */
+function isOpenedAt(text: string, at: number, open: string, close: string): boolean {
+  if (text.slice(at - open.length, at) !== open || !text.startsWith(close, at)) return false;
+  return open !== "*" || /\**$/.exec(text.slice(0, at))![0].length % 2 === 1;
+}
+
+/** Applies a mark where nothing is selected: to the word at the cursor, to its line, or opened there for what is typed next. The cursor stays at what it was in. */
+export function formatAtCursor(text: string, cursor: number, format: Format): Edit {
+  const lines = parseLines(text);
+  const line = lines.find(({ to }) => cursor <= to)!;
+  if (format === "quote" || format === "list") return signLine(text, cursor, line, format);
+  if (format === "codeblock") return toggleCodeAt(text, cursor, lines, line);
+  if (line.kind === "code" || line.kind === "fence") return { text, start: cursor, end: cursor };
+  const at = Math.max(cursor, line.contentFrom);
+  const [open, close] = WRAP[format];
+  const around = parseMarks(text, line.contentFrom, line.to).find((mark) => mark.kind === format && mark.innerFrom <= at && at <= mark.innerTo);
+  if (around || isOpenedAt(text, at, open, close)) {
+    const [innerFrom, innerTo] = around ? [around.innerFrom, around.innerTo] : [at, at];
+    return { text: text.slice(0, innerFrom - open.length) + text.slice(innerFrom, innerTo) + text.slice(innerTo + close.length), start: at - open.length, end: at - open.length };
+  }
+  const [start, end] = wordAt(text, at);
+  return { text: text.slice(0, start) + open + text.slice(start, end) + close + text.slice(end), start: at + open.length, end: at + open.length };
 }
 
 /** The text of a note without its marks. */

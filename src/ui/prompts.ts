@@ -28,6 +28,13 @@ export function trashNote(actions: Actions, note: Note): void {
   else ask({ title: `${TEXT.trash}: ${note.title || TEXT.untitled}`, text, action: TEXT.trash, isDanger: true, run: async () => actions.trash([note.id], lossy) });
 }
 
+/** Asks, then trashes the selected notes. */
+export function trashSelected(actions: Actions, notes: readonly Note[]): void {
+  const lost = notes.filter(isLostByTrash).length;
+  const text = lost ? `${TEXT.trashSelectedAsk} ${TEXT.lostByTrash}: ${lost}` : TEXT.trashSelectedAsk;
+  ask({ title: `${TEXT.trash} (${notes.length})`, text, action: TEXT.trash, isDanger: true, run: async () => actions.trash(notes.map((note) => note.id)) });
+}
+
 /** Asks, then deletes an empty folder; one with something in it is refused without a question. */
 function deleteFolder(actions: Actions, { id, name }: Folder, { notes, folders }: VaultContent): void {
   const isEmpty = !notes.some((note) => note.folderId === id) && !folders.some((folder) => folder.parentId === id);

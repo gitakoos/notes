@@ -12,7 +12,7 @@ const shots: Shot[] = [
   { name: "phone", ...PHONE, title: "On your phone", text: "The same notes on Android, on a layout made for a small screen." },
   { name: "search", ...WINDOW, title: "Search", text: "One field for every vault. You see the line that has the word." },
   { name: "widget", width: 1080, height: 500, title: "Widget", text: "Search, or open today's note, from the home screen. You choose the vault and folder it goes to." },
-  { name: "vaults", ...PHONE, title: "Your vaults", text: "Pick one and write. New vaults and folders are made right there." },
+  { name: "vaults", ...PHONE, title: "Where you left off", text: "The notes you had last, then your vaults. One button starts a new note." },
 ];
 
 const features: [name: string, detail: string][] = [

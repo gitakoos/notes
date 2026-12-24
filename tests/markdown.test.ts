@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextLineSign, parseLines, parseMarks, plainText, snapToMarks, toggleFormat } from "../src/pass/markdown";
+import { formatAtCursor, nextLineSign, parseLines, parseMarks, plainText, snapToMarks, toggleFormat } from "../src/pass/markdown";
 
 const marks = (text: string) => parseMarks(text, 0, text.length);
 
@@ -148,6 +148,75 @@ describe("toggleFormat on words and lines", () => {
 
   it("does nothing for a selection of spaces", () => {
     expect(toggleFormat("a   b", 1, 3, "bold").text).toBe("a   b");
+  });
+});
+
+describe("formatAtCursor", () => {
+  it("marks the word the cursor is in and leaves the cursor in it", () => {
+    expect(formatAtCursor("egy fontos szó", 6, "bold")).toEqual({ text: "egy **fontos** szó", start: 8, end: 8 });
+  });
+
+  it("takes the mark off the word the cursor is in", () => {
+    expect(formatAtCursor("egy **fontos** szó", 8, "bold")).toEqual({ text: "egy fontos szó", start: 6, end: 6 });
+  });
+
+  it("opens a mark for what is typed next", () => {
+    expect(formatAtCursor("egy ", 4, "mark")).toEqual({ text: "egy ====", start: 6, end: 6 });
+  });
+
+  it("closes a mark that is still empty", () => {
+    expect(formatAtCursor("egy ====", 6, "mark")).toEqual({ text: "egy ", start: 4, end: 4 });
+  });
+
+  it("makes a list of the line and back", () => {
+    expect(formatAtCursor("a\ntej\nb", 4, "list")).toEqual({ text: "a\n- tej\nb", start: 6, end: 6 });
+    expect(formatAtCursor("a\n- tej\nb", 6, "list")).toEqual({ text: "a\ntej\nb", start: 4, end: 4 });
+  });
+
+  it("starts a list in an empty note", () => {
+    expect(formatAtCursor("", 0, "list")).toEqual({ text: "- ", start: 2, end: 2 });
+  });
+
+  it("keeps the cursor on its line when the sign before it goes", () => {
+    expect(formatAtCursor("a\n> b", 2, "quote")).toEqual({ text: "a\nb", start: 2, end: 2 });
+  });
+
+  it("puts the sign on an empty first line", () => {
+    expect(formatAtCursor("\na", 0, "list")).toEqual({ text: "- \na", start: 2, end: 2 });
+  });
+
+  it("takes the sign off an item that is indented or has a star", () => {
+    expect(formatAtCursor("  - tej", 5, "list")).toEqual({ text: "  tej", start: 3, end: 3 });
+    expect(formatAtCursor("* tej", 5, "list")).toEqual({ text: "tej", start: 3, end: 3 });
+  });
+
+  it("puts a sign in the place of another one", () => {
+    expect(formatAtCursor("1. tej", 6, "list")).toEqual({ text: "- tej", start: 5, end: 5 });
+    expect(formatAtCursor("- tej", 5, "quote")).toEqual({ text: "> tej", start: 5, end: 5 });
+    expect(formatAtCursor("> tej", 5, "list")).toEqual({ text: "- tej", start: 5, end: 5 });
+  });
+
+  it("marks after the sign of a list, not before it", () => {
+    expect(formatAtCursor("- tej", 0, "bold")).toEqual({ text: "- **tej**", start: 4, end: 4 });
+  });
+
+  it("opens italic in an empty bold and closes it again", () => {
+    expect(formatAtCursor("****", 2, "italic")).toEqual({ text: "******", start: 3, end: 3 });
+    expect(formatAtCursor("******", 3, "italic")).toEqual({ text: "****", start: 2, end: 2 });
+  });
+
+  it("leaves the text of a code block without marks", () => {
+    expect(formatAtCursor("```\nls\n```", 5, "bold")).toEqual({ text: "```\nls\n```", start: 5, end: 5 });
+  });
+
+  it("takes the fences of the code block the cursor is in away", () => {
+    expect(formatAtCursor("a\n```\nls\ncd\n```\nb", 10, "codeblock")).toEqual({ text: "a\nls\ncd\nb", start: 6, end: 6 });
+    expect(formatAtCursor("```\n\n```", 4, "codeblock")).toEqual({ text: "", start: 0, end: 0 });
+    expect(formatAtCursor("```\nls", 6, "codeblock")).toEqual({ text: "ls", start: 2, end: 2 });
+  });
+
+  it("puts the line in a code block", () => {
+    expect(formatAtCursor("a\nls\nb", 4, "codeblock")).toEqual({ text: "a\n```\nls\n```\nb", start: 8, end: 8 });
   });
 });
 

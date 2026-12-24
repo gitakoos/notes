@@ -1,4 +1,4 @@
-import { formatDate, formatShortDate } from "../format";
+import { formatAge, formatDate, formatShortDate } from "../format";
 import { ICONS } from "../icons";
 import { plainText } from "../pass/markdown";
 import type { Folder, Note } from "../pass/model";
@@ -6,11 +6,11 @@ import { sortFolders, sortNotes } from "../pass/sort";
 import { childFolders, countNotes, notesIn } from "../pass/tree";
 import { isPhone } from "../phone";
 import { realId } from "../places";
-import { settings } from "../settings";
+import { changeSettings, settings } from "../settings";
 import { isRead, openContent, openPath, openVault, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
-import { button, el, icon } from "./dom";
+import { button, el, emptyPlace, icon, rowGroup } from "./dom";
 import { dragRow, takeDragged } from "./drag";
 import { Limits } from "./limits";
 import { savingDot } from "./marks";
@@ -26,7 +26,30 @@ const NOTES_STEP = 60;
 
 export const skeletonRows = (): HTMLElement[] => Array.from({ length: SKELETON_ROWS }, () => el("div", "skeleton skel-row"));
 
+/** The date a row of a phone shows: the one the list is in order of. */
+const shownDate = (note: Note): string => (settings().noteSort.by === "created" ? note.created : note.modified);
+
+/** A small icon that tells what else a note has. */
+function sign(markup: string, label: string): HTMLElement {
+  const node = icon(markup);
+  node.setAttribute("role", "img");
+  node.setAttribute("aria-label", label);
+  return node;
+}
+
 const preview = (note: Note): string => plainText(note.text.slice(0, PREVIEW_CHARS)).trim().replace(/\s+/g, " ");
+
+/** The rows of the notes in order, those of the same time together under its name; what comes after the last note goes with it. */
+function groupByAge(notes: readonly Note[], rows: readonly HTMLElement[], dateOf: (note: Note) => string): HTMLElement[] {
+  const groups: { name: string; rows: HTMLElement[] }[] = [];
+  rows.forEach((row, at) => {
+    const name = notes[at] && at < rows.length ? formatAge(dateOf(notes[at])) : "";
+    const last = groups.at(-1);
+    if (last && (last.name === name || !row.dataset.id)) last.rows.push(row);
+    else groups.push({ name, rows: [row] });
+  });
+  return groups.map(({ name, rows: inside }) => rowGroup(name || null, inside));
+}
 
 /** What is in the open vault or folder. On a phone the bar above it has its name and tools. */
 export class PlaceView implements NamingList {
@@ -48,7 +71,16 @@ export class PlaceView implements NamingList {
   /** What the bar above the list offers on a phone. */
   menuItems(): MenuItem[] {
     const folderId = this.state?.folderId ?? null;
-    return [{ label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) }, noteSortItem(this.menu, this.redraw)];
+    const { previews } = settings();
+    const showPreviews = (): void => {
+      changeSettings({ previews: !previews });
+      this.redraw();
+    };
+    return [
+      { label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) },
+      noteSortItem(this.menu, this.redraw),
+      { label: previews ? TEXT.hidePreviews : TEXT.showPreviews, icon: ICONS.text, run: showPreviews },
+    ];
   }
 
   render(state: AppState): void {
@@ -67,12 +99,17 @@ export class PlaceView implements NamingList {
     const here = sortNotes(notesIn(notes, folders, state.folderId), noteSort);
     const inside = sortFolders(childFolders(folders, state.folderId), noteSort);
     const count = [inside.length ? `${inside.length} ${inside.length === 1 ? TEXT.oneFolder : TEXT.foldersCounted}` : "", here.length || !inside.length ? `${here.length} ${here.length === 1 ? TEXT.oneNote : TEXT.notesCounted}` : ""].filter(Boolean).join(", ");
-    const rows = [...inside.map((folder) => this.folderRow(folder)), ...this.limits.rows(`${state.vaultId}/${state.folderId}`, here, (note) => this.noteRow(note))];
-    this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [TEXT.noNotes])]));
+    const folderRows = inside.map((folder) => this.folderRow(folder));
+    const noteRows = this.limits.rows(`${state.vaultId}/${state.folderId}`, here, (note) => this.noteRow(note));
     if (isPhone) {
+      const byAge = noteSort.by === "title" ? [rowGroup(null, noteRows)] : groupByAge(here, noteRows, shownDate);
+      const groups = [...(folderRows.length ? [rowGroup(null, folderRows)] : []), ...(noteRows.length ? byAge : [])];
+      this.list.replaceChildren(...(groups.length ? groups : [emptyPlace(ICONS.note, TEXT.noNotes)]));
       this.node.replaceChildren(this.list);
       return;
     }
+    const rows = [...folderRows, ...noteRows];
+    this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [TEXT.noNotes])]));
     this.node.replaceChildren(
       el("div", "page-head", [el("div", "page-name", [title, el("p", "page-count", [count])]), this.sort]),
       el("div", "place-actions", [
@@ -97,18 +134,20 @@ export class PlaceView implements NamingList {
     if (!this.state || !isRead(this.state)) return;
     const parentId = realId(target);
     const input = nameField("", TEXT.folderName, (name) => {
-      row.remove();
+      added.remove();
       if (name) this.actions.createFolder(parentId, name);
       this.redraw();
     });
     const row = el("div", "place-row", [el("div", "place-open", [icon(ICONS.folder), input])]);
-    this.list.prepend(row);
+    const added = isPhone ? rowGroup(null, [row]) : row;
+    this.list.prepend(added);
     startNaming(input);
   }
 
   private folderRow(folder: Folder): HTMLElement {
     const { notes, folders } = openContent(this.state!);
     const open = button("place-open", [icon(ICONS.folder), el("span", "row-title", [folder.name]), savingDot(this.state!.changing.has(folder.id) ? "pending" : folder.local), el("span", "row-meta", [String(countNotes(notes, folders, folder.id))])], () => this.actions.openFolder(folder.id));
+    open.disabled = isPhone && this.state!.selected.size > 0;
     open.dataset.open = "";
     const row = el("div", "place-row", [open]);
     row.dataset.id = folder.id;
@@ -119,8 +158,14 @@ export class PlaceView implements NamingList {
   }
 
   private noteRow(note: Note): HTMLElement {
-    const parts = [icon(ICONS.note), el("span", "row-title", [note.title || TEXT.untitled]), savingDot(note.moving ? "pending" : note.local)];
-    const open = button("place-open", [...parts, settings().previews && el("span", "row-preview", [preview(note)]), el("span", "row-meta", [isPhone ? formatShortDate(note.modified) : formatDate(note.modified)])], () => this.actions.openNote(note.id));
+    const { selected } = this.state!;
+    const isSelecting = isPhone && selected.size > 0;
+    const lead = !isSelecting ? ICONS.note : selected.has(note.id) ? ICONS.select : ICONS.circle;
+    const parts = [icon(lead), el("span", "row-title", [note.title || TEXT.untitled]), savingDot(note.moving ? "pending" : note.local)];
+    const words = settings().previews && (!isPhone || preview(note)) ? el("span", "row-preview", [preview(note)]) : null;
+    const meta = isPhone ? [note.fields.length > 0 && sign(ICONS.secret, TEXT.fields), note.hasFiles && sign(ICONS.file, TEXT.attachments), formatShortDate(shownDate(note))] : [formatDate(note.modified)];
+    const open = button("place-open", [...parts, words, el("span", "row-meta", meta)], () => (isSelecting ? this.select(note.id) : this.actions.openNote(note.id)));
+    if (isSelecting) open.setAttribute("aria-pressed", String(selected.has(note.id)));
     open.dataset.open = "";
     const row = el("div", "place-row", [open]);
     row.dataset.id = note.id;
@@ -129,6 +174,15 @@ export class PlaceView implements NamingList {
       { label: TEXT.rename, icon: ICONS.rename, run: () => this.rename(note.id) },
       { label: TEXT.trash, icon: ICONS.trash, run: () => trashNote(this.actions, note) },
     ];
-    return withTools(row, this.menu, quick, () => noteItems(this.actions, note, openContent(this.state!), this.menu, () => this.rename(note.id)));
+    const items = (): MenuItem[] => noteItems(this.actions, note, openContent(this.state!), this.menu, () => this.rename(note.id));
+    const select = { label: TEXT.select, icon: ICONS.select, run: () => this.select(note.id) };
+    return withTools(row, this.menu, quick, () => (isPhone ? [select, ...items()] : items()));
+  }
+
+  /** Takes a note into the selection, or out of it. */
+  private select(id: string): void {
+    const selected = new Set(this.state!.selected);
+    if (!selected.delete(id)) selected.add(id);
+    this.actions.select([...selected]);
   }
 }

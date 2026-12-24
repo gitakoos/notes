@@ -1,5 +1,6 @@
 import type { Account, Attachment, Folder, Note, Vault, VaultContent } from "./pass/model";
 import { folderPath } from "./pass/tree";
+import { placeName } from "./pass/widget";
 
 export type Phase = "loading" | "login" | "ready" | "error";
 
@@ -102,6 +103,12 @@ export const openPath = (state: AppState): Folder[] => folderPath(openContent(st
 export const isRead = (state: AppState): boolean => state.contents[state.vaultId ?? ""] !== undefined;
 
 export const allNotes = (state: AppState): Note[] => Object.values(state.contents).flatMap((content) => content.notes);
+
+/** Where a note is, as "Home › Flat". */
+export function placeOf(state: AppState, note: Note): string {
+  const vault = state.vaults.find(({ shareId }) => shareId === note.shareId);
+  return vault ? placeName(vault, state.contents[note.shareId]?.folders ?? [], note.folderId) : "";
+}
 
 /** The notes to go on with: the ones opened last, then the ones changed last. */
 export function lastNotes(state: AppState, limit: number): Note[] {

@@ -1,4 +1,4 @@
-type Child = Node | string | null | false;
+export type Child = Node | string | null | false;
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", children: Child[] = []): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -33,6 +33,12 @@ export function iconButton(label: string, markup: string, onClick: (event: Mouse
   node.setAttribute("aria-label", label);
   return node;
 }
+
+/** Rows that belong together, with a small name over them; on a phone they stand on one surface. */
+export const rowGroup = (name: string | null, rows: Child[]): HTMLElement => el("section", "group", [name && el("h2", "group-name", [name]), el("div", "group-rows", rows)]);
+
+/** A place with nothing in it. */
+export const emptyPlace = (markup: string, words: string): HTMLElement => el("div", "empty", [el("div", "welcome-mark", [icon(markup)]), el("p", "hint", [words])]);
 
 /** Keeps a phone's keyboard from changing a word that is looked for. */
 export function takeWordsAsTyped(input: HTMLInputElement): void {

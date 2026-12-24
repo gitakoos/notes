@@ -33,14 +33,17 @@
 
 ## On a phone
 
-- One column with a bar at the bottom: search, new note, today's note, the assistant when it is on, and the account with refresh, settings and sign-out.
-- In a vault or a folder the bar at the top has its name, and "…" beside it a new folder and the order of the list. The vault page has a new vault, the order, and showing or hiding the empty vaults there.
+- The first page has the four notes opened or changed last, then the vaults. The bar at the bottom has this page, the search, today's note, the assistant when it is on, and the account with refresh, opening a file, settings and sign-out.
+- A button over the bar starts a new note. On the first page it asks which vault gets it, and so does today's note when there is none yet.
+- The notes of a folder stand in groups by date: today, yesterday, the last 7 and 30 days, then months and years. Pulling the list down reads it again.
+- In a vault or a folder the bar at the top has its name, and "…" beside it a new folder, the order of the list, and showing or hiding the start of the notes. The vault page has a new vault, the order, and showing or hiding the empty vaults there.
 - The search fills the screen: the last eight notes without a word, and with one the vaults, titles and texts that have it in one list.
 - A widget for the home screen with the search and today's note. The search opens with the keyboard up. Today's note is the one in the vault and folder chosen for that widget; it asks at the first tap, and from Android 12 the widget's settings (a long press) change it. On an older Android, remove the widget and add it again. Every widget has its own place.
 - "Search in this note" takes the place of the path: it marks every match, counts them and steps between them.
 - A long press on a row opens its menu from the bottom. Android's back closes what is open, then goes one step up; the arrow and the name at the top list where to go.
-- While text is selected the format bar stands above the keyboard; copy and paste are in Android's own menu.
-- No dragging and no selecting of several notes; "Move" does it one by one.
+- While a note is written, undo and the marks stand above the keyboard. Without a selection a mark goes on the word at the cursor, a list or a quote on its line. Copy and paste are in Android's own menu.
+- "Select" in the menu of a note chooses several, to move or trash them together.
+- No dragging; "Move" does it.
 
 ## Limits of `pass-cli`
 

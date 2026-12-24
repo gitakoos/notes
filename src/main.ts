@@ -5,7 +5,7 @@ import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, track, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { ICONS } from "./icons";
 import { stemLength } from "./pass/files";
@@ -13,15 +13,17 @@ import type { Attachment, Folder, Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
-import { catchUp, connectSignedIn, isReading, readAgain, readVault, start, watchConnection } from "./reading";
+import { catchUp, connectSignedIn, isReading, readAgain, readAll, readVault, start, watchConnection } from "./reading";
 import { putInFolder, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
 import { applyTheme, changeSettings, rememberVault, settings } from "./settings";
-import { countUnsaved, findNote, isRead, openContent, openNote, openPath } from "./state";
+import { countUnsaved, findNote, isRead, lastNotes, openContent, openNote, openPath } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
 import { reopenSettings } from "./ui/settings-page";
 import type { MenuItem } from "./ui/popover";
+import { nameTile } from "./ui/dom";
+import { likelyVaults } from "./vaults";
 import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
@@ -57,7 +59,7 @@ const expandedTo = (folders: readonly Folder[], folderId: string | null): Readon
 
 function showFolder(target: string | null): void {
   const folderId = realId(target);
-  store.set({ folderId, noteId: null, expanded: expandedTo(openContent(store.current).folders, folderId) });
+  store.set({ folderId, noteId: null, ...(isPhone ? { selected: NOTHING_SELECTED } : {}), expanded: expandedTo(openContent(store.current).folders, folderId) });
 }
 
 function showNote(note: Note, editing: boolean): void {
@@ -69,6 +71,7 @@ function showNote(note: Note, editing: boolean): void {
     folderId: note.folderId,
     editing,
     selected: NOTHING_SELECTED,
+    refreshing: isReading(note.shareId),
     expanded: expandedTo(contents[note.shareId]?.folders ?? [], note.folderId),
     recent: [note.id, ...recent.filter((id) => id !== note.id)].slice(0, MAX_RECENT),
   });
@@ -186,6 +189,25 @@ async function openDailyIn(shareId: string, folderId: string | null): Promise<vo
   if (note && note.id === noteId && note.local === "draft" && openContent(store.current).notes.some((other) => isHere(other) && other.title.trim() === note.title)) openDaily(isHere);
 }
 
+/** On the first page of a phone something new asks for its vault, the ones used last first; with one vault there is nothing to ask. */
+function askVault(question: string, write: () => void): void {
+  const run = (shareId: string): void => void writeIn(shareId, write).catch((error) => notify("error", message(error)));
+  const vaults = likelyVaults(store.current, settings().recentVaults, Infinity);
+  if (!vaults.length) notify("error", TEXT.noVaults);
+  else if (vaults.length === 1) run(vaults[0]!.shareId);
+  else app.choose(question, vaults.map((vault) => ({ label: vault.name, lead: nameTile(vault.name), run: () => run(vault.shareId) })));
+}
+
+/** Opens a vault, reads it when it was not read yet, and starts to write there, unless something else was opened meanwhile. */
+async function writeIn(shareId: string, write: () => void): Promise<void> {
+  actions.openVault(shareId);
+  if (!isRead(store.current)) await busy(TEXT.loadingNotes, () => readVault(shareId));
+  if (store.current.vaultId !== shareId || store.current.noteId) return;
+  if (!isRead(store.current)) throw new Error(store.current.offline ? TEXT.offline : TEXT.refreshFailed);
+  write();
+  await showKeyboard();
+}
+
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
     store.set({ phase: "login", signingIn: "browser", error: "" });
@@ -216,11 +238,12 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (phase === "error") store.set({ phase: "loading", error: "" });
     if (phase !== "ready" || offline) void start();
     else if (vaultId) void readVault(vaultId).then(saveAll);
+    else void readAll();
   },
   chooseVault() {
     leaveNote();
     changeSettings({ vault: null });
-    store.set({ vaultId: null, folderId: null, noteId: null, selected: NOTHING_SELECTED, error: "" });
+    store.set({ vaultId: null, folderId: null, noteId: null, selected: NOTHING_SELECTED, refreshing: false, error: "" });
   },
   openVault(id) {
     leaveNote();
@@ -285,6 +308,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     else actions.chooseVault();
   },
   newNote(folderId = store.current.folderId) {
+    if (isPhone && !store.current.vaultId) return askVault(TEXT.noteVault, () => actions.newNote(null));
     if (!isRead(store.current)) return;
     leaveNote();
     writeNote("", folderId);
@@ -296,7 +320,15 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const { noteId } = store.current;
     if (noteId) actions.changeNote(noteId, { text });
   },
-  dailyNote: () => openDaily(() => true),
+  dailyNote() {
+    if (store.current.vaultId) return openDaily(() => true);
+    if (!isPhone) return;
+    const title = dailyTitle(new Date());
+    const today = lastNotes(store.current, Infinity).find((note) => note.title.trim() === title);
+    if (!today) return askVault(TEXT.widgetVault, () => openDaily(() => true));
+    showNote(today, true);
+    app.startWriting();
+  },
   setEditing(on) {
     if (!on) app.commit();
     if (store.current.noteId && store.current.editing !== on) store.set({ editing: on });

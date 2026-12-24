@@ -6,7 +6,7 @@ A quiet notes window: grey frame, one panel, no colour except the highlighter. E
 
 1. **One thing at a time.** The panel shows the vaults, a folder or a note. The way there is always written above it.
 2. **No decoration.** Greys are neutral, without a tint. Colour means something: yellow is what the user highlighted or searched for, red is an error or something Proton refused.
-3. **Flat.** Lines separate, not boxes: under the vault, the actions and the path, above the bottom bar, between fields. Nothing is a card. Actions are plain icons or an icon with a word; only the one main button of a dialog is filled.
+3. **Flat.** Lines separate, not boxes: under the vault, the actions and the path, above the bottom bar, between fields. Nothing is a card; only a phone puts rows that belong together on one surface. Actions are plain icons or an icon with a word; only the one main button of a dialog is filled.
 4. **Reading and writing look the same.** One view shows the text in both; while writing, only the mark or line at the cursor shows its signs. One button shows the mode that is on: the book or the pencil.
 5. **Soft but readable.** No pure black or white. Text is at least 4.5:1 on its background, in dark and light.
 6. **Small, thin icons.** Lucide outlines (ISC), 18 px with a 1.75 line: columns are centred with `round()`, popups are placed on screen pixels. The window's own buttons are one pixel lines, 10 px, the maximize one a square with sharp corners, as in Windows.
@@ -118,16 +118,25 @@ Without an open vault the whole window is the vault page: title and number with 
 
 ## On a phone
 
-`html.is-phone`: Android, or a window under 40 rem wide. The same colours, type and shapes; only sizes and places change.
+`html.is-phone`: Android, or a window under 40 rem wide. The same greys, type and icons; sizes, places and the way rows are held together change.
 
-- What is tapped is 48 px (`--row`, `--tool`, `--button`), a row with a preview 64 px, icons 20 px. The values are in `tokens.css` under `:root.is-phone`.
+- What is tapped is 48 px (`--row`, `--tool`, `--button`), a row of a list 56 px (`--row-tall`), one with two lines 64 px (`--row-note`), icons 20 px, the letter of a vault on a 36 px tile. Titles of the first page and of a note are 28 px. The values are in `tokens.css` under `:root.is-phone`.
 - One column on `--bg`, without title bar, sidebar, panel corners, scrollbars or `kbd`.
-- The bar at the bottom (`--phone-bar`, 64 px) has an icon over a small label for each tool, all the same grey. It is hidden in a note.
-- Menus are sheets from the bottom with `--radius-panel` on top and `--backdrop` behind. The format bar is as wide as the screen and stands on the keyboard.
-- **Every name once.** In a vault or a folder the bar at the top is the head of the page: arrow, name (`--text-head`), "…". Under it comes the list, without a second title, a count or a row of buttons. In a note, whose title is in the page, the bar has the way to it instead, small: "Home › Flat". When there is no room the topmost names are cut, never the last.
-- **What is rare is behind "…".** The vault page has its title and "…": new vault, sort, show or hide the empty vaults. In a vault: new folder, sort. Sort is a sheet of its own.
+- **Rows that belong together stand on one surface** (`.group`, `--surface`, `--radius-panel`), 12 px from the edges of the screen, with a thin line between them that starts under the name; the settings go without lines. A small name over it says what they are. This is only here: on a computer the panel is the surface, and lines are enough.
+- **The first page is where one goes on**: the four notes opened or changed last, each with its place, then the vaults. While the notes are read the first time, empty rows keep the place of the first four.
+- **A folder is in order of time**: its folders first, then the notes under "Today", "Yesterday", "Last 7 days", "Last 30 days", then the months of this year and the older years. Sorted by title they are one group without a name. A small key or a paper clip before the date tells that a note has fields or files.
+- **New note is one button that floats** (`.phone-new`, `--fab` 56 px, filled with `--strong`) over the bar at the right, on every page with a list. It is the only filled thing on these pages. On the first page it asks which vault, the ones used last first.
+- The bar at the bottom (`--phone-bar`, 64 px) has the vaults, the search, today's note, the assistant when it is on, and the account: an icon over a small label, the one of the first page on a soft pill while it is open. It is the same on every page and hidden in a note. Today's note opens from the first page too: the one there is, wherever it is, or it asks which vault gets it.
+- Pulling a list down reads it again. A round sign comes with the finger and turns while Proton is read.
+- Menus are sheets from the bottom with `--radius-panel` on top, a short handle and `--backdrop` behind. The sheet of the account starts with the name and how saving stands.
+- **Every name once.** In a vault or a folder the bar at the top is the head of the page: arrow, name (`--text-head`), "…". In a note, whose title is in the page, the bar has the way to it instead, small: "Home › Flat". When there is no room the topmost names are cut, never the last.
+- **What is rare is behind "…".** The first page: new vault, sort, show or hide the empty vaults. In a vault: new folder, sort, show or hide the start of the notes. Sort is a sheet of its own.
 - **One search**, the one of the bottom bar. It fills the screen: arrow, field and, with a word in it, a cross in one bar, no filter. Without a word it has the last eight notes. With one it has a single list: vaults, then titles with their place under them, then texts with the line that has the word.
-- A row is an icon, a name and one number or date. Its menu opens on a long press; only a row that Proton refused shows "…". A date is the time for today, and has no year in this year.
+- A long press on a folder or a note in a list opens its menu; only a row that Proton refused shows "…". "Select" in the menu of a note makes a tap choose more: a circle with a check takes the place of the icon, and the bar at the top counts them, moves or trashes them. Android's back or the cross ends it.
+- A date is the time for today, and has no year in this year. In a list sorted by the date of creation it is that date.
+- **In a note** the date of its last change stands small under the title. The button in the bar shows what it does: a pencil while the note is read, a check while it is written.
+- **While a note is written its tools stand on the keyboard** (`.format-bar`), as wide as the screen: undo, the marks, list and quote, and the assistant when it is on. Without a selection a mark goes on the word at the cursor, or opens there for what is typed next; a list or a quote takes the line.
+- An empty vault or folder, and a search that finds nothing, has the ring of the welcome page with an icon in it and one line, in the middle.
 - The assistant fills the screen.
 - The settings and the pages under them have the arrow and the name in the size of the bar of a vault, without the bar at the bottom.
 - A sheet can ask a question: it stands over the choices in the style of a group name.

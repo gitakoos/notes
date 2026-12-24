@@ -2,10 +2,11 @@ import { message, notify, store } from "./app-store";
 import { openKept } from "./keeping";
 import { listVaults, OfflineError, readAccount, readContent, SignedOutError } from "./pass/api";
 import { changedElsewhere, mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
+import { isPhone } from "./phone";
 import { goneFolders } from "./places";
 import { keepOthers, saveAll, trashed } from "./saving";
 import { changeSettings, settings } from "./settings";
-import { countUnsaved, openNote, openPath, unsavedNotes } from "./state";
+import { countUnsaved, openNote, openPath, selectedNotes, unsavedNotes } from "./state";
 import { TEXT } from "./text";
 
 const RECONNECT_MS = 60_000;
@@ -53,7 +54,11 @@ async function readOnce(shareId: string): Promise<void> {
     });
     keepOthers(others);
     readNow.add(shareId);
-    if (isOpen()) store.set({ refreshedAt: Date.now(), noteId: openNote(store.current)?.id ?? null, folderId: openPath(store.current).at(-1)?.id ?? null });
+    if (isOpen()) {
+      const folderId = openPath(store.current).at(-1)?.id ?? null;
+      const selected = new Set(selectedNotes(store.current).filter((note) => !isPhone || note.folderId === folderId).map((note) => note.id));
+      store.set({ refreshedAt: Date.now(), noteId: openNote(store.current)?.id ?? null, folderId, selected });
+    }
   } catch (error) {
     if (error instanceof SignedOutError) store.set({ phase: "login", offline: false });
     else if (error instanceof OfflineError && store.current.contents[shareId]) store.set({ offline: true });
@@ -117,6 +122,17 @@ async function connectOnce(): Promise<void> {
   } finally {
     if (store.current.indexing.size) store.set({ indexing: new Set() });
   }
+}
+
+/** Reads the list of the vaults and all that is in them again, after a reading that is still on its way. */
+export async function readAll(): Promise<void> {
+  store.set({ refreshing: true });
+  await connecting;
+  readNow.clear();
+  await connect();
+  const { vaultId, vaults, offline } = store.current;
+  const isAllRead = !offline && vaults.every((vault) => vault.local || readNow.has(vault.shareId));
+  store.set({ refreshing: vaultId !== null && isReading(vaultId), ...(vaultId === null && isAllRead ? { refreshedAt: Date.now() } : {}) });
 }
 
 /** Shows what was kept of the last account at once, then connects. */

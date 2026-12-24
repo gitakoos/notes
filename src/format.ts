@@ -1,7 +1,8 @@
-import { LOCALE } from "./text";
+import { LOCALE, TEXT } from "./text";
 
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { year: "numeric", month: "short", day: "numeric" });
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric" });
+const monthFormat = new Intl.DateTimeFormat(LOCALE, { month: "long" });
 
 /** A time of day from a timestamp in milliseconds, as "18:42". */
 export function formatTime(ms: number): string {
@@ -33,10 +34,35 @@ export function formatDate(value: string): string {
   return date ? dateFormat.format(date) : "";
 }
 
+const inYearOf = (date: Date, now: Date): string => (date.getFullYear() === now.getFullYear() ? dayFormat : dateFormat).format(date);
+
+/** A date with its time, without the year in this year. */
+export function formatMoment(value: string, now = new Date()): string {
+  const date = readDate(value);
+  return date ? `${inYearOf(date, now)} ${formatTime(date.getTime())}` : "";
+}
+
+/** How many calendar days a date is before another. */
+const daysBetween = (date: Date, now: Date): number => Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / 86_400_000);
+
+/** How long ago a date is, as the name of a group: the last days, then the months of this year, then the years. */
+export function formatAge(value: string, now = new Date()): string {
+  const date = readDate(value);
+  if (!date) return "";
+  const days = daysBetween(date, now);
+  if (days <= 0) return TEXT.sinceToday;
+  if (days === 1) return TEXT.yesterday;
+  if (days <= 7) return TEXT.lastWeek;
+  if (days <= 30) return TEXT.lastMonth;
+  if (date.getFullYear() !== now.getFullYear()) return String(date.getFullYear());
+  const month = monthFormat.format(date);
+  return month.charAt(0).toLocaleUpperCase(LOCALE) + month.slice(1);
+}
+
 /** The same as short as it can be: the time for today, no year in this year. */
 export function formatShortDate(value: string, now = new Date()): string {
   const date = readDate(value);
   if (!date) return "";
   if (date.toDateString() === now.toDateString()) return formatTime(date.getTime());
-  return (date.getFullYear() === now.getFullYear() ? dayFormat : dateFormat).format(date);
+  return inYearOf(date, now);
 }

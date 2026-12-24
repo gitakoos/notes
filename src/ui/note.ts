@@ -1,4 +1,5 @@
 import { message, notify } from "../app-store";
+import { formatMoment } from "../format";
 import { ICONS } from "../icons";
 import { askLabel, assistantName, isReady } from "../assistant/ask";
 import { HERE } from "../assistant/question";
@@ -34,6 +35,8 @@ export class NoteView implements Searched {
   readonly node: HTMLElement;
   private readonly title = el("input", "note-title");
   private readonly editor: Editor;
+  /** When the note was changed last, under the title on a phone. */
+  private readonly moment = el("p", "note-moment");
   private readonly extra = el("div", "note-extra");
   private typing: ReturnType<typeof setTimeout> | undefined;
   /** The title and the text in the fields as last agreed with the state: only what differs from them was typed. */
@@ -94,7 +97,7 @@ export class NoteView implements Searched {
         addItems((kind) => openForm(fieldForm(this.actions, this.note, kind, closeForm)), askFile),
       ),
     );
-    this.node = el("article", "note-view", [this.title, body, this.extra, form, add]);
+    this.node = el("article", "note-view", [this.title, isPhone && this.moment, body, this.extra, form, add]);
     takeFiles(this.node, (files) => void this.attachAll(files));
     this.listenEmptySpace(body);
     this.update(note, files, isEditing);
@@ -109,6 +112,7 @@ export class NoteView implements Searched {
       this.agreedText = note.text;
       this.editor.setText(note.text);
     }
+    this.moment.textContent = note.local === "draft" ? "" : `${TEXT.changed} ${formatMoment(note.modified)}`;
     this.pill?.update();
     this.drawExtra(files);
   }
@@ -142,14 +146,6 @@ export class NoteView implements Searched {
   /** The part of the text that is selected. */
   get picked(): Picked | null {
     return this.editor.picked;
-  }
-
-  get canUndo(): boolean {
-    return this.editor.canUndo;
-  }
-
-  undo(): void {
-    this.editor.undo();
   }
 
   /** Puts an answer after a part of the text, or at the cursor; at the end when the note is only read. */
@@ -277,7 +273,12 @@ export class NoteView implements Searched {
   };
 
   private showBar(x: number, y: number): void {
-    this.bar.show(x, y, this.node.getBoundingClientRect().left, this.format, () => this.actions.copy(this.editor.selected), settings().assistant.service === "off" ? null : { label: assistantName(), run: this.askAbout });
+    this.bar.show(x, y, this.node.getBoundingClientRect().left, {
+      apply: this.format,
+      copy: () => this.actions.copy(this.editor.selected),
+      undo: this.editor.canUndo ? () => this.editor.undo() : null,
+      ask: settings().assistant.service === "off" ? null : { label: assistantName(), run: this.askAbout },
+    });
   }
 
   private textItems(): MenuItem[] {

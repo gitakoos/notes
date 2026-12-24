@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatShortDate, formatSize, formatTime } from "../src/format";
+import { formatAge, formatDate, formatMoment, formatShortDate, formatSize, formatTime } from "../src/format";
+import { TEXT } from "../src/text";
 
 describe("formatDate", () => {
   it("reads the CLI's space-separated date", () => {
@@ -34,6 +35,45 @@ describe("formatShortDate", () => {
 
   it("gives an empty string for something that is not a date", () => {
     expect(formatShortDate("nem dátum", now)).toBe("");
+  });
+});
+
+describe("formatMoment", () => {
+  const now = new Date(2026, 11, 23, 12, 0);
+
+  it("writes the day and the time, without this year", () => {
+    const moment = formatMoment("2026-12-20 18:05:00", now);
+    expect(moment).toMatch(/20.* 18:05$/);
+    expect(moment).not.toMatch(/2026/);
+  });
+
+  it("gives an empty string for something that is not a date", () => {
+    expect(formatMoment("nem dátum", now)).toBe("");
+  });
+});
+
+describe("formatAge", () => {
+  const now = new Date(2026, 11, 23, 0, 30);
+
+  it("goes by calendar days, not by hours", () => {
+    expect(formatAge("2026-12-23 00:05:00", now)).toBe(TEXT.sinceToday);
+    expect(formatAge("2026-12-22 23:59:00", now)).toBe(TEXT.yesterday);
+  });
+
+  it("puts a week and a month together", () => {
+    expect(formatAge("2026-12-21 10:00:00", now)).toBe(TEXT.lastWeek);
+    expect(formatAge("2026-12-16 10:00:00", now)).toBe(TEXT.lastWeek);
+    expect(formatAge("2026-12-15 10:00:00", now)).toBe(TEXT.lastMonth);
+    expect(formatAge("2026-11-23 10:00:00", now)).toBe(TEXT.lastMonth);
+  });
+
+  it("names the months of this year and the years before", () => {
+    expect(formatAge("2026-11-22 10:00:00", now)).toBe("November");
+    expect(formatAge("2025-12-23 10:00:00", now)).toBe("2025");
+  });
+
+  it("takes a date a little ahead of this clock as today", () => {
+    expect(formatAge("2026-12-24 08:00:00", now)).toBe(TEXT.sinceToday);
   });
 });
 

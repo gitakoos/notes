@@ -1,7 +1,7 @@
 import { history, historyKeymap, isolateHistory, indentWithTab, standardKeymap, undo, undoDepth } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { nextLineSign, plainText, snapToMarks, toggleFormat, type Format } from "../pass/markdown";
+import { formatAtCursor, nextLineSign, plainText, snapToMarks, toggleFormat, type Format } from "../pass/markdown";
 import type { Range } from "../pass/search";
 import { fitIn } from "../assistant/answer";
 import { isPhone } from "../phone";
@@ -48,13 +48,16 @@ export interface EditorEvents {
   edit(): void;
   /** Escape while writing. */
   done(): void;
-  /** Text was selected with the mouse, wherever the button was let go. */
+  /** Text was selected with the mouse, wherever the button was let go. On a phone: the text is being written. */
   selected(x: number, y: number): void;
-  /** Nothing is selected any more; only told on a phone. */
+  /** The text is not written any more; only told on a phone. */
   unselected(): void;
   /** The assistant was called at this place of the text. */
   call(at: number): void;
 }
+
+/** On a phone the line that is written stays this far over the keyboard, so the bar of the tools does not cover it. */
+const BAR_PX = 64;
 
 /** The text of a note: one view for reading and for writing, so nothing moves between the two. */
 export class Editor {
@@ -74,11 +77,12 @@ export class Editor {
           keymap.of([{ key: "Enter", run: continueList }, indentWithTab, ...historyKeymap, ...standardKeymap]),
           EditorState.tabSize.of(2),
           EditorView.lineWrapping,
+          EditorView.scrollMargins.of(() => (isPhone ? { bottom: BAR_PX } : null)),
           EditorView.contentAttributes.of({ "aria-label": TEXT.noteText, tabindex: "0", ...(isPhone ? { spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" } : { spellcheck: "false" }) }),
           EditorView.clipboardOutputFilter.of((copied) => (this.isEditing ? copied : plainText(copied))),
           EditorView.updateListener.of((update) => {
             if (update.docChanged && update.transactions.some((t) => t.annotation(Transaction.addToHistory) !== false)) events.changed();
-            if (isPhone && (update.selectionSet || update.docChanged)) this.followSelection();
+            if (isPhone && (update.selectionSet || update.docChanged || update.focusChanged)) this.followWriting();
           }),
           EditorView.domEventHandlers({
             keydown: (event) => this.onKey(event),
@@ -162,7 +166,7 @@ export class Editor {
     if (on === this.isEditing) return;
     this.isEditing = on;
     this.view.dispatch({ effects: this.mode.reconfigure(this.modeExtension(on)) });
-    if (isPhone) this.followSelection();
+    if (isPhone) this.followWriting();
   }
 
   /** Replaces the text with a newer one from outside; Ctrl+Z does not take it back. */
@@ -201,7 +205,7 @@ export class Editor {
 
   format(format: Format): void {
     const { from, to } = this.view.state.selection.main;
-    const edit = toggleFormat(this.text, ...snapToMarks(this.text, from, to), format);
+    const edit = from === to ? formatAtCursor(this.text, from, format) : toggleFormat(this.text, ...snapToMarks(this.text, from, to), format);
     if (edit.text === this.text) return;
     this.view.dispatch({ changes: difference(this.text, edit.text), selection: EditorSelection.range(edit.start, edit.end), userEvent: "input.format" });
   }
@@ -232,9 +236,9 @@ export class Editor {
     return true;
   }
 
-  /** A finger selects without a mouse button to let go of: the selection itself tells. */
-  private followSelection(): void {
-    if (this.isEditing && this.selected.trim()) this.events.selected(0, 0);
+  /** On a phone the tools stay while the text is written, with a selection or without one. */
+  private followWriting(): void {
+    if (this.isEditing && this.view.hasFocus) this.events.selected(0, 0);
     else this.events.unselected();
   }
 

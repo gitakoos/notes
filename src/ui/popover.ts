@@ -128,8 +128,13 @@ export class ContextMenu {
 
   /** Asks something with a few choices. */
   ask(question: string, choices: readonly MenuItem[]): void {
-    this.show(0, 0, choices);
-    this.node.prepend(el("h2", "group-name", [question]));
+    this.showUnder(el("h2", "group-name", [question]), choices);
+  }
+
+  /** A sheet that has something over its rows. */
+  showUnder(head: HTMLElement, items: readonly MenuItem[]): void {
+    this.show(0, 0, items);
+    this.node.prepend(head);
   }
 
   show(x: number, y: number, items: readonly MenuItem[], width?: number): void {
@@ -171,39 +176,55 @@ export class ContextMenu {
   }
 }
 
-/** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while text is selected. */
+/** What the format bar does with the text it is shown for. */
+export interface TextTools {
+  apply(format: Format): void;
+  copy(): void;
+  /** Takes the last change back; null when there is none. */
+  undo: (() => void) | null;
+  /** The assistant, if there is one. */
+  ask: { label: string; run: () => void } | null;
+}
+
+/** The order of the marks on a phone, where the end of the bar is off the screen: what a list or a quick note needs comes first. */
+const PHONE_ORDER: readonly Format[] = ["list", "mark", "bold", "quote", "italic", "underline", "strike", "code", "codeblock"];
+
+/** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while a note is written, with undo in the place of copy. */
 export class FormatBar {
   private readonly node = el("div", "format-bar");
-  private apply: (format: Format) => void = () => undefined;
-  private copy: () => void = () => undefined;
-  private ask: () => void = () => undefined;
+  private tools: TextTools | null = null;
+  private readonly undoTool = iconButton(TEXT.undo, ICONS.undo, () => this.tools?.undo?.());
   private readonly askTool = button("pill", "", () => {
     this.hide();
-    this.ask();
+    this.tools?.ask?.run();
   });
 
   constructor() {
     this.node.hidden = true;
     this.node.addEventListener("mousedown", (event) => event.preventDefault());
-    for (const { format, label, icon: glyph } of FORMATS) {
-      if (format === "list") this.node.append(el("span", "fmt-sep"));
+    const marks = FORMATS.map(({ format, label, icon: glyph }) => {
       const b = iconButton(label, glyph, () => {
-        this.hide();
-        this.apply(format);
+        if (!isPhone) this.hide();
+        this.tools?.apply(format);
       });
       b.classList.toggle("fmt-mark", format === "mark");
-      this.node.append(b);
+      return { format, b };
+    });
+    if (isPhone) {
+      this.node.append(this.undoTool, el("span", "fmt-sep"), ...PHONE_ORDER.map((format) => marks.find((mark) => mark.format === format)!.b), this.askTool);
+      document.body.append(this.node);
+      return;
     }
+    for (const { format, b } of marks) this.node.append(...(format === "list" ? [el("span", "fmt-sep")] : []), b);
     this.node.append(
       el("span", "fmt-sep"),
       iconButton(TEXT.copy, ICONS.copy, () => {
         this.hide();
-        this.copy();
+        this.tools?.copy();
       }),
       this.askTool,
     );
     document.body.append(this.node);
-    if (isPhone) return;
     document.addEventListener("mousedown", (event) => {
       if (!this.node.contains(event.target as Node)) this.hide();
     });
@@ -212,15 +233,12 @@ export class FormatBar {
     window.addEventListener("resize", () => this.hide());
   }
 
-  /** Shows the bar above (x, y), not further left than `from`; `apply` gets the mark pressed, `copy` the copy button, `ask` the one of the assistant, if there is one. */
-  show(x: number, y: number, from: number, apply: (format: Format) => void, copy: () => void, ask: { label: string; run: () => void } | null): void {
-    this.apply = apply;
-    this.copy = copy;
-    this.askTool.hidden = !ask;
-    if (ask) {
-      this.askTool.textContent = ask.label;
-      this.ask = ask.run;
-    }
+  /** Shows the bar above (x, y), not further left than `from`; on a phone at the bottom. */
+  show(x: number, y: number, from: number, tools: TextTools): void {
+    this.tools = tools;
+    this.askTool.hidden = !tools.ask;
+    this.askTool.textContent = tools.ask?.label ?? "";
+    this.undoTool.disabled = !tools.undo;
     this.node.hidden = false;
     if (!isPhone) place(this.node, x, y, true, from);
   }

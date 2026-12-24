@@ -126,6 +126,13 @@
   --button: 3rem;
   --icon: 1.25rem;
   --phone-bar: 4rem;
+  --fab: 3.5rem;
+  --tile: 2.25rem;
+  --text-title: 1.75rem;
+  --pull: 4.5rem;
+  --mark-tool: 2.25rem;
+  --segment-gap: 0.625rem;
+  --sheet-handle: 2rem;
 }
 
 @media (prefers-color-scheme: light) {

@@ -1,15 +1,14 @@
 import { ICONS } from "../icons";
 import type { Note } from "../pass/model";
 import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, type Snippet } from "../pass/search";
-import { folderPath } from "../pass/tree";
 import { isPhone } from "../phone";
 import { settings } from "../settings";
-import { allNotes, findNote, isRead, lastNotes, openNote, type AppState } from "../state";
+import { allNotes, findNote, isRead, lastNotes, openNote, placeOf, type AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, likelyVaults } from "../vaults";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
-import { button, el, icon, iconButton, nameTile, takeWordsAsTyped } from "./dom";
+import { button, el, emptyPlace, icon, iconButton, nameTile, takeWordsAsTyped } from "./dom";
 import type { ContextMenu, MenuItem } from "./popover";
 import { menuTool } from "./tool";
 
@@ -58,14 +57,12 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     return b;
   };
   const shown = ({ before, hit, after }: Snippet): HTMLElement => el("span", "choice-text", [before, el("mark", "", [hit]), after]);
-  const vaultName = (shareId: string): string => state.vaults.find((vault) => vault.shareId === shareId)?.name ?? "";
-  const placeOf = (note: Note): string => [vaultName(note.shareId), ...folderPath(state.contents[note.shareId]?.folders ?? [], note.folderId).map((folder) => folder.name)].join(" › ");
 
   const noteRow = (note: Note): HTMLElement => {
     const title = note.title || TEXT.untitled;
     const open = run(() => actions.openNote(note.id));
-    if (!isPhone) return row(icon(ICONS.note), title, placeOf(note), open);
-    const b = row(icon(ICONS.note), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(note)])]), "", open);
+    if (!isPhone) return row(icon(ICONS.note), title, placeOf(state, note), open);
+    const b = row(icon(ICONS.note), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(state, note)])]), "", open);
     b.classList.add("is-tall");
     return b;
   };
@@ -75,7 +72,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const b = row(
       icon(ICONS.note),
       name,
-      isPhone ? "" : placeOf(note),
+      isPhone ? "" : placeOf(state, note),
       run(() => {
         actions.openNote(note.id);
         const range = snippet && findRanges(note.text, snippet.hit)[0];
@@ -136,7 +133,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const top = results.scrollTop;
     clear.hidden = !query;
     const isEmpty = !rows.length && (isPhone || query.trim() !== "");
-    results.replaceChildren(...(isEmpty ? [el("p", "hint", [query.trim() ? TEXT.noMatch : TEXT.noNotes])] : rows));
+    results.replaceChildren(...(isEmpty ? [isPhone ? emptyPlace(ICONS.search, query.trim() ? TEXT.noMatch : TEXT.noNotes) : el("p", "hint", [query.trim() ? TEXT.noMatch : TEXT.noNotes])] : rows));
     results.scrollTop = top;
   };
   const drawFromTop = (): void => {

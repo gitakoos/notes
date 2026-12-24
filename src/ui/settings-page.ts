@@ -133,7 +133,7 @@ const wayRow = (label: string, hint: string, go: () => void): HTMLElement => but
 const linkRow = (label: string, words: string, page: WebPage): HTMLElement =>
   el("div", "setting", [el("span", "", [label]), button("pill", words, () => void openPage(page).catch(() => notify("error", TEXT.noBrowser)))]);
 
-const group = (name: string | null, rows: HTMLElement[]): HTMLElement => el("section", "settings-group", [name && el("h2", "settings-name", [name]), ...rows]);
+const group = (name: string | null, rows: HTMLElement[]): HTMLElement => el("section", "settings-group", [name && el("h2", "settings-name", [name]), el("div", "settings-rows", rows)]);
 
 /** The app is loaded again for another language: the settings come back after it. */
 const REOPEN = "notes.settings-open";
