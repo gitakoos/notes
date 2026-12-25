@@ -3,7 +3,7 @@ import type { Note } from "../src/pass/model";
 import { packSnapshot, unpackSnapshot, type Snapshot } from "../src/pass/snapshot";
 
 const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: itemId ?? "new-1", itemId, shareId: "s", folderId: null, title: "t", text: "x", fields: [], hasFiles: false, created: "", modified: "2026-01-01", ...over });
-const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, recent: ["a"] });
+const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, uploads: [], recent: ["a"] });
 const roundTrip = (notes: Note[]): Note[] | undefined => unpackSnapshot(packSnapshot(snapshot(notes)))?.contents.s?.notes;
 
 describe("the kept snapshot", () => {

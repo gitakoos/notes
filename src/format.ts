@@ -22,6 +22,17 @@ export function formatSize(bytes: number): string {
   return `${value < 10 ? value.toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : Math.round(value)} ${units[unit]}`;
 }
 
+const pluralOf = new Intl.PluralRules(LOCALE);
+
+/** A number with the word for its things: "1 folder", "5 folders". Polish has another one for 2 to 4, "foldery|folderów". */
+export function counted(count: number, one: string, more: string, plural = pluralOf): string {
+  const [few, many = few] = more.split("|") as [string, string?];
+  return `${count} ${count === 1 ? one : plural.select(count) === "few" ? few : many}`;
+}
+
+/** A word that goes on in a sentence; nouns keep their capital in German. */
+export const inSentence = (words: string): string => (LOCALE === "de-DE" ? words : words.toLocaleLowerCase(LOCALE));
+
 /** A date from the CLI, "2026-12-08 09:30:00" or ISO; null when it cannot be read. */
 function readDate(value: string): Date | null {
   const date = new Date(value.includes("T") ? value : value.replace(" ", "T"));
@@ -41,6 +52,9 @@ export function formatMoment(value: string, now = new Date()): string {
   const date = readDate(value);
   return date ? `${inYearOf(date, now)} ${formatTime(date.getTime())}` : "";
 }
+
+/** When something was done: the time alone today, the date with it before. */
+export const formatWhen = (ms: number, now = new Date()): string => (new Date(ms).toDateString() === now.toDateString() ? formatTime(ms) : formatMoment(new Date(ms).toISOString(), now));
 
 /** How many calendar days a date is before another. */
 const daysBetween = (date: Date, now: Date): number => Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) / 86_400_000);

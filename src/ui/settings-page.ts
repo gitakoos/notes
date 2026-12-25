@@ -1,32 +1,23 @@
-import { message, notify, store } from "../app-store";
+import { message, store } from "../app-store";
 import type { Model } from "../assistant/answer";
 import { findParts, flowing, type Licences, type Part } from "../licences";
 import { assistantError, hasKey, isKeyTaken, listModels, setKey } from "../assistant/ask";
 import { ICONS } from "../icons";
 import { isPhone } from "../phone";
-import { applyTheme, changeAssistant, changeSettings, settings, type Language, type Service, type Theme } from "../settings";
+import { applyTheme, changeAssistant, changeSettings, languageCodes, LANGUAGES, settings, type Service, type Theme } from "../settings";
+import type { AppState } from "../state";
 import { TEXT } from "../text";
 import { version } from "../../package.json";
-import { openPage, type WebPage } from "../pass/api";
+import { aboutRows, accessRows } from "./about-page";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, takeWordsAsTyped } from "./dom";
+import { lockSettings } from "./lock-settings";
 import { play } from "./motion";
-import type { ContextMenu } from "./popover";
+import type { ContextMenu, MenuItem } from "./popover";
 import { askSignOut } from "./prompts";
+import { choiceRow, group, wayRow } from "./setting-rows";
+import { SyncPage } from "./sync-page";
 import { menuTool } from "./tool";
-
-/** A few choices side by side, one of them chosen. */
-function choiceRow<T extends string>(label: string, choices: readonly (readonly [T, string])[], chosen: T, choose: (value: T) => void): HTMLElement {
-  const buttons = choices.map(([value, name]) => {
-    const b = button("segment", name, () => {
-      buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === b)));
-      choose(value);
-    });
-    b.setAttribute("aria-pressed", String(value === chosen));
-    return b;
-  });
-  return el("div", "setting", [el("span", "", [label]), el("div", "segments", buttons)]);
-}
 
 /** Who the assistant is: nobody, Lumo with a key, or a model on this computer. */
 function assistantSettings(menu: ContextMenu): HTMLElement {
@@ -127,14 +118,6 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
   return node;
 }
 
-/** A row that leads to a page of its own. */
-const wayRow = (label: string, hint: string, go: () => void): HTMLElement => button("setting setting-way", [el("span", "", [label]), el("span", "setting-value", [hint, icon(ICONS.chevronRight)])], go);
-
-const linkRow = (label: string, words: string, page: WebPage): HTMLElement =>
-  el("div", "setting", [el("span", "", [label]), button("pill", words, () => void openPage(page).catch(() => notify("error", TEXT.noBrowser)))]);
-
-const group = (name: string | null, rows: HTMLElement[]): HTMLElement => el("section", "settings-group", [name && el("h2", "settings-name", [name]), el("div", "settings-rows", rows)]);
-
 /** The app is loaded again for another language: the settings come back after it. */
 const REOPEN = "notes.settings-open";
 export const reopenSettings = (): void => sessionStorage.setItem(REOPEN, "1");
@@ -145,6 +128,7 @@ export class SettingsPage {
   /** The pages from the settings to the one that is shown. */
   private readonly pages: HTMLElement[] = [];
   private onClose: () => void = () => undefined;
+  private sync: SyncPage | null = null;
 
   constructor(
     private readonly actions: Actions,
@@ -163,6 +147,19 @@ export class SettingsPage {
     this.onClose = onClose;
     this.show(TEXT.settings, this.settingRows());
     this.redraw();
+  }
+
+  /** Opens the page about saving by itself, from outside the settings. */
+  openSync(): void {
+    if (this.isOpen) return;
+    this.onClose = () => undefined;
+    this.show(TEXT.sync, this.syncRows());
+    this.redraw();
+  }
+
+  /** Follows the state on the page that shows it. */
+  render(state: AppState): void {
+    if (this.sync?.node.isConnected) this.sync.render(state);
   }
 
   /** One page up, from the settings back to the window. */
@@ -212,6 +209,15 @@ export class SettingsPage {
     this.show(title, rows);
   }
 
+  private syncRows(): HTMLElement[] {
+    this.sync = new SyncPage(this.actions, this.menu, (id) => {
+      this.close();
+      this.actions.openNote(id);
+    });
+    this.sync.render(store.current);
+    return [this.sync.node];
+  }
+
   private settingRows(): HTMLElement[] {
     const { theme, language, onlyWithNotes, previews } = settings();
     const themes: [Theme, string][] = [
@@ -219,37 +225,29 @@ export class SettingsPage {
       ["dark", TEXT.themeDark],
       ["light", TEXT.themeLight],
     ];
-    const languages: [Language, string][] = [
-      ["hu", "Magyar"],
-      ["en", "English"],
-    ];
+    const languages = (): MenuItem[] => languageCodes.map((code) => ({ label: LANGUAGES[code], checked: code === language, run: () => code !== language && this.actions.changeLanguage(code) }));
     return [
       group(TEXT.look, [
         choiceRow(TEXT.theme, themes, theme, (value) => {
           changeSettings({ theme: value });
           applyTheme();
         }),
-        choiceRow(TEXT.language, languages, language, (value) => value !== settings().language && this.actions.changeLanguage(value)),
+        el("div", "setting", [el("span", "", [TEXT.language]), menuTool(this.menu, TEXT.language, "", languages, LANGUAGES[language])]),
       ]),
       group(TEXT.lists, [
         choiceRow(TEXT.vaultList, [["some", TEXT.withNotes], ["all", TEXT.all]], onlyWithNotes ? "some" : "all", (value) => changeSettings({ onlyWithNotes: value === "some" })),
         choiceRow(TEXT.previews, [["off", TEXT.off], ["on", TEXT.on]], previews ? "on" : "off", (value) => changeSettings({ previews: value === "on" })),
       ]),
       group(null, [assistantSettings(this.menu)]),
-      group(TEXT.account, [el("div", "setting", [el("span", "setting-name", [store.current.account?.name || TEXT.account]), button("pill pill-danger", TEXT.signOut, () => askSignOut(this.actions))])]),
-      group(null, [wayRow(TEXT.about, `${TEXT.app} ${version}`, () => this.enter(TEXT.about, this.aboutRows()))]),
-    ];
-  }
-
-  private aboutRows(): HTMLElement[] {
-    return [
-      group(null, [
-        el("div", "setting", [el("span", "", [TEXT.version]), el("span", "setting-value", [`${TEXT.app} ${version}`])]),
-        linkRow(TEXT.author, "akoos.eu", "author"),
-        linkRow(TEXT.source, "github.com/gitakoos/notes", "source"),
-        wayRow(TEXT.licences, "GPL-3.0", () => void this.openLicences()),
+      lockSettings(this.menu),
+      group(TEXT.account, [
+        wayRow(TEXT.sync, "", () => this.enter(TEXT.sync, this.syncRows())),
+        el("div", "setting", [el("span", "setting-name", [store.current.account?.name || TEXT.account]), button("pill pill-danger", TEXT.signOut, () => askSignOut(this.actions))]),
       ]),
-      el("p", "hint", [TEXT.aboutHint]),
+      group(null, [
+        wayRow(TEXT.access, "", () => this.enter(TEXT.access, accessRows())),
+        wayRow(TEXT.about, `${TEXT.app} ${version}`, () => this.enter(TEXT.about, aboutRows(() => void this.openLicences()))),
+      ]),
     ];
   }
 

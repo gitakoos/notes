@@ -38,7 +38,7 @@ export class Errands {
 
   private start(): void {
     const errand = this.waiting;
-    if (!errand || store.current.phase !== "ready") return;
+    if (!errand || store.current.phase !== "ready" || store.current.locked) return;
     this.waiting = null;
     this.current = errand;
     this.window.clear();

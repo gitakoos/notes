@@ -6,7 +6,8 @@ import type { Language } from "../settings";
 export interface Actions {
   signIn(): void;
   giveUpSignIn(): void;
-  signOut(): Promise<void>;
+  /** Refuses while something is not in Proton. A note whose vault is gone can never get there: with `mayLose` it is given up. */
+  signOut(mayLose: boolean): Promise<void>;
   reload(): void;
   chooseVault(): void;
   openVault(shareId: string): void;
@@ -23,6 +24,14 @@ export interface Actions {
   /** Puts a folder with everything in it into another one, or at the top of the vault. */
   moveFolder(folderId: string, parentId: string | null): void;
   deleteFolder(folderId: string): void;
+  /** Sends what waits to Proton now. */
+  saveNow(): void;
+  /** Tries a refused note again. */
+  retryNote(id: string): void;
+  /** Puts a note whose vault is gone into another vault. */
+  rehome(id: string, shareId: string): void;
+  /** Empties the list of what reached Proton from here. */
+  clearUploads(): void;
   /** Tries a vault or folder Proton refused again. */
   retryPlace(id: string): void;
   /** Selects these notes in the sidebar, and only these. */
@@ -35,11 +44,12 @@ export interface Actions {
   noteFrom(text: string): void;
   dailyNote(): void;
   setEditing(on: boolean): void;
-  changeNote(id: string, change: { title?: string; text?: string }): void;
+  /** `before` is the text the change was made on, when a newer one may have arrived while it was typed. */
+  changeNote(id: string, change: { title?: string; text?: string }, before?: string): void;
   moveNotes(ids: readonly string[], folderId: string | null): void;
   /** Moves notes to the trash; `lossy` when changes that cannot be saved may be lost. */
   trash(ids: readonly string[], lossy?: boolean): void;
-  addField(id: string, kind: FieldKind, name: string, value: string): Promise<void>;
+  setField(id: string, kind: FieldKind, name: string, value: string): Promise<void>;
   /** Asks for a file to attach; null when nothing was chosen. */
   pickFile(): Promise<PickedFile | null>;
   /** Attaches the file chosen last, under this name. */
@@ -55,6 +65,8 @@ export interface Actions {
   redraw(): void;
   /** Shows the settings over the window; `onClose` runs when they are left. */
   openSettings(onClose?: () => void): void;
+  /** Shows what waits to be saved and what reached Proton. */
+  openSync(): void;
   /** Loads the window again in another language, unless something unsaved could be lost by it. */
   changeLanguage(language: Language): void;
 }

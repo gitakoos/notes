@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { formatAge, formatDate, formatMoment, formatShortDate, formatSize, formatTime } from "../src/format";
+import { counted, formatAge, formatDate, formatMoment, formatShortDate, formatSize, formatTime } from "../src/format";
 import { TEXT } from "../src/text";
+
+describe("counted", () => {
+  it("has one word for one thing and another for more", () => {
+    expect(counted(1, "folder", "folders")).toBe("1 folder");
+    expect(counted(0, "folder", "folders")).toBe("0 folders");
+    expect(counted(3, "folder", "folders")).toBe("3 folders");
+  });
+
+  it("knows the Polish word for 2 to 4", () => {
+    const polish = new Intl.PluralRules("pl");
+    expect(counted(1, "folder", "foldery|folderów", polish)).toBe("1 folder");
+    expect(counted(3, "folder", "foldery|folderów", polish)).toBe("3 foldery");
+    expect(counted(5, "folder", "foldery|folderów", polish)).toBe("5 folderów");
+    expect(counted(13, "folder", "foldery|folderów", polish)).toBe("13 folderów");
+  });
+});
 
 describe("formatDate", () => {
   it("reads the CLI's space-separated date", () => {

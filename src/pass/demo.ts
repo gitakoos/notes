@@ -1,5 +1,5 @@
 import type { ChatMessage } from "../assistant/question";
-import type { FileDrag } from "./api";
+import type { FileDrag, LockKind } from "./api";
 import { demoFile } from "./demo-files";
 import type { Account, Attachment, FieldKind, Folder, Note, Vault, VaultContent } from "./model";
 
@@ -91,6 +91,7 @@ const stamp = (): string => new Date().toISOString().slice(0, 19).replace("T", "
 const find = (shareId: string, itemId: string): Note | undefined => notes[shareId]?.find((n) => n.id === itemId);
 
 export const demo = {
+  lock: { kind: (): LockKind => (new URLSearchParams(location.search).get("lock") ?? "hello") as LockKind, password: "" },
   account: { id: "demo", name: "alex@example.com" } satisfies Account,
   vaults: (): Vault[] => [...vaults],
   content: (shareId: string): VaultContent => ({ notes: (notes[shareId] ?? []).map((n) => ({ ...n, fields: [...n.fields] })), folders: (folders[shareId] ?? []).map((f) => ({ ...f })) }),
@@ -134,8 +135,11 @@ export const demo = {
   moveNote(shareId: string, itemId: string, folderId: string | null): void {
     Object.assign(find(shareId, itemId) ?? {}, { folderId });
   },
-  addField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): void {
-    find(shareId, itemId)?.fields.push({ name, kind, value });
+  setField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): void {
+    const fields = find(shareId, itemId)?.fields ?? [];
+    const old = fields.find((field) => field.name === name);
+    if (old) old.value = value;
+    else fields.push({ name, kind, value });
   },
   picked: { id: -1, name: "scan0042.pdf", size: 184_320 },
   readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("lease")),

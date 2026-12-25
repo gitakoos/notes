@@ -1,6 +1,7 @@
 package eu.akoos.notes
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -83,6 +84,16 @@ class WidgetArgs {
 @InvokeArg
 class SecretArgs {
   lateinit var text: String
+}
+
+@InvokeArg
+class ReasonArgs {
+  lateinit var reason: String
+}
+
+@InvokeArg
+class PreviewArgs {
+  var on: Boolean = false
 }
 
 @InvokeArg
@@ -301,6 +312,30 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     if (seen == null || seen.label == SECRET_LABEL) {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
     }
+    invoke.resolve()
+  }
+
+  private val keyguard get() = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+
+  @Command
+  fun hasScreenLock(invoke: Invoke) = invoke.resolve(JSObject().apply { put("value", keyguard.isDeviceSecure) })
+
+  /** Android's own page for the screen lock, which also takes a fingerprint or a face. */
+  @Command
+  @Suppress("DEPRECATION")
+  fun askOwner(invoke: Invoke) {
+    val question = keyguard.createConfirmDeviceCredentialIntent(activity.getString(R.string.app_name), invoke.parseArgs(ReasonArgs::class.java).reason)
+    if (question == null) return invoke.resolve(JSObject().apply { put("value", false) })
+    startActivityForResult(invoke, question, "ownerAnswered")
+  }
+
+  @ActivityCallback
+  fun ownerAnswered(invoke: Invoke, result: ActivityResult) = invoke.resolve(JSObject().apply { put("value", result.resultCode == Activity.RESULT_OK) })
+
+  @Command
+  fun hidePreview(invoke: Invoke) {
+    val on = invoke.parseArgs(PreviewArgs::class.java).on
+    (activity as MainActivity).hidesPreview = on
     invoke.resolve()
   }
 

@@ -1,3 +1,4 @@
+import { LossError } from "../app-store";
 import { ICONS } from "../icons";
 import type { Folder, Note, Vault, VaultContent } from "../pass/model";
 import { canMoveFolder, childFolders } from "../pass/tree";
@@ -14,7 +15,17 @@ export interface NamingList {
   newFolder(parentId: string | null): void;
 }
 
-export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: TEXT.signOutAsk, action: TEXT.signOut, isDanger: true, run: () => actions.signOut() });
+/** Signs out; after the warning that a note will be lost, the next try goes on. */
+export function signingOut(actions: Actions): () => Promise<void> {
+  let isWarned = false;
+  return () =>
+    actions.signOut(isWarned).catch((error) => {
+      isWarned = error instanceof LossError;
+      throw error;
+    });
+}
+
+export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: TEXT.signOutAsk, action: TEXT.signOut, isDanger: true, run: signingOut(actions) });
 
 /** Whether trashing the note loses it: Proton does not have it yet. */
 export const isLostByTrash = (note: Note): boolean => !note.itemId && Boolean(note.title.trim() || note.text.trim());
@@ -27,6 +38,10 @@ export function trashNote(actions: Actions, note: Note): void {
   if (isEmpty) actions.trash([note.id]);
   else ask({ title: `${TEXT.trash}: ${note.title || TEXT.untitled}`, text, action: TEXT.trash, isDanger: true, run: async () => actions.trash([note.id], lossy) });
 }
+
+/** Asks, then deletes a note whose vault is gone: Proton has no trash for it. */
+export const deleteHomeless = (actions: Actions, note: Note): void =>
+  ask({ title: `${TEXT.trash}: ${note.title || TEXT.untitled}`, text: `${TEXT.vaultGone} ${TEXT.trashUnsavedAsk}`, action: TEXT.trash, isDanger: true, run: async () => actions.trash([note.id]) });
 
 /** Asks, then trashes the selected notes. */
 export function trashSelected(actions: Actions, notes: readonly Note[]): void {

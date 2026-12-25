@@ -1,5 +1,5 @@
 import { hasAssistant } from "../assistant/ask";
-import { formatTime } from "../format";
+import { formatTime, inSentence } from "../format";
 import { ICONS } from "../icons";
 import { saveStatus } from "../save-status";
 import { isRead, type AppState } from "../state";
@@ -43,12 +43,13 @@ export class PhoneBar {
     const saving = waiting > 1 ? `${SAVE_WORDS[status]} (${waiting})` : SAVE_WORDS[status];
     const name = state.account?.name || TEXT.account;
     const problem = state.keepError ? el("p", "hint is-error", [`${TEXT.keepFailed} ${state.keepError}`]) : null;
-    return el("div", "sheet-head", [nameTile(name), el("div", "row-two", [el("span", "row-title", [name]), el("span", "row-place", [state.offline ? `${saving}, ${TEXT.offline.toLocaleLowerCase()}` : saving])]), problem]);
+    return el("div", "sheet-head", [nameTile(name), el("div", "row-two", [el("span", "row-title", [name]), el("span", "row-place", [state.offline ? `${saving}, ${inSentence(TEXT.offline)}` : saving])]), problem]);
   }
 
   private accountItems(state: AppState): MenuItem[] {
     return [
       { label: TEXT.refresh, icon: ICONS.refresh, hint: state.refreshedAt ? formatTime(state.refreshedAt) : "", run: () => this.actions.reload() },
+      { label: TEXT.sync, icon: ICONS.sync, run: () => this.actions.openSync() },
       { label: TEXT.openFile, icon: ICONS.openFile, run: () => this.actions.openOther() },
       { label: TEXT.settings, icon: ICONS.settings, run: () => this.actions.openSettings() },
       { label: TEXT.signOut, icon: ICONS.signOut, divider: true, run: () => askSignOut(this.actions) },

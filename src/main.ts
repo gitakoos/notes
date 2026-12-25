@@ -1,23 +1,25 @@
 import "./styles/tokens.css";
 import "./styles/app.css";
 import { saveAway } from "./away";
-import { busy, dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
+import { busy, dropNote, findFolder, LossError, message, notify, patchNote, setNotes, store, uploadedNote } from "./app-store";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, track, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { addField, attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, setField, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { ICONS } from "./icons";
+import { changeLast, forgetLast, last, rememberVault } from "./last";
+import { forgetLock, startLock, watchLock, whenUnlocked } from "./lock";
 import { stemLength } from "./pass/files";
 import type { Attachment, Folder, Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
 import { catchUp, connectSignedIn, isReading, readAgain, readAll, readVault, start, watchConnection } from "./reading";
-import { putInFolder, saveAll, saveNotes, saves, trashNotes } from "./saving";
+import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
-import { applyTheme, changeSettings, rememberVault, settings } from "./settings";
-import { countUnsaved, findNote, isRead, lastNotes, openContent, openNote, openPath } from "./state";
+import { applyTheme, changeSettings, settings } from "./settings";
+import { countUnsaved, findNote, homelessNotes, isRead, lastNotes, openContent, openNote, openPath } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
 import { reopenSettings } from "./ui/settings-page";
@@ -117,6 +119,11 @@ async function savedNote(id: string): Promise<Note & { itemId: string }> {
   return { ...now, itemId: now.itemId };
 }
 
+function noteDown(id: string, deed: "field" | "file"): void {
+  const note = findNote(store.current, id);
+  if (note) uploadedNote(deed, note);
+}
+
 /** Shows a file from outside. It stays open in the host until what was started with it is done. */
 function showOther({ id, name, size }: PickedFile): void {
   let inUse: Promise<unknown> = Promise.resolve();
@@ -192,7 +199,7 @@ async function openDailyIn(shareId: string, folderId: string | null): Promise<vo
 /** On the first page of a phone something new asks for its vault, the ones used last first; with one vault there is nothing to ask. */
 function askVault(question: string, write: () => void): void {
   const run = (shareId: string): void => void writeIn(shareId, write).catch((error) => notify("error", message(error)));
-  const vaults = likelyVaults(store.current, settings().recentVaults, Infinity);
+  const vaults = likelyVaults(store.current, last().recentVaults, Infinity);
   if (!vaults.length) notify("error", TEXT.noVaults);
   else if (vaults.length === 1) run(vaults[0]!.shareId);
   else app.choose(question, vaults.map((vault) => ({ label: vault.name, lead: nameTile(vault.name), run: () => run(vault.shareId) })));
@@ -220,16 +227,18 @@ const actions: ConstructorParameters<typeof App>[1] = {
     );
   },
   giveUpSignIn: () => void giveUpSignIn(),
-  async signOut() {
+  async signOut(mayLose) {
     app.stopAsking();
     app.commit();
     await saveAll();
     await backgroundDone();
-    if (countUnsaved(store.current)) throw new Error(TEXT.signOutUnsaved);
+    const homeless = homelessNotes(store.current).length;
+    if (countUnsaved(store.current) > homeless) throw new Error(TEXT.signOutUnsaved);
+    if (homeless && !mayLose) throw new LossError(TEXT.signOutLost);
     await signOut();
-    await forgetKept();
-    await setKey("");
-    changeSettings({ account: null, vault: null, recentVaults: [] });
+    const left = await Promise.allSettled([forgetKept(), setKey(""), forgetLock(), forgetLast()]);
+    const failed = left.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
     location.reload();
   },
   reload() {
@@ -242,7 +251,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   },
   chooseVault() {
     leaveNote();
-    changeSettings({ vault: null });
+    changeLast({ vault: null });
     store.set({ vaultId: null, folderId: null, noteId: null, selected: NOTHING_SELECTED, refreshing: false, error: "" });
   },
   openVault(id) {
@@ -292,6 +301,13 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (store.current.folderId === id) store.set({ folderId: findFolder(id)?.folder.parentId ?? null });
     dropFolder(id);
   },
+  saveNow: () => void saveAll(),
+  retryNote(id) {
+    saves.touch(id);
+    void saves.flush(id);
+  },
+  rehome,
+  clearUploads: () => store.set({ uploads: [] }),
   retryPlace: (id) => void retryPlace(realId(id)).then((isMade) => (isMade ? saveNotes() : undefined)),
   select: (ids) => store.set({ selected: new Set(ids) }),
   openNote(id) {
@@ -333,10 +349,10 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (!on) app.commit();
     if (store.current.noteId && store.current.editing !== on) store.set({ editing: on });
   },
-  changeNote(id, change) {
+  changeNote(id, change, before) {
     const note = findNote(store.current, id);
     if (!note || ((change.title ?? note.title) === note.title && (change.text ?? note.text) === note.text)) return;
-    const known = note.known ?? (note.local ? undefined : [{ title: note.title, text: note.text }]);
+    const known = note.known ?? (note.local ? undefined : [{ title: note.title, text: before ?? note.text }]);
     patchNote(id, { ...change, known, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
     saves.touch(id);
   },
@@ -357,19 +373,21 @@ const actions: ConstructorParameters<typeof App>[1] = {
     store.set({ selected: NOTHING_SELECTED });
     void trashNotes(ids, lossy);
   },
-  addField(id, kind, name, value) {
-    const add = async (): Promise<void> => {
+  setField(id, kind, name, value) {
+    const send = async (): Promise<void> => {
       const { shareId, itemId } = await savedNote(id);
-      await saves.after(id, () => addField(shareId, itemId, kind, name, value));
+      await saves.after(id, () => setField(shareId, itemId, kind, name, value));
+      noteDown(id, "field");
       await readAgain(shareId);
     };
-    return track(add(), true);
+    return track(send(), true);
   },
   pickFile,
   async attach(id, fileId, name) {
     const send = async (): Promise<void> => {
       const { shareId, itemId } = await savedNote(id);
       await busy(TEXT.attaching, () => saves.after(id, () => attachFile(shareId, itemId, fileId, name)));
+      noteDown(id, "file");
       forgetFiles(id);
       await readAgain(shareId);
     };
@@ -399,6 +417,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     });
   },
   openSettings: (onClose) => app.openSettings(onClose),
+  openSync: () => app.openSync(),
   redraw: () => store.set({}),
   copy(text) {
     void navigator.clipboard.writeText(text).then(
@@ -425,11 +444,13 @@ const errands = new Errands({
   writeDaily: (shareId, folderId) => void openDailyIn(shareId, folderId),
 });
 
+watchLock({ before: () => app.commit(), cover: (on) => app.cover(on), ask: () => app.askUnlock() });
+
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "hidden") {
     if (isPhone) {
       catchUp();
-      openOther(takeOpened);
+      whenUnlocked(() => openOther(takeOpened));
       void errands.take();
     }
     return;
@@ -452,7 +473,9 @@ if (inApp() && !isPhone) {
     const isSafe = !isCutOff && ((await keepNow()) || !countUnsaved(store.current));
     if (isSafe) return true;
     refusedAt = performance.now();
-    notify("error", isCutOff ? TEXT.closeCutOff : TEXT.closeUnsaved);
+    const why = isCutOff ? TEXT.closeCutOff : TEXT.closeUnsaved;
+    if (store.current.locked) app.tellLocked(why);
+    else notify("error", why);
     return false;
   });
 }
@@ -464,9 +487,10 @@ store.subscribe(() =>
     if (note) loadFiles(note);
   }),
 );
+startLock();
 watchConnection();
 void readKeyState();
 void start();
 setTimeout(() => app.render(store.current), SLOW_START_MS);
-openOther(takeOpened);
+whenUnlocked(() => openOther(takeOpened));
 void errands.take();

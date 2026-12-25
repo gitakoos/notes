@@ -1,4 +1,4 @@
-//! The web pages the app can open in the browser: two of its own, which the page of the app just names, and Proton's sign-in.
+//! The web pages the app can open in the browser: a few of its own, which the page of the app just names, and Proton's sign-in.
 
 use serde::Deserialize;
 
@@ -6,14 +6,18 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase")]
 pub enum WebPage {
     Author,
+    Site,
     Source,
+    Releases,
 }
 
 impl WebPage {
     pub fn address(self) -> &'static str {
         match self {
             WebPage::Author => "https://akoos.eu",
+            WebPage::Site => "https://notes.akoos.eu",
             WebPage::Source => "https://github.com/gitakoos/notes",
+            WebPage::Releases => "https://github.com/gitakoos/notes/releases/latest",
         }
     }
 }

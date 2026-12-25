@@ -3,15 +3,12 @@ import { formatSize } from "../format";
 import { ICONS } from "../icons";
 import type { PickedFile } from "../pass/api";
 import { renamedFile } from "../pass/files";
-import type { FieldKind, Note } from "../pass/model";
+import { isFreeName, type ExtraField, type FieldKind, type Note } from "../pass/model";
 import { parseTotp } from "../pass/totp";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
-import { button, el, icon } from "./dom";
+import { button, el, icon, iconButton } from "./dom";
 import type { MenuItem } from "./popover";
-
-/** The names a new field cannot have: the CLI would change the note or an older field instead. */
-const OWN_FIELDS = ["title", "note", "notes", "name"];
 
 type NewKind = Exclude<FieldKind, "timestamp">;
 
@@ -30,82 +27,105 @@ export const addItems = (askField: (kind: NewKind) => void, askFile: () => void)
   { label: TEXT.addFile, icon: ICONS.file, run: askFile, divider: true },
 ];
 
-function textField(label: string, value: string, type: string): HTMLInputElement {
-  const input = el("input", "field-input");
-  input.type = type;
+type Input = HTMLInputElement | HTMLTextAreaElement;
+
+function plain<T extends Input>(input: T, value: string): T {
+  input.className = "field-input";
   input.value = value;
-  input.placeholder = label;
-  input.setAttribute("aria-label", label);
   input.autocomplete = "off";
+  input.autocapitalize = "off";
   input.spellcheck = false;
   return input;
 }
 
-/** The name a chosen file gets in Proton, where it cannot be changed any more. */
-export function fileForm(actions: Actions, note: Note, file: PickedFile, close: () => void): HTMLFormElement {
-  const name = textField(TEXT.fileName, file.name, "text");
-  name.maxLength = MAX_NAME;
-  const save = el("button", "pill", [TEXT.attach]);
+function lineInput(value: string): HTMLInputElement {
+  const input = plain(el("input"), value);
+  input.maxLength = MAX_NAME;
+  return input;
+}
+
+function linesInput(value: string): HTMLTextAreaElement {
+  const input = plain(el("textarea"), value);
+  input.rows = 1;
+  return input;
+}
+
+const labelled = (label: string, content: HTMLElement): HTMLLabelElement => el("label", "field-label", [label, content]);
+
+/** Where a value is typed. A hidden one is covered until the eye is pressed; one that has lines keeps them. */
+function valueInput(actions: Actions, kind: NewKind, value: string): { input: Input; node: HTMLElement } {
+  const input = kind === "text" || value.includes("\n") ? linesInput(value) : plain(el("input"), value);
+  if (kind === "text") return { input, node: input };
+  input.classList.add("is-covered");
+  const copyPicked = (event: Event): void => {
+    event.preventDefault();
+    const [from, to] = [input.selectionStart ?? 0, input.selectionEnd ?? 0];
+    if (from === to) return;
+    actions.copySecret(input.value.slice(from, to));
+    if (event.type !== "cut") return;
+    input.setRangeText("", from, to, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  input.addEventListener("copy", copyPicked);
+  input.addEventListener("cut", copyPicked);
+  const eye = iconButton(TEXT.show, ICONS.show, (event) => {
+    event.preventDefault();
+    const isCovered = input.classList.toggle("is-covered");
+    eye.title = isCovered ? TEXT.show : TEXT.hide;
+    eye.setAttribute("aria-label", eye.title);
+    eye.replaceChildren(icon(isCovered ? ICONS.show : ICONS.hidden));
+  });
+  return { input, node: el("div", "field-covered", [input, eye]) };
+}
+
+interface Form {
+  glyph: string;
+  title: string;
+  /** What stands small beside the title. */
+  hint?: string;
+  rows: HTMLElement[];
+  send: string;
+  /** What is wrong with what was typed; empty when it can be sent. */
+  check?: () => string;
+  isReady: () => boolean;
+  submit: () => Promise<void>;
+  close: () => void;
+}
+
+/** A form in the shape of a field: its icon, its name, and what is typed under each other. It stays with what was typed when sending fails. */
+function inPlace({ glyph, title, hint, rows, send, check, isReady, submit, close }: Form): HTMLFormElement {
+  const problem = el("p", "hint is-error");
+  const save = el("button", "pill pill-line", [send]);
   save.type = "submit";
   const cancel = button("pill", TEXT.cancel, close);
   const form = el("form", "field-card field-form", [
-    el("h2", "field-name", [icon(ICONS.file), TEXT.addFile, el("span", "file-size", [formatSize(file.size)])]),
-    el("div", "field-inputs is-single", [name]),
-    el("div", "field-buttons", [save, cancel]),
-  ]);
-  const sync = (): void => void (save.disabled = !name.value.trim());
-  form.addEventListener("input", sync);
-  form.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !cancel.disabled) close();
-  });
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    save.disabled = name.disabled = cancel.disabled = true;
-    void actions.attach(note.id, file.id, renamedFile(name.value, file.name)).then(close, () => {
-      name.disabled = cancel.disabled = false;
-      sync();
-    });
-  });
-  return form;
-}
-
-/** The name and the value of a new field, written where it will be. It stays with what was typed when saving fails. */
-export function fieldForm(actions: Actions, note: Note, kind: NewKind, close: () => void): HTMLFormElement {
-  const taken = new Set([...OWN_FIELDS, ...note.fields.map((field) => field.name.toLowerCase())]);
-  const name = textField(TEXT.fieldName, kind === "totp" && !taken.has("totp") ? "TOTP" : "", "text");
-  const value = textField(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, "", kind === "text" ? "text" : "password");
-  name.maxLength = MAX_NAME;
-  const problem = el("p", "hint is-error");
-  const save = el("button", "pill", [TEXT.save]);
-  save.type = "submit";
-  const form = el("form", "field-card field-form", [
-    el("h2", "field-name", [icon(KINDS[kind].icon), KINDS[kind].label]),
-    el("div", "field-inputs", [name, value]),
-    problem,
-    el("div", "field-buttons", [save, button("pill", TEXT.cancel, close)]),
+    icon(glyph),
+    el("div", "field-main", [el("h2", "field-title", [title, hint ? el("span", "file-size", [hint]) : null]), ...rows, problem, el("div", "field-buttons", [cancel, save])]),
   ]);
   const complain = (words: string): void => {
     problem.textContent = words;
     problem.hidden = !words;
   };
-  const sync = (): void => void (save.disabled = !name.value.trim() || !value.value.trim());
+  const sync = (): void => void (save.disabled = !isReady());
   form.addEventListener("input", () => {
     complain("");
     sync();
   });
   form.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") close();
+    if (event.key === "Escape" && !cancel.disabled) close();
+    if (event.key !== "Enter" || !event.ctrlKey || save.disabled) return;
+    event.preventDefault();
+    form.requestSubmit();
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const title = name.value.trim();
-    const content = value.value.trim();
-    if (taken.has(title.toLowerCase()) || title.includes("=")) return complain(TEXT.badFieldName);
-    if (kind === "totp" && !parseTotp(content)) return complain(TEXT.badTotp);
-    save.disabled = true;
+    const wrong = check?.();
+    if (wrong) return complain(wrong);
+    save.disabled = cancel.disabled = true;
     save.textContent = TEXT.pending;
-    void actions.addField(note.id, kind, title, content).then(close, (error) => {
-      save.textContent = TEXT.save;
+    void submit().then(close, (error) => {
+      save.textContent = send;
+      cancel.disabled = false;
       sync();
       complain(message(error));
     });
@@ -113,4 +133,50 @@ export function fieldForm(actions: Actions, note: Note, kind: NewKind, close: ()
   complain("");
   sync();
   return form;
+}
+
+/** The name a chosen file gets in Proton, where it cannot be changed any more. */
+export function fileForm(actions: Actions, note: Note, file: PickedFile, close: () => void): HTMLFormElement {
+  const name = lineInput(file.name);
+  return inPlace({
+    glyph: ICONS.file,
+    title: TEXT.addFile,
+    hint: formatSize(file.size),
+    rows: [labelled(TEXT.fileName, name)],
+    send: TEXT.attach,
+    isReady: () => name.value.trim() !== "",
+    submit: () => actions.attach(note.id, file.id, renamedFile(name.value, file.name)),
+    close,
+  });
+}
+
+/** The name and the value of a new field, written where it will be. */
+export function fieldForm(actions: Actions, note: Note, kind: NewKind, close: () => void): HTMLFormElement {
+  const name = lineInput(kind === "totp" && isFreeName("TOTP", note.fields) ? "TOTP" : "");
+  const { input, node } = valueInput(actions, kind, "");
+  return inPlace({
+    glyph: KINDS[kind].icon,
+    title: KINDS[kind].label,
+    rows: [labelled(TEXT.fieldName, name), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, node)],
+    send: TEXT.save,
+    isReady: () => name.value.trim() !== "" && input.value.trim() !== "",
+    check: () => (!isFreeName(name.value, note.fields) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : ""),
+    submit: () => actions.setField(note.id, kind, name.value.trim(), input.value.trim()),
+    close,
+  });
+}
+
+/** Another value for a field, written in its place; the CLI cannot change the name. */
+export function changeForm(actions: Actions, note: Note, field: ExtraField, close: () => void): HTMLFormElement {
+  const kind = field.kind === "hidden" ? "hidden" : "text";
+  const { input, node } = valueInput(actions, kind, field.value);
+  return inPlace({
+    glyph: KINDS[kind].icon,
+    title: field.name,
+    rows: [labelled(TEXT.fieldValue, node)],
+    send: TEXT.save,
+    isReady: () => input.value.trim() !== "" && input.value !== field.value,
+    submit: () => actions.setField(note.id, kind, field.name, input.value),
+    close,
+  });
 }

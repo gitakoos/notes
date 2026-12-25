@@ -2,6 +2,7 @@ mod assistant;
 mod cli;
 mod clipboard;
 mod files;
+mod lock;
 mod pages;
 #[cfg(windows)]
 mod http;
@@ -15,6 +16,7 @@ mod phone;
 #[cfg(windows)]
 mod single;
 mod store;
+mod updates;
 
 use cli::{strings, CliResult};
 use serde::Serialize;
@@ -217,7 +219,7 @@ async fn pass_move_note(share_id: String, item_id: String, folder_id: Option<Str
 }
 
 #[tauri::command]
-async fn pass_add_field(share_id: String, item_id: String, kind: String, name: String, value: String) -> Result<CliResult, String> {
+async fn pass_set_field(share_id: String, item_id: String, kind: String, name: String, value: String) -> Result<CliResult, String> {
     call(cli::field_args(&share_id, &item_id, &kind, &name, &value)?).await
 }
 
@@ -366,13 +368,30 @@ fn store_file(app: &AppHandle, account: &str) -> Result<PathBuf, String> {
     if !cli::valid_id(account) {
         return Err("invalid account id".into());
     }
-    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("kept").join(format!("{account}.bin")))
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("kept").join(store::name(account)))
+}
+
+/// The file of a version before 0.1.0, which has the account in its name.
+fn old_store_file(file: &Path, account: &str) -> PathBuf {
+    file.with_file_name(format!("{account}.bin"))
+}
+
+/// Gives a file of a version before 0.1.0 the name of today.
+fn take_over_store(file: &Path, account: &str) {
+    let named = old_store_file(file, account);
+    if !file.exists() && named.exists() {
+        let _ = std::fs::rename(named, file);
+    }
 }
 
 #[tauri::command]
 async fn store_read(app: AppHandle, account: String) -> Result<Option<String>, String> {
     let file = store_file(&app, &account)?;
-    blocking(move || store::read(&file)).await
+    blocking(move || {
+        take_over_store(&file, &account);
+        store::read(&file)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -395,7 +414,88 @@ async fn store_set_aside(app: AppHandle, account: String) -> Result<(), String> 
 #[tauri::command]
 async fn store_clear(app: AppHandle, account: String) -> Result<(), String> {
     let file = store_file(&app, &account)?;
-    blocking(move || store::clear(&file)).await
+    blocking(move || {
+        store::clear(&old_store_file(&file, &account))?;
+        store::clear(&file)
+    })
+    .await
+}
+
+fn window_id(window: &WebviewWindow) -> Result<isize, String> {
+    #[cfg(windows)]
+    return Ok(window.hwnd().map_err(|e| e.to_string())?.0 as isize);
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Ok(0)
+    }
+}
+
+#[tauri::command]
+async fn lock_kind() -> Result<lock::Kind, String> {
+    blocking(|| Ok(lock::kind())).await
+}
+
+/// Asks whether the owner is here; `reason` stands in the question of the system.
+#[tauri::command]
+async fn lock_verify(window: WebviewWindow, reason: String) -> Result<lock::Answer, String> {
+    let window = window_id(&window)?;
+    blocking(move || lock::verify(window, &reason)).await
+}
+
+/// Whether this is the password of the app, on Linux. Without a kept one there is nothing to check against.
+#[tauri::command]
+async fn lock_check_password(app: AppHandle, password: String) -> Result<lock::Answer, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let file = lock_file(&app)?;
+        blocking(move || {
+            Ok(match lock::password::is_right(&file, &password)? {
+                Some(true) => lock::Answer::Verified,
+                Some(false) => lock::Answer::Refused,
+                None => lock::Answer::Unavailable,
+            })
+        })
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, password);
+        Err("the system asks here".into())
+    }
+}
+
+/// Keeps the password of the app; an empty one forgets it.
+#[tauri::command]
+async fn lock_set_password(app: AppHandle, password: String) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let file = lock_file(&app)?;
+        blocking(move || if password.is_empty() { store::clear(&file) } else { lock::password::keep(&file, &password) }).await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (app, password);
+        Ok(())
+    }
+}
+
+/// Keeps pictures of the window out of the taskbar, and of the recent apps on a phone.
+#[tauri::command]
+fn lock_hide_preview(window: WebviewWindow, on: bool) -> Result<(), String> {
+    lock::hide_preview(window_id(&window)?, on);
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn lock_file(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("lock.bin"))
+}
+
+/// The number of the newest version on GitHub.
+#[tauri::command]
+async fn newest_version() -> Result<String, String> {
+    blocking(updates::newest).await
 }
 
 fn key_file(app: &AppHandle) -> Result<PathBuf, String> {
@@ -591,7 +691,7 @@ pub fn run() {
             pass_update_note,
             pass_trash_note,
             pass_move_note,
-            pass_add_field,
+            pass_set_field,
             pass_pick_file,
             pass_attach,
             pass_read_file,
@@ -612,6 +712,12 @@ pub fn run() {
             hide_app,
             stay_awake,
             open_page,
+            newest_version,
+            lock_kind,
+            lock_verify,
+            lock_check_password,
+            lock_set_password,
+            lock_hide_preview,
             take_errand,
             set_widget_place,
             show_keyboard,
@@ -624,6 +730,7 @@ pub fn run() {
         .expect("error while running Notes")
         .run(|_app, event| match event {
             tauri::RunEvent::Exit => {
+                cli::end_sign_in();
                 #[cfg(not(target_os = "android"))]
                 clipboard::forget_secret();
                 files::clear_fetched();

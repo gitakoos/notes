@@ -4,14 +4,19 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
   <name>Notes</name>
-  <summary>The notes of your Proton Pass account</summary>
-  <summary xml:lang="hu">A Proton Pass fiókod jegyzetei</summary>
+  <summary>Unofficial client for the notes in Proton Pass</summary>
+  <summary xml:lang="de">Inoffizielle App für die Notizen in Proton Pass</summary>
+  <summary xml:lang="es">Aplicación no oficial para las notas de Proton Pass</summary>
+  <summary xml:lang="fr">Application non officielle pour les notes de Proton Pass</summary>
+  <summary xml:lang="nl">Onofficiële app voor de notities in Proton Pass</summary>
+  <summary xml:lang="pl">Nieoficjalna aplikacja do notatek w Proton Pass</summary>
+  <summary xml:lang="hu">Nem hivatalos app a Proton Pass jegyzeteihez</summary>
   <developer id="eu.akoos">
-    <name>akoos.eu</name>
+    <name>Akoos</name>
   </developer>
   <description>
     <p>Write in the vaults and folders of your Proton Pass account and search all of them. Your notes stay in Proton Pass. Without a connection you can go on writing: the notes wait on your computer, encrypted.</p>
-    <p>Notes is not made by Proton. It works through Proton's official command line tool, which is in the package.</p>
+    <p>This is an independent project, not affiliated with, endorsed by, or supported by Proton AG. It works through Proton's official command line tool, which is in the package.</p>
   </description>
   <launchable type="desktop-id">eu.akoos.notes.desktop</launchable>
   <url type="homepage">https://notes.akoos.eu</url>
@@ -25,6 +30,6 @@
     <display_length compare="ge">720</display_length>
   </requires>
   <releases>
-    <release version="0.1.0" date="2026-12-24" />
+    <release version="0.1.0" date="2026-12-25" />
   </releases>
 </component>

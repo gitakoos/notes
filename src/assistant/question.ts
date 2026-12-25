@@ -34,16 +34,19 @@ const RULES = {
 
 export const rules = (kind: keyof typeof RULES): ChatMessage => ({ role: "system", content: RULES[kind] });
 
+/** A text that cannot end its own tag, so nothing in a note or a file can pass for the user's question. */
+const inside = (text: string): string => text.replace(/<(?=\s*\/?\s*(?:note|selection|file)\b)/gi, "‹");
+
 /** The material in words; empty without any. */
 export function materialText({ note, selection }: Material): string {
-  if (selection) return `<selection>\n${selection}\n</selection>`;
-  if (note && (note.title.trim() || note.text.trim())) return `<note>\n${note.title}\n\n${note.text}\n</note>`;
+  if (selection) return `<selection>\n${inside(selection)}\n</selection>`;
+  if (note && (note.title.trim() || note.text.trim())) return `<note>\n${inside(note.title)}\n\n${inside(note.text)}\n</note>`;
   return "";
 }
 
 /** One question with its material and files. */
 export function userMessage(question: string, material: string, files: readonly AskedFile[]): ChatMessage {
-  const texts = files.flatMap(({ name, text }) => (text === undefined ? [] : `<file name="${name.replace(/["<>]/g, "'")}">\n${text}\n</file>`));
+  const texts = files.flatMap(({ name, text }) => (text === undefined ? [] : `<file name="${name.replace(/["<>]/g, "'")}">\n${inside(text)}\n</file>`));
   const text = [material, ...texts, question].filter(Boolean).join("\n\n");
   const images = files.flatMap(({ image }): Part[] => (image ? [{ type: "image_url", image_url: { url: image } }] : []));
   return { role: "user", content: images.length ? [{ type: "text", text }, ...images] : text };

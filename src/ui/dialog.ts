@@ -1,9 +1,10 @@
 import { message } from "../app-store";
+import { whenUnlocked } from "../lock";
 import { TEXT } from "../text";
 import { button, el } from "./dom";
 import { removeFaded } from "./motion";
 
-/** A window over the app. Escape and a click beside it close it, unless it is `held`. */
+/** A window over the app; while that is locked it waits. Escape and a click beside it close it, unless it is `held`. */
 export function openDialog(className: string, children: HTMLElement[], onClose: () => void = () => undefined, held: () => boolean = () => false): HTMLDialogElement {
   const dialog = el("dialog", `dialog ${className}`, [el("div", "dialog-body", children)]);
   dialog.addEventListener("mousedown", (event) => {
@@ -17,7 +18,7 @@ export function openDialog(className: string, children: HTMLElement[], onClose: 
     onClose();
   });
   document.body.append(dialog);
-  dialog.showModal();
+  whenUnlocked(() => dialog.isConnected && dialog.showModal());
   return dialog;
 }
 

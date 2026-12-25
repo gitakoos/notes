@@ -6,7 +6,7 @@
    "version": "6.11.2",
    "licence": "MIT",
    "texts": [
-    152
+    154
    ]
   },
   {
@@ -14,7 +14,7 @@
    "version": "6.13.1",
    "licence": "MIT",
    "texts": [
-    152
+    154
    ]
   },
   {
@@ -22,7 +22,7 @@
    "version": "6.7.6",
    "licence": "MIT",
    "texts": [
-    152
+    154
    ]
   },
   {
@@ -30,7 +30,7 @@
    "version": "6.0.0",
    "licence": "MIT",
    "texts": [
-    152
+    154
    ]
   },
   {
@@ -38,7 +38,7 @@
    "version": "6.44.2",
    "licence": "MIT",
    "texts": [
-    152
+    154
    ]
   },
   {
@@ -46,7 +46,7 @@
    "version": "1.5.7",
    "licence": "MIT",
    "texts": [
-    153
+    155
    ]
   },
   {
@@ -54,7 +54,7 @@
    "version": "1.2.5",
    "licence": "MIT",
    "texts": [
-    153
+    155
    ]
   },
   {
@@ -62,7 +62,7 @@
    "version": "1.4.13",
    "licence": "MIT",
    "texts": [
-    153
+    155
    ]
   },
   {
@@ -70,7 +70,7 @@
    "version": "1.0.4",
    "licence": "MIT",
    "texts": [
-    154
+    156
    ]
   },
   {
@@ -78,7 +78,7 @@
    "version": "2.12.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    8
+    18
    ]
   },
   {
@@ -94,7 +94,7 @@
    "version": "0.5.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    169
+    171
    ],
    "within": "pass-cli"
   },
@@ -103,7 +103,7 @@
    "version": "0.6.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    83
+    90
    ]
   },
   {
@@ -111,7 +111,7 @@
    "version": "0.8.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    170
+    172
    ],
    "within": "pass-cli"
   },
@@ -120,7 +120,7 @@
    "version": "0.9.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    88
+    92
    ]
   },
   {
@@ -128,7 +128,7 @@
    "version": "0.10.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    171
+    173
    ],
    "within": "pass-cli"
   },
@@ -137,7 +137,7 @@
    "version": "0.11.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    82
+    89
    ]
   },
   {
@@ -145,7 +145,7 @@
    "version": "0.2.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    172
+    174
    ],
    "within": "pass-cli"
   },
@@ -162,7 +162,7 @@
    "version": "3.0.0",
    "licence": "BSD-3-Clause",
    "texts": [
-    30
+    39
    ]
   },
   {
@@ -178,7 +178,7 @@
    "version": "0.1.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    145
+    147
    ],
    "within": "pass-cli"
   },
@@ -187,7 +187,7 @@
    "version": "0.1.7",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    145
+    147
    ]
   },
   {
@@ -195,7 +195,7 @@
    "version": "",
    "licence": "Apache-2.0",
    "texts": [
-    25
+    34
    ]
   },
   {
@@ -203,7 +203,7 @@
    "version": "1.0.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -212,7 +212,7 @@
    "version": "1.0.14",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -221,7 +221,7 @@
    "version": "1.0.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -230,7 +230,7 @@
    "version": "1.1.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -247,7 +247,7 @@
    "version": "1.9.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    173
+    175
    ],
    "within": "pass-cli"
   },
@@ -256,7 +256,7 @@
    "version": "0.5.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    174
+    176
    ],
    "within": "pass-cli"
   },
@@ -265,7 +265,7 @@
    "version": "0.6.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -274,7 +274,7 @@
    "version": "0.7.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    176
+    178
    ],
    "within": "pass-cli"
   },
@@ -301,7 +301,7 @@
    "version": "0.18.2",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -326,7 +326,7 @@
    "version": "0.2.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    177
+    179
    ],
    "within": "pass-cli"
   },
@@ -335,7 +335,7 @@
    "version": "1.0.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    178
+    180
    ],
    "within": "pass-cli"
   },
@@ -344,7 +344,7 @@
    "version": "0.5.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    179
+    181
    ],
    "within": "pass-cli"
   },
@@ -353,7 +353,7 @@
    "version": "0.22.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    180
+    182
    ],
    "within": "pass-cli"
   },
@@ -362,7 +362,7 @@
    "version": "0.23.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    57
+    64
    ]
   },
   {
@@ -370,7 +370,7 @@
    "version": "1.8.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    181
+    183
    ],
    "within": "pass-cli"
   },
@@ -379,7 +379,7 @@
    "version": "0.19.3",
    "licence": "MIT",
    "texts": [
-    182
+    184
    ],
    "within": "pass-cli"
   },
@@ -388,7 +388,7 @@
    "version": "0.10.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    183
+    185
    ],
    "within": "pass-cli"
   },
@@ -397,7 +397,7 @@
    "version": "0.11.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    184
+    186
    ],
    "within": "pass-cli"
   },
@@ -406,7 +406,7 @@
    "version": "0.11.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    33
+    42
    ]
   },
   {
@@ -414,7 +414,7 @@
    "version": "0.8.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    33
+    42
    ]
   },
   {
@@ -422,7 +422,7 @@
    "version": "0.10.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    33
+    42
    ]
   },
   {
@@ -430,7 +430,7 @@
    "version": "0.8.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    33
+    42
    ]
   },
   {
@@ -438,7 +438,7 @@
    "version": "1.0.3",
    "licence": "MIT",
    "texts": [
-    185
+    187
    ],
    "within": "pass-cli"
   },
@@ -463,7 +463,7 @@
    "version": "1.1.1",
    "licence": "MIT",
    "texts": [
-    186
+    188
    ],
    "within": "pass-cli"
   },
@@ -472,7 +472,7 @@
    "version": "0.10.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    187
+    189
    ],
    "within": "pass-cli"
   },
@@ -481,7 +481,7 @@
    "version": "0.11.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    188
+    190
    ],
    "within": "pass-cli"
   },
@@ -490,7 +490,7 @@
    "version": "0.10.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    149
+    151
    ]
   },
   {
@@ -498,7 +498,7 @@
    "version": "0.12.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    90
+    12
    ],
    "within": "pass-cli"
   },
@@ -507,7 +507,7 @@
    "version": "0.12.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    90
+    12
    ]
   },
   {
@@ -515,7 +515,7 @@
    "version": "0.3.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    149
+    151
    ],
    "within": "pass-cli"
   },
@@ -524,7 +524,7 @@
    "version": "0.4.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    90
+    12
    ],
    "within": "pass-cli"
   },
@@ -533,7 +533,7 @@
    "version": "0.10.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    189
+    191
    ],
    "within": "pass-cli"
   },
@@ -542,7 +542,7 @@
    "version": "0.9.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    190
+    192
    ],
    "within": "pass-cli"
   },
@@ -551,7 +551,7 @@
    "version": "0.2.4",
    "licence": "MIT-0",
    "texts": [
-    191
+    193
    ],
    "within": "pass-cli"
   },
@@ -560,8 +560,8 @@
    "version": "9.1.5",
    "licence": "BSD-3-Clause AND MIT",
    "texts": [
-    30,
-    31
+    39,
+    40
    ]
   },
   {
@@ -569,7 +569,7 @@
    "version": "6.4.2",
    "licence": "BSD-3-Clause/MIT",
    "texts": [
-    30
+    39
    ]
   },
   {
@@ -577,7 +577,7 @@
    "version": "0.5.1",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    68
+    75
    ]
   },
   {
@@ -585,7 +585,7 @@
    "version": "1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    192
+    194
    ],
    "within": "pass-cli"
   },
@@ -594,7 +594,7 @@
    "version": "1.25.2",
    "licence": "Zlib OR Apache-2.0 OR MIT",
    "texts": [
-    193
+    195
    ],
    "within": "pass-cli"
   },
@@ -621,7 +621,7 @@
    "version": "1.12.2",
    "licence": "MIT",
    "texts": [
-    21
+    30
    ]
   },
   {
@@ -629,7 +629,7 @@
    "version": "0.6.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    194
+    196
    ],
    "within": "pass-cli"
   },
@@ -638,7 +638,7 @@
    "version": "0.18.5",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -655,7 +655,7 @@
    "version": "0.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    195
+    197
    ],
    "within": "pass-cli"
   },
@@ -688,7 +688,7 @@
    "version": "0.11.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    196
+    198
    ],
    "within": "pass-cli"
   },
@@ -697,7 +697,7 @@
    "version": "0.1.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    93
+    95
    ],
    "within": "pass-cli"
   },
@@ -706,7 +706,7 @@
    "version": "1.1.0",
    "licence": "Apache-2.0/MIT",
    "texts": [
-    132
+    134
    ]
   },
   {
@@ -714,7 +714,7 @@
    "version": "0.14.0",
    "licence": "MIT",
    "texts": [
-    48
+    57
    ]
   },
   {
@@ -722,7 +722,7 @@
    "version": "0.8.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    93
+    95
    ],
    "within": "pass-cli"
   },
@@ -731,7 +731,7 @@
    "version": "1.0.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    18
+    9
    ]
   },
   {
@@ -739,7 +739,7 @@
    "version": "0.10.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    82
+    89
    ],
    "within": "pass-cli"
   },
@@ -748,7 +748,7 @@
    "version": "0.9.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    197
+    199
    ],
    "within": "pass-cli"
   },
@@ -757,7 +757,7 @@
    "version": "0.4.45",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    69
+    76
    ]
   },
   {
@@ -765,7 +765,7 @@
    "version": "0.2.2",
    "licence": "Apache-2.0",
    "texts": [
-    198
+    200
    ],
    "within": "pass-cli"
   },
@@ -774,7 +774,7 @@
    "version": "0.2.2",
    "licence": "Apache-2.0",
    "texts": [
-    198
+    200
    ],
    "within": "pass-cli"
   },
@@ -783,7 +783,7 @@
    "version": "0.2.2",
    "licence": "Apache-2.0",
    "texts": [
-    198
+    200
    ],
    "within": "pass-cli"
   },
@@ -792,7 +792,7 @@
    "version": "0.4.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    199
+    201
    ],
    "within": "pass-cli"
   },
@@ -801,7 +801,7 @@
    "version": "0.5.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    89
+    93
    ],
    "within": "pass-cli"
   },
@@ -810,7 +810,7 @@
    "version": "0.5.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    89
+    93
    ]
   },
   {
@@ -818,7 +818,7 @@
    "version": "4.6.10",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -827,7 +827,7 @@
    "version": "4.6.10",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -836,7 +836,7 @@
    "version": "4.6.12",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -845,7 +845,7 @@
    "version": "1.1.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -854,7 +854,7 @@
    "version": "0.7.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    148
+    150
    ],
    "within": "pass-cli"
   },
@@ -863,7 +863,7 @@
    "version": "0.5.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    85
+    13
    ]
   },
   {
@@ -871,7 +871,7 @@
    "version": "1.0.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -880,7 +880,7 @@
    "version": "4.6.10",
    "licence": "MIT",
    "texts": [
-    133
+    135
    ]
   },
   {
@@ -888,7 +888,7 @@
    "version": "4.6.9",
    "licence": "MIT",
    "texts": [
-    133
+    135
    ],
    "within": "pass-cli"
   },
@@ -897,7 +897,7 @@
    "version": "0.7.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    200
+    202
    ],
    "within": "pass-cli"
   },
@@ -906,16 +906,15 @@
    "version": "0.10.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    92
-   ],
-   "within": "pass-cli"
+    10
+   ]
   },
   {
    "name": "const-oid",
    "version": "0.9.6",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    201
+    203
    ],
    "within": "pass-cli"
   },
@@ -924,7 +923,7 @@
    "version": "0.3.1",
    "licence": "CC0-1.0 OR MIT-0 OR Apache-2.0",
    "texts": [
-    143
+    145
    ],
    "within": "pass-cli"
   },
@@ -933,7 +932,7 @@
    "version": "0.18.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    9
+    19
    ]
   },
   {
@@ -941,7 +940,7 @@
    "version": "0.4.2",
    "licence": "Apache-2.0",
    "texts": [
-    198
+    200
    ],
    "within": "pass-cli"
   },
@@ -950,7 +949,7 @@
    "version": "0.1.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    91
+    94
    ]
   },
   {
@@ -958,7 +957,7 @@
    "version": "0.2.17",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    147
+    149
    ]
   },
   {
@@ -966,7 +965,7 @@
    "version": "0.3.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    92
+    10
    ]
   },
   {
@@ -974,7 +973,7 @@
    "version": "0.1.6",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    202
+    204
    ],
    "within": "pass-cli"
   },
@@ -983,7 +982,7 @@
    "version": "1.5.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    116
+    118
    ]
   },
   {
@@ -991,7 +990,7 @@
    "version": "1.0.7",
    "licence": "MIT",
    "texts": [
-    155
+    157
    ]
   },
   {
@@ -999,7 +998,7 @@
    "version": "1.2.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    203
+    205
    ],
    "within": "pass-cli"
   },
@@ -1008,7 +1007,7 @@
    "version": "0.5.17",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    24
+    33
    ]
   },
   {
@@ -1016,7 +1015,7 @@
    "version": "0.8.23",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    24
+    33
    ]
   },
   {
@@ -1024,7 +1023,7 @@
    "version": "0.5.5",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    204
+    206
    ],
    "within": "pass-cli"
   },
@@ -1033,7 +1032,7 @@
    "version": "0.7.11",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -1042,7 +1041,7 @@
    "version": "0.1.7",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    151
+    153
    ]
   },
   {
@@ -1050,7 +1049,7 @@
    "version": "0.2.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    84
+    15
    ]
   },
   {
@@ -1058,7 +1057,7 @@
    "version": "0.7.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    205
+    207
    ],
    "within": "pass-cli"
   },
@@ -1067,7 +1066,7 @@
    "version": "0.37.0",
    "licence": "MPL-2.0",
    "texts": [
-    34
+    43
    ]
   },
   {
@@ -1075,7 +1074,7 @@
    "version": "0.38.0",
    "licence": "MPL-2.0",
    "texts": [
-    34
+    43
    ]
   },
   {
@@ -1091,7 +1090,7 @@
    "version": "0.10.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    93
+    95
    ]
   },
   {
@@ -1099,7 +1098,7 @@
    "version": "0.9.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    93
+    95
    ],
    "within": "pass-cli"
   },
@@ -1108,7 +1107,7 @@
    "version": "0.4.8",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    94
+    96
    ],
    "within": "pass-cli"
   },
@@ -1117,7 +1116,7 @@
    "version": "0.4.9",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    94
+    96
    ]
   },
   {
@@ -1125,7 +1124,7 @@
    "version": "4.1.3",
    "licence": "BSD-3-Clause",
    "texts": [
-    206
+    208
    ],
    "within": "pass-cli"
   },
@@ -1134,7 +1133,7 @@
    "version": "5.0.0",
    "licence": "BSD-3-Clause",
    "texts": [
-    207
+    209
    ],
    "within": "pass-cli"
   },
@@ -1143,7 +1142,7 @@
    "version": "0.1.1",
    "licence": "BSD-3-Clause",
    "texts": [
-    208
+    210
    ],
    "within": "pass-cli"
   },
@@ -1152,7 +1151,7 @@
    "version": "2.11.1",
    "licence": "MIT",
    "texts": [
-    209
+    211
    ],
    "within": "pass-cli"
   },
@@ -1161,7 +1160,7 @@
    "version": "0.3.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    149
+    151
    ],
    "within": "pass-cli"
   },
@@ -1170,7 +1169,7 @@
    "version": "0.9.12",
    "licence": "Apache-2.0/MIT",
    "texts": [
-    112
+    114
    ]
   },
   {
@@ -1178,7 +1177,7 @@
    "version": "0.13.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    210
+    212
    ],
    "within": "pass-cli"
   },
@@ -1187,7 +1186,7 @@
    "version": "0.3.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    210
+    212
    ],
    "within": "pass-cli"
   },
@@ -1196,7 +1195,7 @@
    "version": "0.7.10",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    211
+    213
    ],
    "within": "pass-cli"
   },
@@ -1205,7 +1204,7 @@
    "version": "0.8.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    92
+    10
    ],
    "within": "pass-cli"
   },
@@ -1214,7 +1213,7 @@
    "version": "10.0.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    176
+    178
    ],
    "within": "pass-cli"
   },
@@ -1223,7 +1222,7 @@
    "version": "0.5.9",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    11
+    21
    ]
   },
   {
@@ -1231,7 +1230,7 @@
    "version": "0.20.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    212
+    214
    ],
    "within": "pass-cli"
   },
@@ -1240,7 +1239,7 @@
    "version": "1.0.0",
    "licence": "MIT",
    "texts": [
-    45
+    54
    ],
    "within": "pass-cli"
   },
@@ -1249,7 +1248,7 @@
    "version": "2.1.1",
    "licence": "MIT",
    "texts": [
-    45
+    54
    ]
   },
   {
@@ -1257,7 +1256,7 @@
    "version": "0.8.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    213
+    215
    ],
    "within": "pass-cli"
   },
@@ -1266,7 +1265,7 @@
    "version": "0.9.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    214
+    216
    ],
    "within": "pass-cli"
   },
@@ -1275,7 +1274,7 @@
    "version": "0.10.7",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    148
+    150
    ]
   },
   {
@@ -1283,16 +1282,15 @@
    "version": "0.11.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    215
-   ],
-   "within": "pass-cli"
+    11
+   ]
   },
   {
    "name": "digits_iterator",
    "version": "0.1.0",
    "licence": "Apache-2.0",
    "texts": [
-    25
+    34
    ],
    "within": "pass-cli"
   },
@@ -1301,7 +1299,7 @@
    "version": "7.0.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    14
+    24
    ]
   },
   {
@@ -1309,7 +1307,7 @@
    "version": "0.5.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    14
+    24
    ]
   },
   {
@@ -1325,7 +1323,7 @@
    "version": "0.28.0",
    "licence": "MIT",
    "texts": [
-    32
+    41
    ]
   },
   {
@@ -1333,7 +1331,7 @@
    "version": "0.30.0",
    "licence": "MIT",
    "texts": [
-    32
+    41
    ]
   },
   {
@@ -1341,8 +1339,8 @@
    "version": "0.1.2",
    "licence": "Apache-2.0 AND MIT",
    "texts": [
-    25,
-    26
+    34,
+    35
    ]
   },
   {
@@ -1350,7 +1348,7 @@
    "version": "0.6.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    216
+    217
    ],
    "within": "pass-cli"
   },
@@ -1367,7 +1365,7 @@
    "version": "0.3.5",
    "licence": "MPL-2.0",
    "texts": [
-    34
+    43
    ]
   },
   {
@@ -1375,7 +1373,7 @@
    "version": "1.0.5",
    "licence": "CC0-1.0 OR MIT-0 OR Apache-2.0",
    "texts": [
-    16
+    26
    ]
   },
   {
@@ -1391,7 +1389,7 @@
    "version": "0.5.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    217
+    218
    ],
    "within": "pass-cli"
   },
@@ -1400,7 +1398,7 @@
    "version": "0.16.9",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    218
+    219
    ],
    "within": "pass-cli"
   },
@@ -1409,7 +1407,7 @@
    "version": "0.17.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    219
+    220
    ],
    "within": "pass-cli"
   },
@@ -1418,7 +1416,7 @@
    "version": "2.2.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    216
+    217
    ],
    "within": "pass-cli"
   },
@@ -1427,7 +1425,7 @@
    "version": "3.0.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    219
+    220
    ],
    "within": "pass-cli"
   },
@@ -1436,7 +1434,7 @@
    "version": "2.2.0",
    "licence": "BSD-3-Clause",
    "texts": [
-    220
+    221
    ],
    "within": "pass-cli"
   },
@@ -1445,7 +1443,7 @@
    "version": "3.0.0",
    "licence": "BSD-3-Clause",
    "texts": [
-    220
+    221
    ],
    "within": "pass-cli"
   },
@@ -1454,7 +1452,7 @@
    "version": "1.19.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    67
+    74
    ],
    "within": "pass-cli"
   },
@@ -1463,7 +1461,7 @@
    "version": "0.13.8",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    221
+    222
    ],
    "within": "pass-cli"
   },
@@ -1472,7 +1470,7 @@
    "version": "0.14.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    222
+    223
    ],
    "within": "pass-cli"
   },
@@ -1481,7 +1479,7 @@
    "version": "0.2.10",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    223
+    224
    ],
    "within": "pass-cli"
   },
@@ -1490,7 +1488,7 @@
    "version": "1.0.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    59
+    66
    ]
   },
   {
@@ -1506,7 +1504,7 @@
    "version": "0.3.15",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    224
+    225
    ],
    "within": "pass-cli"
   },
@@ -1533,7 +1531,7 @@
    "version": "0.3.0",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    225
+    226
    ],
    "within": "pass-cli"
   },
@@ -1542,7 +1540,7 @@
    "version": "0.1.9",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    226
+    227
    ],
    "within": "pass-cli"
   },
@@ -1551,7 +1549,7 @@
    "version": "0.3.7",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    117
+    119
    ]
   },
   {
@@ -1559,7 +1557,7 @@
    "version": "0.13.1",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    227
+    228
    ],
    "within": "pass-cli"
   },
@@ -1568,7 +1566,7 @@
    "version": "0.14.0",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    227
+    228
    ],
    "within": "pass-cli"
   },
@@ -1577,7 +1575,7 @@
    "version": "0.3.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    99
+    101
    ]
   },
   {
@@ -1594,7 +1592,7 @@
    "version": "1.1.11",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    119
+    121
    ]
   },
   {
@@ -1602,7 +1600,7 @@
    "version": "0.4.1",
    "licence": "MIT",
    "texts": [
-    228
+    229
    ],
    "within": "pass-cli"
   },
@@ -1611,7 +1609,7 @@
    "version": "1.0.7",
    "licence": "Apache-2.0 / MIT",
    "texts": [
-    49
+    58
    ]
   },
   {
@@ -1619,7 +1617,7 @@
    "version": "0.2.0",
    "licence": "Zlib",
    "texts": [
-    37
+    46
    ]
   },
   {
@@ -1627,7 +1625,7 @@
    "version": "1.2.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    63
+    70
    ]
   },
   {
@@ -1635,7 +1633,7 @@
    "version": "2.0.0",
    "licence": "MIT",
    "texts": [
-    229
+    230
    ],
    "within": "pass-cli"
   },
@@ -1644,7 +1642,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ],
    "within": "pass-cli"
   },
@@ -1653,7 +1651,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1661,7 +1659,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1669,7 +1667,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1677,7 +1675,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1685,7 +1683,7 @@
    "version": "0.26.0",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    230
+    231
    ],
    "within": "pass-cli"
   },
@@ -1694,7 +1692,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1702,7 +1700,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1710,7 +1708,7 @@
    "version": "0.3.34",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    97
+    99
    ]
   },
   {
@@ -1718,7 +1716,7 @@
    "version": "0.18.2",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1727,7 +1725,7 @@
    "version": "0.18.5",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1760,7 +1758,7 @@
    "version": "0.18.2",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1777,7 +1775,7 @@
    "version": "0.14.7",
    "licence": "MIT",
    "texts": [
-    150
+    152
    ]
   },
   {
@@ -1785,7 +1783,7 @@
    "version": "0.2.17",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    105
+    107
    ]
   },
   {
@@ -1793,7 +1791,7 @@
    "version": "0.3.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    17
+    27
    ]
   },
   {
@@ -1801,7 +1799,7 @@
    "version": "0.4.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    51
+    16
    ],
    "within": "pass-cli"
   },
@@ -1810,7 +1808,7 @@
    "version": "0.4.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    51
+    16
    ]
   },
   {
@@ -1818,7 +1816,7 @@
    "version": "0.5.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    231
+    232
    ],
    "within": "pass-cli"
   },
@@ -1827,7 +1825,7 @@
    "version": "0.6.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    82
+    89
    ]
   },
   {
@@ -1835,7 +1833,7 @@
    "version": "0.18.4",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1852,7 +1850,7 @@
    "version": "0.18.5",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1903,7 +1901,7 @@
    "version": "0.18.2",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -1920,7 +1918,7 @@
    "version": "0.4.21",
    "licence": "MIT",
    "texts": [
-    232
+    233
    ],
    "within": "pass-cli"
   },
@@ -1929,7 +1927,7 @@
    "version": "2.7.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    117
+    119
    ],
    "within": "pass-cli"
   },
@@ -1938,7 +1936,7 @@
    "version": "0.12.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    60
+    67
    ]
   },
   {
@@ -1946,7 +1944,7 @@
    "version": "0.17.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    60
+    67
    ]
   },
   {
@@ -1954,7 +1952,7 @@
    "version": "0.12.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    233
+    234
    ],
    "within": "pass-cli"
   },
@@ -1963,7 +1961,7 @@
    "version": "0.5.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    19
+    28
    ]
   },
   {
@@ -1971,7 +1969,7 @@
    "version": "0.4.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    70
+    77
    ]
   },
   {
@@ -1979,7 +1977,7 @@
    "version": "0.26.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    234
+    235
    ],
    "within": "pass-cli"
   },
@@ -1988,7 +1986,7 @@
    "version": "0.26.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    234
+    235
    ],
    "within": "pass-cli"
   },
@@ -1997,7 +1995,7 @@
    "version": "0.12.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    235
+    236
    ],
    "within": "pass-cli"
   },
@@ -2006,7 +2004,7 @@
    "version": "0.12.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    148
+    150
    ],
    "within": "pass-cli"
   },
@@ -2015,7 +2013,7 @@
    "version": "0.13.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    148
+    150
    ],
    "within": "pass-cli"
   },
@@ -2024,7 +2022,7 @@
    "version": "0.39.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -2032,7 +2030,7 @@
    "version": "0.40.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -2040,7 +2038,7 @@
    "version": "1.5.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    20
+    29
    ],
    "within": "pass-cli"
   },
@@ -2049,7 +2047,7 @@
    "version": "1.6.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    20
+    29
    ]
   },
   {
@@ -2057,7 +2055,7 @@
    "version": "1.1.0",
    "licence": "MIT",
    "texts": [
-    136
+    138
    ]
   },
   {
@@ -2065,7 +2063,7 @@
    "version": "0.1.5",
    "licence": "MIT",
    "texts": [
-    136
+    138
    ]
   },
   {
@@ -2073,21 +2071,12 @@
    "version": "1.10.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    129
+    131
    ]
   },
   {
    "name": "httpdate",
    "version": "1.0.3",
-   "licence": "MIT OR Apache-2.0",
-   "texts": [
-    236
-   ],
-   "within": "pass-cli"
-  },
-  {
-   "name": "hybrid-array",
-   "version": "0.2.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
     237
@@ -2096,7 +2085,7 @@
   },
   {
    "name": "hybrid-array",
-   "version": "0.3.1",
+   "version": "0.2.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
     238
@@ -2105,10 +2094,19 @@
   },
   {
    "name": "hybrid-array",
+   "version": "0.3.1",
+   "licence": "MIT OR Apache-2.0",
+   "texts": [
+    239
+   ],
+   "within": "pass-cli"
+  },
+  {
+   "name": "hybrid-array",
    "version": "0.4.15",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    85
+    13
    ]
   },
   {
@@ -2116,7 +2114,7 @@
    "version": "1.13.0",
    "licence": "MIT",
    "texts": [
-    137
+    139
    ],
    "within": "pass-cli"
   },
@@ -2125,7 +2123,7 @@
    "version": "1.13.1",
    "licence": "MIT",
    "texts": [
-    137
+    139
    ]
   },
   {
@@ -2133,7 +2131,7 @@
    "version": "0.27.10",
    "licence": "Apache-2.0 OR ISC OR MIT",
    "texts": [
-    123
+    125
    ],
    "within": "pass-cli"
   },
@@ -2142,7 +2140,7 @@
    "version": "0.1.21",
    "licence": "MIT",
    "texts": [
-    140
+    142
    ]
   },
   {
@@ -2150,7 +2148,7 @@
    "version": "0.1.65",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    107
+    109
    ]
   },
   {
@@ -2158,7 +2156,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2166,7 +2164,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2174,7 +2172,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2182,7 +2180,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2190,7 +2188,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2198,7 +2196,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2206,7 +2204,7 @@
    "version": "2.4.0",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2214,7 +2212,7 @@
    "version": "0.5.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    239
+    240
    ],
    "within": "pass-cli"
   },
@@ -2223,7 +2221,7 @@
    "version": "1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    28
+    37
    ]
   },
   {
@@ -2231,7 +2229,7 @@
    "version": "1.2.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    64
+    71
    ]
   },
   {
@@ -2239,7 +2237,7 @@
    "version": "0.25.10",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    117
+    119
    ],
    "within": "pass-cli"
   },
@@ -2248,7 +2246,7 @@
    "version": "1.9.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    58
+    65
    ]
   },
   {
@@ -2256,7 +2254,7 @@
    "version": "2.14.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    58
+    65
    ]
   },
   {
@@ -2264,7 +2262,7 @@
    "version": "0.22.0",
    "licence": "MIT",
    "texts": [
-    47
+    56
    ]
   },
   {
@@ -2272,7 +2270,7 @@
    "version": "0.1.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    240
+    241
    ],
    "within": "pass-cli"
   },
@@ -2281,7 +2279,7 @@
    "version": "0.2.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    87
+    91
    ]
   },
   {
@@ -2289,7 +2287,7 @@
    "version": "2.12.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    141
+    143
    ],
    "within": "pass-cli"
   },
@@ -2298,7 +2296,7 @@
    "version": "2.12.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    141
+    143
    ]
   },
   {
@@ -2306,7 +2304,7 @@
    "version": "1.70.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ],
    "within": "pass-cli"
   },
@@ -2315,7 +2313,7 @@
    "version": "0.2.0",
    "licence": "MIT",
    "texts": [
-    241
+    242
    ],
    "within": "pass-cli"
   },
@@ -2324,7 +2322,7 @@
    "version": "0.4.0",
    "licence": "MIT",
    "texts": [
-    241
+    242
    ],
    "within": "pass-cli"
   },
@@ -2333,7 +2331,7 @@
    "version": "0.14.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    67
+    74
    ],
    "within": "pass-cli"
   },
@@ -2350,7 +2348,7 @@
    "version": "1.1.2",
    "licence": "MIT",
    "texts": [
-    109
+    111
    ]
   },
   {
@@ -2358,7 +2356,7 @@
    "version": "1.1.1",
    "licence": "MIT",
    "texts": [
-    110
+    112
    ]
   },
   {
@@ -2448,7 +2446,7 @@
    "version": "0.21.1",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    131
+    133
    ]
   },
   {
@@ -2456,7 +2454,7 @@
    "version": "0.22.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    242
+    243
    ],
    "within": "pass-cli"
   },
@@ -2465,7 +2463,7 @@
    "version": "0.3.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    134
+    136
    ]
   },
   {
@@ -2473,7 +2471,7 @@
    "version": "0.4.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    134
+    136
    ]
   },
   {
@@ -2481,7 +2479,7 @@
    "version": "4.2.0",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    54
+    61
    ]
   },
   {
@@ -2489,7 +2487,7 @@
    "version": "0.7.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    55
+    62
    ]
   },
   {
@@ -2497,7 +2495,7 @@
    "version": "0.13.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    243
+    244
    ],
    "within": "pass-cli"
   },
@@ -2506,7 +2504,7 @@
    "version": "0.1.6",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    218
+    219
    ],
    "within": "pass-cli"
   },
@@ -2515,7 +2513,7 @@
    "version": "0.2.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    125
+    127
    ],
    "within": "pass-cli"
   },
@@ -2524,7 +2522,7 @@
    "version": "0.3.0-pre.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    172
+    174
    ],
    "within": "pass-cli"
   },
@@ -2533,7 +2531,7 @@
    "version": "0.8.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    27
+    36
    ]
   },
   {
@@ -2541,7 +2539,7 @@
    "version": "1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    244
+    245
    ],
    "within": "pass-cli"
   },
@@ -2550,7 +2548,7 @@
    "version": "",
    "licence": "Apache-2.0",
    "texts": [
-    25
+    34
    ]
   },
   {
@@ -2630,7 +2628,7 @@
    "version": "0.9.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    113
+    115
    ]
   },
   {
@@ -2646,7 +2644,7 @@
    "version": "0.2.7",
    "licence": "bzip2-1.0.6",
    "texts": [
-    245
+    246
    ],
    "within": "pass-cli"
   },
@@ -2655,7 +2653,7 @@
    "version": "0.2.191",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    77
+    84
    ]
   },
   {
@@ -2663,7 +2661,7 @@
    "version": "0.2.7",
    "licence": "Apache-2.0/MIT",
    "texts": [
-    112
+    114
    ]
   },
   {
@@ -2671,7 +2669,7 @@
    "version": "0.7.4",
    "licence": "ISC",
    "texts": [
-    114
+    116
    ]
   },
   {
@@ -2679,7 +2677,7 @@
    "version": "0.2.16",
    "licence": "MIT",
    "texts": [
-    246
+    247
    ],
    "within": "pass-cli"
   },
@@ -2688,7 +2686,7 @@
    "version": "0.40.0",
    "licence": "MIT",
    "texts": [
-    247
+    248
    ],
    "within": "pass-cli"
   },
@@ -2697,7 +2695,7 @@
    "version": "0.8.3",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -2705,7 +2703,7 @@
    "version": "0.4.14",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ]
   },
   {
@@ -2713,7 +2711,7 @@
    "version": "0.5.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ],
    "within": "pass-cli"
   },
@@ -2730,7 +2728,7 @@
    "version": "0.1.3",
    "licence": "MIT OR Apache-2.0 OR Zlib",
    "texts": [
-    248
+    249
    ],
    "within": "pass-cli"
   },
@@ -2747,7 +2745,7 @@
    "version": "1.0.2",
    "licence": "MIT",
    "texts": [
-    249
+    250
    ],
    "within": "pass-cli"
   },
@@ -2756,7 +2754,7 @@
    "version": "0.39.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -2764,7 +2762,7 @@
    "version": "0.40.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -2772,7 +2770,7 @@
    "version": "",
    "licence": "Apache-2.0",
    "texts": [
-    25
+    34
    ]
   },
   {
@@ -2780,7 +2778,7 @@
    "version": "0.10.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    146
+    148
    ],
    "within": "pass-cli"
   },
@@ -2789,7 +2787,7 @@
    "version": "0.11.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    250
+    8
    ],
    "within": "pass-cli"
   },
@@ -2815,7 +2813,7 @@
    "version": "0.9.1",
    "licence": "MIT",
    "texts": [
-    100
+    102
    ]
   },
   {
@@ -2823,7 +2821,7 @@
    "version": "0.3.18",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    22
+    31
    ]
   },
   {
@@ -2849,7 +2847,7 @@
    "version": "0.8.9",
    "licence": "MIT OR Zlib OR Apache-2.0",
    "texts": [
-    120
+    122
    ]
   },
   {
@@ -2857,7 +2855,7 @@
    "version": "0.9.1",
    "licence": "MIT OR Zlib OR Apache-2.0",
    "texts": [
-    120
+    122
    ]
   },
   {
@@ -2865,7 +2863,7 @@
    "version": "1.2.5",
    "licence": "MIT",
    "texts": [
-    80
+    87
    ]
   },
   {
@@ -2919,7 +2917,7 @@
    "version": "0.20.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    23
+    32
    ]
   },
   {
@@ -2951,7 +2949,7 @@
    "version": "1.0.6",
    "licence": "MIT",
    "texts": [
-    40
+    49
    ]
   },
   {
@@ -3021,7 +3019,7 @@
    "version": "0.2.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    12
+    22
    ]
   },
   {
@@ -3064,7 +3062,7 @@
    "version": "0.8.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    176
+    178
    ],
    "within": "pass-cli"
   },
@@ -3099,7 +3097,7 @@
    "version": "",
    "licence": "Apache-2.0",
    "texts": [
-    25
+    34
    ]
   },
   {
@@ -3107,7 +3105,7 @@
    "version": "0.2.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    18
+    9
    ],
    "within": "pass-cli"
   },
@@ -3116,7 +3114,7 @@
    "version": "0.9.118",
    "licence": "MIT",
    "texts": [
-    18
+    9
    ],
    "within": "pass-cli"
   },
@@ -3125,7 +3123,7 @@
    "version": "0.2.0",
    "licence": "MPL-2.0",
    "texts": [
-    15
+    25
    ]
   },
   {
@@ -3142,7 +3140,7 @@
    "version": "0.14.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    222
+    223
    ],
    "within": "pass-cli"
   },
@@ -3169,7 +3167,7 @@
    "version": "0.13.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    221
+    222
    ],
    "within": "pass-cli"
   },
@@ -3178,7 +3176,7 @@
    "version": "0.14.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    222
+    223
    ],
    "within": "pass-cli"
   },
@@ -3187,7 +3185,7 @@
    "version": "0.18.3",
    "licence": "MIT",
    "texts": [
-    96,
+    98,
     6
    ]
   },
@@ -3213,7 +3211,7 @@
    "version": "0.12.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ]
   },
   {
@@ -3221,7 +3219,7 @@
    "version": "0.13.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ],
    "within": "pass-cli"
   },
@@ -3230,7 +3228,7 @@
    "version": "0.10.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ],
    "within": "pass-cli"
   },
@@ -3239,7 +3237,7 @@
    "version": "0.9.12",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ]
   },
   {
@@ -3318,7 +3316,7 @@
    "version": "0.6.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    222
+    223
    ],
    "within": "pass-cli"
   },
@@ -3345,19 +3343,19 @@
    "version": "6.5.438",
    "licence": "Apache-2.0",
    "texts": [
-    143,
-    156,
-    157,
+    145,
     158,
     159,
     160,
     161,
     162,
     163,
-    117,
     164,
     165,
-    166
+    119,
+    166,
+    167,
+    168
    ]
   },
   {
@@ -3365,7 +3363,7 @@
    "version": "0.7.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    204
+    206
    ],
    "within": "pass-cli"
   },
@@ -3383,7 +3381,7 @@
    "version": "2.3.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    28
+    37
    ]
   },
   {
@@ -3400,7 +3398,7 @@
    "version": "0.6.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -3409,7 +3407,7 @@
    "version": "0.13.1",
    "licence": "MIT",
    "texts": [
-    35
+    44
    ]
   },
   {
@@ -3417,7 +3415,7 @@
    "version": "0.14.0",
    "licence": "MIT",
    "texts": [
-    35
+    44
    ]
   },
   {
@@ -3425,7 +3423,7 @@
    "version": "0.13.1",
    "licence": "MIT",
    "texts": [
-    35
+    44
    ]
   },
   {
@@ -3433,7 +3431,7 @@
    "version": "0.14.0",
    "licence": "MIT",
    "texts": [
-    35
+    44
    ]
   },
   {
@@ -3476,7 +3474,7 @@
    "version": "0.10.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    211
+    213
    ],
    "within": "pass-cli"
   },
@@ -3485,7 +3483,7 @@
    "version": "0.11.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    92
+    10
    ],
    "within": "pass-cli"
   },
@@ -3494,7 +3492,7 @@
    "version": "1.10.5",
    "licence": "MIT",
    "texts": [
-    56
+    63
    ]
   },
   {
@@ -3502,7 +3500,7 @@
    "version": "0.18.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    115
+    117
    ]
   },
   {
@@ -3510,7 +3508,7 @@
    "version": "1.0.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    101
+    103
    ]
   },
   {
@@ -3545,7 +3543,7 @@
    "version": "0.7.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    82
+    89
    ]
   },
   {
@@ -3562,7 +3560,7 @@
    "version": "0.1.6",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -3570,7 +3568,7 @@
    "version": "0.2.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    13
+    23
    ]
   },
   {
@@ -3587,7 +3585,7 @@
    "version": "0.1.1",
    "licence": "MIT",
    "texts": [
-    44
+    53
    ]
   },
   {
@@ -3694,7 +3692,7 @@
    "licence": "MIT/Apache-2.0",
    "texts": [
     276,
-    198
+    200
    ],
    "within": "pass-cli"
   },
@@ -3740,7 +3738,7 @@
    "version": "0.42.0",
    "licence": "MIT",
    "texts": [
-    61
+    68
    ]
   },
   {
@@ -3846,7 +3844,7 @@
    "version": "0.10.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    52
+    17
    ]
   },
   {
@@ -3948,7 +3946,7 @@
    "version": "0.13.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    135
+    137
    ]
   },
   {
@@ -3956,7 +3954,7 @@
    "version": "0.4.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    218
+    219
    ],
    "within": "pass-cli"
   },
@@ -3965,7 +3963,7 @@
    "version": "0.6.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    219
+    220
    ],
    "within": "pass-cli"
   },
@@ -3982,9 +3980,9 @@
    "version": "0.17.14",
    "licence": "Apache-2.0 AND ISC",
    "texts": [
-    102,
-    103,
-    104
+    104,
+    105,
+    106
    ]
   },
   {
@@ -3992,7 +3990,7 @@
    "version": "0.1.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    151
+    153
    ],
    "within": "pass-cli"
   },
@@ -4019,7 +4017,7 @@
    "version": "7.5.5",
    "licence": "Apache-2.0",
    "texts": [
-    143
+    145
    ],
    "within": "pass-cli"
   },
@@ -4046,7 +4044,7 @@
    "version": "0.0.6",
    "licence": "Apache-2.0",
    "texts": [
-    143
+    145
    ],
    "within": "pass-cli"
   },
@@ -4055,7 +4053,7 @@
    "version": "0.43.0",
    "licence": "MIT",
    "texts": [
-    247
+    248
    ],
    "within": "pass-cli"
   },
@@ -4081,7 +4079,7 @@
    "version": "4.1.0",
    "licence": "MIT/Apache-2.0",
    "texts": [
-    176
+    178
    ],
    "within": "pass-cli"
   },
@@ -4090,7 +4088,7 @@
    "version": "0.23.46",
    "licence": "Apache-2.0 OR ISC OR MIT",
    "texts": [
-    123
+    125
    ],
    "within": "pass-cli"
   },
@@ -4099,7 +4097,7 @@
    "version": "0.23.49",
    "licence": "Apache-2.0 OR ISC OR MIT",
    "texts": [
-    123
+    125
    ]
   },
   {
@@ -4107,7 +4105,7 @@
    "version": "0.8.5",
    "licence": "Apache-2.0 OR ISC OR MIT",
    "texts": [
-    123
+    125
    ],
    "within": "pass-cli"
   },
@@ -4116,7 +4114,7 @@
    "version": "1.16.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    124
+    126
    ]
   },
   {
@@ -4124,7 +4122,7 @@
    "version": "0.103.17",
    "licence": "ISC",
    "texts": [
-    126
+    128
    ]
   },
   {
@@ -4132,7 +4130,7 @@
    "version": "1.0.23",
    "licence": "Apache-2.0 OR BSL-1.0",
    "texts": [
-    143
+    145
    ],
    "within": "pass-cli"
   },
@@ -4141,7 +4139,7 @@
    "version": "1.0.6",
    "licence": "Unlicense/MIT",
    "texts": [
-    73
+    80
    ]
   },
   {
@@ -4149,7 +4147,7 @@
    "version": "0.8.22",
    "licence": "MIT",
    "texts": [
-    62
+    69
    ]
   },
   {
@@ -4157,7 +4155,7 @@
    "version": "0.9.0",
    "licence": "MIT",
    "texts": [
-    62
+    69
    ]
   },
   {
@@ -4165,7 +4163,7 @@
    "version": "1.2.3",
    "licence": "MIT",
    "texts": [
-    62
+    69
    ]
   },
   {
@@ -4173,7 +4171,7 @@
    "version": "1.2.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    43
+    52
    ]
   },
   {
@@ -4190,7 +4188,7 @@
    "version": "0.8.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -4208,7 +4206,7 @@
    "version": "0.38.0",
    "licence": "MPL-2.0",
    "texts": [
-    15
+    25
    ]
   },
   {
@@ -4216,7 +4214,7 @@
    "version": "0.41.0",
    "licence": "MPL-2.0",
    "texts": [
-    15
+    25
    ]
   },
   {
@@ -4292,7 +4290,7 @@
    "version": "1.1.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ]
   },
   {
@@ -4309,7 +4307,7 @@
    "version": "3.25.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    67
+    74
    ]
   },
   {
@@ -4361,7 +4359,7 @@
    "version": "0.1.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    29
+    38
    ]
   },
   {
@@ -4394,7 +4392,7 @@
    "version": "0.10.7",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    146
+    148
    ],
    "within": "pass-cli"
   },
@@ -4412,7 +4410,7 @@
    "version": "0.10.9",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    146
+    148
    ]
   },
   {
@@ -4420,9 +4418,17 @@
    "version": "0.11.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    250
+    8
    ],
    "within": "pass-cli"
+  },
+  {
+   "name": "sha2",
+   "version": "0.11.3",
+   "licence": "MIT OR Apache-2.0",
+   "texts": [
+    8
+   ]
   },
   {
    "name": "sha3",
@@ -4465,7 +4471,7 @@
    "version": "2.2.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    216
+    217
    ],
    "within": "pass-cli"
   },
@@ -4474,7 +4480,7 @@
    "version": "3.0.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    219
+    220
    ],
    "within": "pass-cli"
   },
@@ -4492,7 +4498,7 @@
    "version": "0.3.10",
    "licence": "MIT",
    "texts": [
-    118
+    120
    ]
   },
   {
@@ -4500,7 +4506,7 @@
    "version": "0.1.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    117
+    119
    ],
    "within": "pass-cli"
   },
@@ -4517,7 +4523,7 @@
    "version": "0.4.12",
    "licence": "MIT",
    "texts": [
-    98
+    100
    ]
   },
   {
@@ -4534,7 +4540,7 @@
    "version": "1.16.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    36
+    45
    ]
   },
   {
@@ -4551,7 +4557,7 @@
    "version": "0.6.5",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    18
+    9
    ]
   },
   {
@@ -4559,7 +4565,7 @@
    "version": "0.4.8",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    74
+    81
    ]
   },
   {
@@ -4567,7 +4573,7 @@
    "version": "0.5.0",
    "licence": "MIT",
    "texts": [
-    110
+    112
    ]
   },
   {
@@ -4575,7 +4581,7 @@
    "version": "0.5.0",
    "licence": "MIT",
    "texts": [
-    110
+    112
    ]
   },
   {
@@ -4610,7 +4616,7 @@
    "version": "0.8.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -4628,7 +4634,7 @@
    "version": "1.1.4",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ],
    "within": "pass-cli"
   },
@@ -4655,7 +4661,7 @@
    "version": "0.3.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    91
+    94
    ],
    "within": "pass-cli"
   },
@@ -4673,7 +4679,7 @@
    "version": "0.3.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -4682,7 +4688,7 @@
    "version": "0.6.7",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    174
+    176
    ],
    "within": "pass-cli"
   },
@@ -4691,7 +4697,7 @@
    "version": "0.7.0-rc.12",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    175
+    177
    ],
    "within": "pass-cli"
   },
@@ -4700,7 +4706,7 @@
    "version": "1.2.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    46
+    55
    ]
   },
   {
@@ -4708,7 +4714,7 @@
    "version": "0.11.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    41
+    50
    ]
   },
   {
@@ -4716,7 +4722,7 @@
    "version": "0.9.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    41
+    50
    ]
   },
   {
@@ -4751,7 +4757,7 @@
    "version": "4.1.5",
    "licence": "MIT",
    "texts": [
-    167
+    169
    ]
   },
   {
@@ -4759,7 +4765,7 @@
    "version": "2.6.1",
    "licence": "BSD-3-Clause",
    "texts": [
-    127
+    129
    ]
   },
   {
@@ -4767,7 +4773,7 @@
    "version": "1.0.2",
    "licence": "Apache-2.0",
    "texts": [
-    143
+    145
    ],
    "within": "pass-cli"
   },
@@ -4776,7 +4782,7 @@
    "version": "1.0.3",
    "licence": "Apache-2.0",
    "texts": [
-    143
+    145
    ]
   },
   {
@@ -4793,8 +4799,8 @@
    "version": "0.37.3",
    "licence": "Apache-2.0",
    "texts": [
-    25,
-    76
+    34,
+    83
    ]
   },
   {
@@ -4811,7 +4817,7 @@
    "version": "2.12.5",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    8
+    18
    ]
   },
   {
@@ -4819,7 +4825,7 @@
    "version": "2.12.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    8
+    18
    ]
   },
   {
@@ -4827,7 +4833,7 @@
    "version": "2.12.5",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    8
+    18
    ]
   },
   {
@@ -4835,7 +4841,7 @@
    "version": "2.10.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    8
+    18
    ]
   },
   {
@@ -4843,7 +4849,7 @@
    "version": "0.5.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    39
+    48
    ]
   },
   {
@@ -4867,7 +4873,7 @@
    "version": "1.1.10",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    42
+    51
    ],
    "within": "pass-cli"
   },
@@ -4876,7 +4882,7 @@
    "version": "0.3.55",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    10
+    20
    ]
   },
   {
@@ -4884,7 +4890,7 @@
    "version": "0.1.9",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    10
+    20
    ]
   },
   {
@@ -4892,7 +4898,7 @@
    "version": "0.8.5",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -4908,7 +4914,7 @@
    "version": "1.54.1",
    "licence": "MIT",
    "texts": [
-    79
+    86
    ]
   },
   {
@@ -4925,7 +4931,7 @@
    "version": "0.7.20",
    "licence": "MIT",
    "texts": [
-    79
+    86
    ]
   },
   {
@@ -4933,7 +4939,7 @@
    "version": "1.2.3+spec-1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ]
   },
   {
@@ -4941,7 +4947,7 @@
    "version": "1.1.3+spec-1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ]
   },
   {
@@ -4949,7 +4955,7 @@
    "version": "1.1.7+spec-1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ]
   },
   {
@@ -4957,7 +4963,7 @@
    "version": "1.2.0+spec-1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    71
+    78
    ]
   },
   {
@@ -4974,7 +4980,7 @@
    "version": "0.5.3",
    "licence": "MIT",
    "texts": [
-    142
+    144
    ]
   },
   {
@@ -4982,7 +4988,7 @@
    "version": "0.6.11",
    "licence": "MIT",
    "texts": [
-    144
+    146
    ]
   },
   {
@@ -4990,7 +4996,7 @@
    "version": "0.3.3",
    "licence": "MIT",
    "texts": [
-    142
+    144
    ]
   },
   {
@@ -4998,7 +5004,7 @@
    "version": "0.3.3",
    "licence": "MIT",
    "texts": [
-    142
+    144
    ]
   },
   {
@@ -5006,7 +5012,7 @@
    "version": "0.1.44",
    "licence": "MIT",
    "texts": [
-    75
+    82
    ]
   },
   {
@@ -5014,7 +5020,7 @@
    "version": "0.1.36",
    "licence": "MIT",
    "texts": [
-    75
+    82
    ]
   },
   {
@@ -5022,7 +5028,7 @@
    "version": "0.2.0",
    "licence": "MIT",
    "texts": [
-    75
+    82
    ],
    "within": "pass-cli"
   },
@@ -5031,7 +5037,7 @@
    "version": "0.3.23",
    "licence": "MIT",
    "texts": [
-    75
+    82
    ],
    "within": "pass-cli"
   },
@@ -5040,7 +5046,7 @@
    "version": "0.25.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    23
+    32
    ]
   },
   {
@@ -5048,7 +5054,7 @@
    "version": "0.2.5",
    "licence": "MIT",
    "texts": [
-    139
+    141
    ]
   },
   {
@@ -5073,7 +5079,7 @@
    "version": "1.20.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    86
+    14
    ]
   },
   {
@@ -5081,7 +5087,7 @@
    "version": "2.10.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    137
+    139
    ],
    "within": "pass-cli"
   },
@@ -5098,7 +5104,7 @@
    "version": "1.13.3",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    19
+    28
    ]
   },
   {
@@ -5115,7 +5121,7 @@
    "version": "0.6.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    95
+    97
    ]
   },
   {
@@ -5123,7 +5129,7 @@
    "version": "0.9.0",
    "licence": "ISC",
    "texts": [
-    106
+    108
    ]
   },
   {
@@ -5131,7 +5137,7 @@
    "version": "3.5.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    122
+    124
    ]
   },
   {
@@ -5139,7 +5145,7 @@
    "version": "0.7.2",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    128
+    130
    ]
   },
   {
@@ -5147,7 +5153,7 @@
    "version": "2.5.9",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    28
+    37
    ]
   },
   {
@@ -5164,7 +5170,7 @@
    "version": "0.6.0",
    "licence": "MIT",
    "texts": [
-    72
+    79
    ]
   },
   {
@@ -5172,7 +5178,7 @@
    "version": "1.0.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    66
+    73
    ]
   },
   {
@@ -5180,7 +5186,7 @@
    "version": "1.1.0",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    66
+    73
    ]
   },
   {
@@ -5205,7 +5211,7 @@
    "version": "1.29.3",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    50
+    59
    ]
   },
   {
@@ -5213,7 +5219,7 @@
    "version": "2.2.8",
    "licence": "MIT",
    "texts": [
-    168
+    170
    ]
   },
   {
@@ -5229,7 +5235,7 @@
    "version": "0.3.2",
    "licence": "MIT",
    "texts": [
-    138
+    140
    ]
   },
   {
@@ -5237,7 +5243,7 @@
    "version": "0.2.6",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -5245,7 +5251,7 @@
    "version": "0.3.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    38
+    47
    ]
   },
   {
@@ -5253,7 +5259,7 @@
    "version": "1.1.0",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    53
+    60
    ]
   },
   {
@@ -5261,7 +5267,7 @@
    "version": "2.0.2",
    "licence": "MIT",
    "texts": [
-    108
+    110
    ]
   },
   {
@@ -5269,7 +5275,7 @@
    "version": "2.0.2",
    "licence": "MIT",
    "texts": [
-    111
+    113
    ]
   },
   {
@@ -5277,7 +5283,7 @@
    "version": "1.0.12",
    "licence": "CDLA-Permissive-2.0",
    "texts": [
-    130
+    132
    ]
   },
   {
@@ -5301,7 +5307,7 @@
    "version": "0.1.11",
    "licence": "Unlicense OR MIT",
    "texts": [
-    73
+    80
    ]
   },
   {
@@ -5309,7 +5315,7 @@
    "version": "0.8.1",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    81
+    88
    ]
   },
   {
@@ -5438,7 +5444,7 @@
    "version": "0.6.4",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -5446,7 +5452,7 @@
    "version": "0.57.4",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    78
+    85
    ]
   },
   {
@@ -5454,7 +5460,7 @@
    "version": "0.5.1",
    "licence": "MIT",
    "texts": [
-    186
+    188
    ],
    "within": "pass-cli"
   },
@@ -5488,7 +5494,7 @@
    "version": "0.18.1",
    "licence": "MIT OR Apache-2.0",
    "texts": [
-    176
+    178
    ],
    "within": "pass-cli"
   },
@@ -5497,7 +5503,7 @@
    "version": "0.8.4",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -5523,7 +5529,7 @@
    "version": "0.1.8",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -5531,7 +5537,7 @@
    "version": "1.9.2",
    "licence": "Apache-2.0 OR MIT",
    "texts": [
-    125
+    127
    ]
   },
   {
@@ -5548,7 +5554,7 @@
    "version": "0.2.5",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -5556,7 +5562,7 @@
    "version": "0.11.9",
    "licence": "Unicode-3.0",
    "texts": [
-    65
+    72
    ]
   },
   {
@@ -5564,7 +5570,7 @@
    "version": "0.6.9",
    "licence": "Zlib",
    "texts": [
-    121
+    123
    ]
   },
   {
@@ -5585,6 +5591,16 @@
   "MIT License\n\n    Copyright (c) Microsoft Corporation.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in all\n    copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n    SOFTWARE",
   "Permission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "The MIT License (MIT)\n\nCopyright (c) 2015 Andrew Gallant\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.",
+  "Copyright (c) 2016-2026 The RustCrypto Project Developers\nCopyright (c) 2016 Artyom Pavlov\nCopyright (c) 2009-2013 Mozilla Foundation\nCopyright (c) 2006-2009 Graydon Hoare\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2014 Alex Crichton\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2020-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2017-2025 RustCrypto Developers\nCopyright (c) 2017 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2018-2025 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2022-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "The MIT License (MIT)\n\nCopyright (c) 2014 Paho Lurie-Gregg\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
+  "Copyright (c) 2021-2026 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2018-2026 The rust-random Project Developers\nCopyright (c) 2014 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
+  "Copyright (c) 2018-2026 The Rand Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "MIT License\n\nCopyright (c) 2017 - Present Tauri Apps Contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2017 Sergio Benitez\nCopyright (c) 2014 Alex Crichton\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) Jacob Pratt et al.\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
@@ -5595,7 +5611,6 @@
   "Mozilla Public License Version 2.0\n==================================\n\n1. Definitions\n--------------\n\n1.1. \"Contributor\"\n    means each individual or legal entity that creates, contributes to\n    the creation of, or owns Covered Software.\n\n1.2. \"Contributor Version\"\n    means the combination of the Contributions of others (if any) used\n    by a Contributor and that particular Contributor's Contribution.\n\n1.3. \"Contribution\"\n    means Covered Software of a particular Contributor.\n\n1.4. \"Covered Software\"\n    means Source Code Form to which the initial Contributor has attached\n    the notice in Exhibit A, the Executable Form of such Source Code\n    Form, and Modifications of such Source Code Form, in each case\n    including portions thereof.\n\n1.5. \"Incompatible With Secondary Licenses\"\n    means\n\n    (a) that the initial Contributor has attached the notice described\n        in Exhibit B to the Covered Software; or\n\n    (b) that the Covered Software was made available under the terms of\n        version 1.1 or earlier of the License, but not also under the\n        terms of a Secondary License.\n\n1.6. \"Executable Form\"\n    means any form of the work other than Source Code Form.\n\n1.7. \"Larger Work\"\n    means a work that combines Covered Software with other material, in \n    a separate file or files, that is not Covered Software.\n\n1.8. \"License\"\n    means this document.\n\n1.9. \"Licensable\"\n    means having the right to grant, to the maximum extent possible,\n    whether at the time of the initial grant or subsequently, any and\n    all of the rights conveyed by this License.\n\n1.10. \"Modifications\"\n    means any of the following:\n\n    (a) any file in Source Code Form that results from an addition to,\n        deletion from, or modification of the contents of Covered\n        Software; or\n\n    (b) any new file in Source Code Form that contains any Covered\n        Software.\n\n1.11. \"Patent Claims\" of a Contributor\n    means any patent claim(s), including without limitation, method,\n    process, and apparatus claims, in any patent Licensable by such\n    Contributor that would be infringed, but for the grant of the\n    License, by the making, using, selling, offering for sale, having\n    made, import, or transfer of either its Contributions or its\n    Contributor Version.\n\n1.12. \"Secondary License\"\n    means either the GNU General Public License, Version 2.0, the GNU\n    Lesser General Public License, Version 2.1, the GNU Affero General\n    Public License, Version 3.0, or any later versions of those\n    licenses.\n\n1.13. \"Source Code Form\"\n    means the form of the work preferred for making modifications.\n\n1.14. \"You\" (or \"Your\")\n    means an individual or a legal entity exercising rights under this\n    License. For legal entities, \"You\" includes any entity that\n    controls, is controlled by, or is under common control with You. For\n    purposes of this definition, \"control\" means (a) the power, direct\n    or indirect, to cause the direction or management of such entity,\n    whether by contract or otherwise, or (b) ownership of more than\n    fifty percent (50%) of the outstanding shares or beneficial\n    ownership of such entity.\n\n2. License Grants and Conditions\n--------------------------------\n\n2.1. Grants\n\nEach Contributor hereby grants You a world-wide, royalty-free,\nnon-exclusive license:\n\n(a) under intellectual property rights (other than patent or trademark)\n    Licensable by such Contributor to use, reproduce, make available,\n    modify, display, perform, distribute, and otherwise exploit its\n    Contributions, either on an unmodified basis, with Modifications, or\n    as part of a Larger Work; and\n\n(b) under Patent Claims of such Contributor to make, use, sell, offer\n    for sale, have made, import, and otherwise transfer either its\n    Contributions or its Contributor Version.\n\n2.2. Effective Date\n\nThe licenses granted in Section 2.1 with respect to any Contribution\nbecome effective for each Contribution on the date the Contributor first\ndistributes such Contribution.\n\n2.3. Limitations on Grant Scope\n\nThe licenses granted in this Section 2 are the only rights granted under\nthis License. No additional rights or licenses will be implied from the\ndistribution or licensing of Covered Software under this License.\nNotwithstanding Section 2.1(b) above, no patent license is granted by a\nContributor:\n\n(a) for any code that a Contributor has removed from Covered Software;\n    or\n\n(b) for infringements caused by: (i) Your and any other third party's\n    modifications of Covered Software, or (ii) the combination of its\n    Contributions with other software (except as part of its Contributor\n    Version); or\n\n(c) under Patent Claims infringed by Covered Software in the absence of\n    its Contributions.\n\nThis License does not grant any rights in the trademarks, service marks,\nor logos of any Contributor (except as may be necessary to comply with\nthe notice requirements in Section 3.4).\n\n2.4. Subsequent Licenses\n\nNo Contributor makes additional grants as a result of Your choice to\ndistribute the Covered Software under a subsequent version of this\nLicense (see Section 10.2) or under the terms of a Secondary License (if\npermitted under the terms of Section 3.3).\n\n2.5. Representation\n\nEach Contributor represents that the Contributor believes its\nContributions are its original creation(s) or it has sufficient rights\nto grant the rights to its Contributions conveyed by this License.\n\n2.6. Fair Use\n\nThis License is not intended to limit any rights You have under\napplicable copyright doctrines of fair use, fair dealing, or other\nequivalents.\n\n2.7. Conditions\n\nSections 3.1, 3.2, 3.3, and 3.4 are conditions of the licenses granted\nin Section 2.1.\n\n3. Responsibilities\n-------------------\n\n3.1. Distribution of Source Form\n\nAll distribution of Covered Software in Source Code Form, including any\nModifications that You create or to which You contribute, must be under\nthe terms of this License. You must inform recipients that the Source\nCode Form of the Covered Software is governed by the terms of this\nLicense, and how they can obtain a copy of this License. You may not\nattempt to alter or restrict the recipients' rights in the Source Code\nForm.\n\n3.2. Distribution of Executable Form\n\nIf You distribute Covered Software in Executable Form then:\n\n(a) such Covered Software must also be made available in Source Code\n    Form, as described in Section 3.1, and You must inform recipients of\n    the Executable Form how they can obtain a copy of such Source Code\n    Form by reasonable means in a timely manner, at a charge no more\n    than the cost of distribution to the recipient; and\n\n(b) You may distribute such Executable Form under the terms of this\n    License, or sublicense it under different terms, provided that the\n    license for the Executable Form does not attempt to limit or alter\n    the recipients' rights in the Source Code Form under this License.\n\n3.3. Distribution of a Larger Work\n\nYou may create and distribute a Larger Work under terms of Your choice,\nprovided that You also comply with the requirements of this License for\nthe Covered Software. If the Larger Work is a combination of Covered\nSoftware with a work governed by one or more Secondary Licenses, and the\nCovered Software is not Incompatible With Secondary Licenses, this\nLicense permits You to additionally distribute such Covered Software\nunder the terms of such Secondary License(s), so that the recipient of\nthe Larger Work may, at their option, further distribute the Covered\nSoftware under the terms of either this License or such Secondary\nLicense(s).\n\n3.4. Notices\n\nYou may not remove or alter the substance of any license notices\n(including copyright notices, patent notices, disclaimers of warranty,\nor limitations of liability) contained within the Source Code Form of\nthe Covered Software, except that You may alter any license notices to\nthe extent required to remedy known factual inaccuracies.\n\n3.5. Application of Additional Terms\n\nYou may choose to offer, and to charge a fee for, warranty, support,\nindemnity or liability obligations to one or more recipients of Covered\nSoftware. However, You may do so only on Your own behalf, and not on\nbehalf of any Contributor. You must make it absolutely clear that any\nsuch warranty, support, indemnity, or liability obligation is offered by\nYou alone, and You hereby agree to indemnify every Contributor for any\nliability incurred by such Contributor as a result of warranty, support,\nindemnity or liability terms You offer. You may include additional\ndisclaimers of warranty and limitations of liability specific to any\njurisdiction.\n\n4. Inability to Comply Due to Statute or Regulation\n---------------------------------------------------\n\nIf it is impossible for You to comply with any of the terms of this\nLicense with respect to some or all of the Covered Software due to\nstatute, judicial order, or regulation then You must: (a) comply with\nthe terms of this License to the maximum extent possible; and (b)\ndescribe the limitations and the code they affect. Such description must\nbe placed in a text file included with all distributions of the Covered\nSoftware under this License. Except to the extent prohibited by statute\nor regulation, such description must be sufficiently detailed for a\nrecipient of ordinary skill to be able to understand it.\n\n5. Termination\n--------------\n\n5.1. The rights granted under this License will terminate automatically\nif You fail to comply with any of its terms. However, if You become\ncompliant, then the rights granted under this License from a particular\nContributor are reinstated (a) provisionally, unless and until such\nContributor explicitly and finally terminates Your grants, and (b) on an\nongoing basis, if such Contributor fails to notify You of the\nnon-compliance by some reasonable means prior to 60 days after You have\ncome back into compliance. Moreover, Your grants from a particular\nContributor are reinstated on an ongoing basis if such Contributor\nnotifies You of the non-compliance by some reasonable means, this is the\nfirst time You have received notice of non-compliance with this License\nfrom such Contributor, and You become compliant prior to 30 days after\nYour receipt of the notice.\n\n5.2. If You initiate litigation against any entity by asserting a patent\ninfringement claim (excluding declaratory judgment actions,\ncounter-claims, and cross-claims) alleging that a Contributor Version\ndirectly or indirectly infringes any patent, then the rights granted to\nYou by any and all Contributors for the Covered Software under Section\n2.1 of this License shall terminate.\n\n5.3. In the event of termination under Sections 5.1 or 5.2 above, all\nend user license agreements (excluding distributors and resellers) which\nhave been validly granted by You or Your distributors under this License\nprior to termination shall survive termination.\n\n************************************************************************\n*                                                                      *\n*  6. Disclaimer of Warranty                                           *\n*  -------------------------                                           *\n*                                                                      *\n*  Covered Software is provided under this License on an \"as is\"       *\n*  basis, without warranty of any kind, either expressed, implied, or  *\n*  statutory, including, without limitation, warranties that the       *\n*  Covered Software is free of defects, merchantable, fit for a        *\n*  particular purpose or non-infringing. The entire risk as to the     *\n*  quality and performance of the Covered Software is with You.        *\n*  Should any Covered Software prove defective in any respect, You     *\n*  (not any Contributor) assume the cost of any necessary servicing,   *\n*  repair, or correction. This disclaimer of warranty constitutes an   *\n*  essential part of this License. No use of any Covered Software is   *\n*  authorized under this License except under this disclaimer.         *\n*                                                                      *\n************************************************************************\n\n************************************************************************\n*                                                                      *\n*  7. Limitation of Liability                                          *\n*  --------------------------                                          *\n*                                                                      *\n*  Under no circumstances and under no legal theory, whether tort      *\n*  (including negligence), contract, or otherwise, shall any           *\n*  Contributor, or anyone who distributes Covered Software as          *\n*  permitted above, be liable to You for any direct, indirect,         *\n*  special, incidental, or consequential damages of any character      *\n*  including, without limitation, damages for lost profits, loss of    *\n*  goodwill, work stoppage, computer failure or malfunction, or any    *\n*  and all other commercial damages or losses, even if such party      *\n*  shall have been informed of the possibility of such damages. This   *\n*  limitation of liability shall not apply to liability for death or   *\n*  personal injury resulting from such party's negligence to the       *\n*  extent applicable law prohibits such limitation. Some               *\n*  jurisdictions do not allow the exclusion or limitation of           *\n*  incidental or consequential damages, so this exclusion and          *\n*  limitation may not apply to You.                                    *\n*                                                                      *\n************************************************************************\n\n8. Litigation\n-------------\n\nAny litigation relating to this License may be brought only in the\ncourts of a jurisdiction where the defendant maintains its principal\nplace of business and such litigation shall be governed by laws of that\njurisdiction, without reference to its conflict-of-law provisions.\nNothing in this Section shall prevent a party's ability to bring\ncross-claims or counter-claims.\n\n9. Miscellaneous\n----------------\n\nThis License represents the complete agreement concerning the subject\nmatter hereof. If any provision of this License is held to be\nunenforceable, such provision shall be reformed only to the extent\nnecessary to make it enforceable. Any law or regulation which provides\nthat the language of a contract shall be construed against the drafter\nshall not be used to construe this License against a Contributor.\n\n10. Versions of the License\n---------------------------\n\n10.1. New Versions\n\nMozilla Foundation is the license steward. Except as provided in Section\n10.3, no one other than the license steward has the right to modify or\npublish new versions of this License. Each version will be given a\ndistinguishing version number.\n\n10.2. Effect of New Versions\n\nYou may distribute the Covered Software under the terms of the version\nof the License under which You originally received the Covered Software,\nor under the terms of any subsequent version published by the license\nsteward.\n\n10.3. Modified Versions\n\nIf you create software not governed by this License, and you want to\ncreate a new license for such software, you may create and use a\nmodified version of this License if you rename the license and remove\nany references to the name of the license steward (except to note that\nsuch modified license differs from this License).\n\n10.4. Distributing Source Code Form that is Incompatible With Secondary\nLicenses\n\nIf You choose to distribute Source Code Form that is Incompatible With\nSecondary Licenses under the terms of this version of the License, the\nnotice described in Exhibit B of this License must be attached.\n\nExhibit A - Source Code Form License Notice\n-------------------------------------------\n\n  This Source Code Form is subject to the terms of the Mozilla Public\n  License, v. 2.0. If a copy of the MPL was not distributed with this\n  file, You can obtain one at https://mozilla.org/MPL/2.0/.\n\nIf it is not possible or desirable to put the notice in a particular\nfile, then You may include the notice in a location (such as a LICENSE\nfile in a relevant directory) where a recipient would be likely to look\nfor such a notice.\n\nYou may add additional accurate notices of copyright ownership.\n\nExhibit B - \"Incompatible With Secondary Licenses\" Notice\n---------------------------------------------------------\n\n  This Source Code Form is \"Incompatible With Secondary Licenses\", as\n  defined by the Mozilla Public License, v. 2.0.",
   "Creative Commons Legal Code\n\nCC0 1.0 Universal\n\n    CREATIVE COMMONS CORPORATION IS NOT A LAW FIRM AND DOES NOT PROVIDE\n    LEGAL SERVICES. DISTRIBUTION OF THIS DOCUMENT DOES NOT CREATE AN\n    ATTORNEY-CLIENT RELATIONSHIP. CREATIVE COMMONS PROVIDES THIS\n    INFORMATION ON AN \"AS-IS\" BASIS. CREATIVE COMMONS MAKES NO WARRANTIES\n    REGARDING THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS\n    PROVIDED HEREUNDER, AND DISCLAIMS LIABILITY FOR DAMAGES RESULTING FROM\n    THE USE OF THIS DOCUMENT OR THE INFORMATION OR WORKS PROVIDED\n    HEREUNDER.\n\nStatement of Purpose\n\nThe laws of most jurisdictions throughout the world automatically confer\nexclusive Copyright and Related Rights (defined below) upon the creator\nand subsequent owner(s) (each and all, an \"owner\") of an original work of\nauthorship and/or a database (each, a \"Work\").\n\nCertain owners wish to permanently relinquish those rights to a Work for\nthe purpose of contributing to a commons of creative, cultural and\nscientific works (\"Commons\") that the public can reliably and without fear\nof later claims of infringement build upon, modify, incorporate in other\nworks, reuse and redistribute as freely as possible in any form whatsoever\nand for any purposes, including without limitation commercial purposes.\nThese owners may contribute to the Commons to promote the ideal of a free\nculture and the further production of creative, cultural and scientific\nworks, or to gain reputation or greater distribution for their Work in\npart through the use and efforts of others.\n\nFor these and/or other purposes and motivations, and without any\nexpectation of additional consideration or compensation, the person\nassociating CC0 with a Work (the \"Affirmer\"), to the extent that he or she\nis an owner of Copyright and Related Rights in the Work, voluntarily\nelects to apply CC0 to the Work and publicly distribute the Work under its\nterms, with knowledge of his or her Copyright and Related Rights in the\nWork and the meaning and intended legal effect of CC0 on those rights.\n\n1. Copyright and Related Rights. A Work made available under CC0 may be\nprotected by copyright and related or neighboring rights (\"Copyright and\nRelated Rights\"). Copyright and Related Rights include, but are not\nlimited to, the following:\n\n  i. the right to reproduce, adapt, distribute, perform, display,\n     communicate, and translate a Work;\n ii. moral rights retained by the original author(s) and/or performer(s);\niii. publicity and privacy rights pertaining to a person's image or\n     likeness depicted in a Work;\n iv. rights protecting against unfair competition in regards to a Work,\n     subject to the limitations in paragraph 4(a), below;\n  v. rights protecting the extraction, dissemination, use and reuse of data\n     in a Work;\n vi. database rights (such as those arising under Directive 96/9/EC of the\n     European Parliament and of the Council of 11 March 1996 on the legal\n     protection of databases, and under any national implementation\n     thereof, including any amended or successor version of such\n     directive); and\nvii. other similar, equivalent or corresponding rights throughout the\n     world based on applicable law or treaty, and any national\n     implementations thereof.\n\n2. Waiver. To the greatest extent permitted by, but not in contravention\nof, applicable law, Affirmer hereby overtly, fully, permanently,\nirrevocably and unconditionally waives, abandons, and surrenders all of\nAffirmer's Copyright and Related Rights and associated claims and causes\nof action, whether now known or unknown (including existing as well as\nfuture claims and causes of action), in the Work (i) in all territories\nworldwide, (ii) for the maximum duration provided by applicable law or\ntreaty (including future time extensions), (iii) in any current or future\nmedium and for any number of copies, and (iv) for any purpose whatsoever,\nincluding without limitation commercial, advertising or promotional\npurposes (the \"Waiver\"). Affirmer makes the Waiver for the benefit of each\nmember of the public at large and to the detriment of Affirmer's heirs and\nsuccessors, fully intending that such Waiver shall not be subject to\nrevocation, rescission, cancellation, termination, or any other legal or\nequitable action to disrupt the quiet enjoyment of the Work by the public\nas contemplated by Affirmer's express Statement of Purpose.\n\n3. Public License Fallback. Should any part of the Waiver for any reason\nbe judged legally invalid or ineffective under applicable law, then the\nWaiver shall be preserved to the maximum extent permitted taking into\naccount Affirmer's express Statement of Purpose. In addition, to the\nextent the Waiver is so judged Affirmer hereby grants to each affected\nperson a royalty-free, non transferable, non sublicensable, non exclusive,\nirrevocable and unconditional license to exercise Affirmer's Copyright and\nRelated Rights in the Work (i) in all territories worldwide, (ii) for the\nmaximum duration provided by applicable law or treaty (including future\ntime extensions), (iii) in any current or future medium and for any number\nof copies, and (iv) for any purpose whatsoever, including without\nlimitation commercial, advertising or promotional purposes (the\n\"License\"). The License shall be deemed effective as of the date CC0 was\napplied by Affirmer to the Work. Should any part of the License for any\nreason be judged legally invalid or ineffective under applicable law, such\npartial invalidity or ineffectiveness shall not invalidate the remainder\nof the License, and in such case Affirmer hereby affirms that he or she\nwill not (i) exercise any of his or her remaining Copyright and Related\nRights in the Work or (ii) assert any associated claims and causes of\naction with respect to the Work, in either case contrary to Affirmer's\nexpress Statement of Purpose.\n\n4. Limitations and Disclaimers.\n\n a. No trademark or patent rights held by Affirmer are waived, abandoned,\n    surrendered, licensed or otherwise affected by this document.\n b. Affirmer offers the Work as-is and makes no representations or\n    warranties of any kind concerning the Work, express, implied,\n    statutory or otherwise, including without limitation warranties of\n    title, merchantability, fitness for a particular purpose, non\n    infringement, or the absence of latent or other defects, accuracy, or\n    the present or absence of errors, whether or not discoverable, all to\n    the greatest extent permissible under applicable law.\n c. Affirmer disclaims responsibility for clearing rights of other persons\n    that may apply to the Work or any use thereof, including without\n    limitation any person's Copyright and Related Rights in the Work.\n    Further, Affirmer disclaims responsibility for obtaining any necessary\n    consents, permissions or other rights required for any use of the\n    Work.\n d. Affirmer understands and acknowledges that Creative Commons is not a\n    party to this document and has no duty or obligation with respect to\n    this CC0 or use of the Work.",
   "Copyright (c) 2018-2025 The rust-random Project Developers\nCopyright (c) 2014 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2014 Alex Crichton\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2015 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2017 http-rs authors\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2018 Carl Lerche\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
@@ -5628,8 +5643,6 @@
   "MIT License\n\nCopyright (c) 2017 Matthew D. Steele\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2017 Contributors\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2014 The Rust Project Developers\nCopyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2018-2026 The rust-random Project Developers\nCopyright (c) 2014 The Rust Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2018-2026 The Rand Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "MIT License\n\nCopyright (c) 2023 dAxpeDDa\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "MIT License\n\nCopyright (c) 2017 Ivan Dubrov\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "MIT License\n\nCopyright (c) 2022 Chance Dinkins\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
@@ -5661,15 +5674,10 @@
   "MIT License\n\nCopyright (c) 2020-2022 Tauri Programme within The Commons Conservancy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2019-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2019-2026 The RustCrypto Project Developers\nCopyright (c) 2019 MobileCoin, LLC\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2021-2026 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2022-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "The MIT License (MIT)\n\nCopyright (c) 2014 Paho Lurie-Gregg\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2022-2025 The RustCrypto Project Developers\nCopyright (c) 2022 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2018-2024 The RustCrypto Project Developers\nCopyright (c) 2018 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2016-2025 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2018-2025 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2023-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2020-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2018-2022 RustCrypto Developers\nCopyright (c) 2018 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2025-2026 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2019-2025 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
@@ -5792,7 +5800,6 @@
   "The MIT License (MIT)\n\nCopyright (c) 2016 rust-derive-builder contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2017 Gulshan Singh, Antoni Boucher, Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2017-2024 The RustCrypto Project Developers\nCopyright (c) 2017 Gulshan Singh, Antoni Boucher, Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2017-2025 RustCrypto Developers\nCopyright (c) 2017 Artyom Pavlov\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2018-2023 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2020 The RustCrypto Project Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2018-2022 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
@@ -5827,7 +5834,6 @@
   "Copyright (c) 2014 The rusqlite developers\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.",
   "Copyright (c) 2024 The lru-slab Developers\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2019 Jeff Carpenter\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
-  "Copyright (c) 2016-2026 The RustCrypto Project Developers\nCopyright (c) 2016 Artyom Pavlov\nCopyright (c) 2009-2013 Mozilla Foundation\nCopyright (c) 2006-2009 Graydon Hoare\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "The MIT License (MIT)\n\nCopyright (c) 2015 Austin Bonander\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
   "Copyright (c) 2024-2025 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",
   "Copyright (c) 2024-2026 RustCrypto Developers\n\nPermission is hereby granted, free of charge, to any\nperson obtaining a copy of this software and associated\ndocumentation files (the \"Software\"), to deal in the\nSoftware without restriction, including without\nlimitation the rights to use, copy, modify, merge,\npublish, distribute, sublicense, and/or sell copies of\nthe Software, and to permit persons to whom the Software\nis furnished to do so, subject to the following\nconditions:\n\nThe above copyright notice and this permission notice\nshall be included in all copies or substantial portions\nof the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF\nANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED\nTO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A\nPARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT\nSHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\nOF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\nIN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\nDEALINGS IN THE SOFTWARE.",

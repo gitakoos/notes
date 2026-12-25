@@ -1,4 +1,5 @@
 import { ICONS } from "../icons";
+import { last } from "../last";
 import type { Folder, Note } from "../pass/model";
 import { sortFolders, sortNotes } from "../pass/sort";
 import { childFolders, notesIn } from "../pass/tree";
@@ -24,7 +25,7 @@ import { noteSortTool } from "./sorting";
 const MAX_VAULTS = 5;
 const NOTES_STEP = 60;
 
-/** The open vault: its name (a click lists the ones used last), the search, the new notes, its folders and notes as a tree, and how saving stands. */
+/** The open vault: its name (a click lists the ones used last), the search, the new notes, its folders and notes as a tree, and the assistant, and how saving stands. */
 export class Sidebar implements NamingList {
   readonly node: HTMLElement;
   private readonly vault: HTMLButtonElement;
@@ -70,10 +71,11 @@ export class Sidebar implements NamingList {
     });
     this.node = el("aside", "sidebar", [
       this.vault,
-      el("div", "side-actions", [side(TEXT.search, ICONS.search, "Ctrl+K", openSearch), ...this.writing, this.askRow.node]),
+      el("div", "side-actions", [side(TEXT.search, ICONS.search, "Ctrl+K", openSearch), ...this.writing]),
       heading,
       this.tree,
       this.selection,
+      this.askRow.node,
       this.account.node,
     ]);
   }
@@ -124,7 +126,7 @@ export class Sidebar implements NamingList {
   private showVaults(): void {
     const { state } = this;
     if (!state) return;
-    const vaults: MenuItem[] = likelyVaults(state, settings().recentVaults, MAX_VAULTS).map((vault) => ({
+    const vaults: MenuItem[] = likelyVaults(state, last().recentVaults, MAX_VAULTS).map((vault) => ({
       label: vault.name,
       lead: nameTile(vault.name),
       hint: String(noteCount(state, vault.shareId) ?? ""),

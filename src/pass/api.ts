@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { version } from "../../package.json";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import { demo } from "./demo";
@@ -118,9 +119,10 @@ export async function moveNote(shareId: string, itemId: string, folderId: string
   else demo.moveNote(shareId, itemId, folderId);
 }
 
-export async function addField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): Promise<void> {
-  if (inApp()) await run("pass_add_field", { shareId, itemId, kind, name, value });
-  else demo.addField(shareId, itemId, kind, name, value);
+/** Adds an extra field, or changes the value of the one with this name. */
+export async function setField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): Promise<void> {
+  if (inApp()) await run("pass_set_field", { shareId, itemId, kind, name, value });
+  else demo.setField(shareId, itemId, kind, name, value);
 }
 
 /** One note as Proton has it now; null when it is in the trash. */
@@ -226,10 +228,26 @@ export const stayAwake = async (isSaving: boolean): Promise<void> => {
 };
 
 /** The pages the app can open in the browser. */
-export type WebPage = "author" | "source";
+export type WebPage = "author" | "site" | "source" | "releases";
 
 export const openPage = async (page: WebPage): Promise<void> => {
   if (inApp()) await invoke("open_page", { page });
+};
+
+/** The number of the newest version on GitHub; asked only when the user wants to know. */
+export const newestVersion = async (): Promise<string> => (inApp() ? invoke<string>("newest_version") : version);
+
+/** How the app asks who opens it: Windows Hello, the screen lock of a phone, a password of its own on Linux, or nothing that is set up. */
+export type LockKind = "hello" | "device" | "password" | "none";
+/** "unavailable": what was asked before is not set up any more. */
+export type LockAnswer = "verified" | "refused" | "unavailable";
+
+export const lockHost = {
+  kind: async (): Promise<LockKind> => (inApp() ? invoke<LockKind>("lock_kind") : demo.lock.kind()),
+  verify: async (reason: string): Promise<LockAnswer> => (inApp() ? invoke<LockAnswer>("lock_verify", { reason }) : "verified"),
+  checkPassword: async (password: string): Promise<LockAnswer> => (inApp() ? invoke<LockAnswer>("lock_check_password", { password }) : password === demo.lock.password ? "verified" : "refused"),
+  setPassword: async (password: string): Promise<void> => (inApp() ? invoke("lock_set_password", { password }) : void (demo.lock.password = password)),
+  hidePreview: async (on: boolean): Promise<void> => (inApp() ? invoke("lock_hide_preview", { on }) : undefined),
 };
 
 type Asked = Exclude<Service, "off">;

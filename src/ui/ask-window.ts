@@ -252,10 +252,10 @@ export class AskWindow {
 
 /** The row that opens the window, with its key; it only stands there when there is someone to ask. */
 export function askButton(open: () => void): { node: HTMLElement; sync: () => void } {
-  const node = button("side-button", [], open);
+  const node = button("side-button side-ask", [], open);
   const sync = (): void => {
     node.hidden = settings().assistant.service === "off";
-    node.replaceChildren(icon(ICONS.ask), TEXT.askWho.replace("{}", assistantName()), el("kbd", "", ["Ctrl+J"]));
+    node.replaceChildren(icon(ICONS.ask), TEXT.assistant, el("kbd", "", ["Ctrl+J"]));
   };
   sync();
   return { node, sync };

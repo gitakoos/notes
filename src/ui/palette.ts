@@ -1,8 +1,8 @@
 import { ICONS } from "../icons";
+import { last } from "../last";
 import type { Note } from "../pass/model";
 import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, type Snippet } from "../pass/search";
 import { isPhone } from "../phone";
-import { settings } from "../settings";
 import { allNotes, findNote, isRead, lastNotes, openNote, placeOf, type AppState } from "../state";
 import { TEXT } from "../text";
 import { findVaults, likelyVaults } from "../vaults";
@@ -105,7 +105,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     return [
       ...write,
       ...group(TEXT.recent, recent.slice(0, MAX_RECENT), noteRow),
-      ...group(TEXT.vaults, likelyVaults(state, settings().recentVaults, MAX_VAULTS), vaultRow),
+      ...group(TEXT.vaults, likelyVaults(state, last().recentVaults, MAX_VAULTS), vaultRow),
       ...(state.vaults.length > MAX_VAULTS ? [row(icon(ICONS.vaults), TEXT.allVaults, String(state.vaults.length), run(() => actions.chooseVault()))] : []),
     ];
   };

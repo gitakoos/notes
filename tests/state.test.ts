@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../src/pass/model";
-import { INITIAL_STATE, lastNotes, stageOf } from "../src/state";
+import { homelessNotes, INITIAL_STATE, lastNotes, stageOf } from "../src/state";
 
 const account = { id: "a", name: "a@example.com" };
 
@@ -41,5 +41,18 @@ describe("stageOf", () => {
 
   it("shows what went wrong", () => {
     expect(stageOf({ phase: "error", signingIn: null, account: null })).toBe("error");
+  });
+});
+
+describe("homelessNotes", () => {
+  it("has the unsaved notes of vaults that are gone, and no others", () => {
+    const note = (id: string, shareId: string, over: Partial<Note> = {}): Note => ({ id, itemId: null, shareId, folderId: null, title: id, text: "", fields: [], hasFiles: false, created: "", modified: "", ...over });
+    const contents = {
+      here: { folders: [], notes: [note("waits", "here", { local: "dirty" })] },
+      gone: { folders: [], notes: [note("lost", "gone", { local: "failed" }), note("saved", "gone", { itemId: "i" })] },
+    };
+    const state = { ...INITIAL_STATE, phase: "ready" as const, vaults: [{ name: "Here", shareId: "here" }], contents };
+    expect(homelessNotes(state).map((n) => n.id)).toEqual(["lost"]);
+    expect(homelessNotes({ ...state, phase: "loading" })).toEqual([]);
   });
 });

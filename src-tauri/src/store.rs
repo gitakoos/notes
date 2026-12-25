@@ -4,7 +4,9 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use sha2::{Digest, Sha256};
 
 #[cfg(windows)]
 mod sealing {
@@ -97,6 +99,12 @@ mod sealing {
     }
 }
 
+/// The name of an account's file. It is a hash, so the folder does not tell whose notes these are.
+pub fn name(account: &str) -> String {
+    let hash: String = Sha256::digest(account).iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("{hash}.bin")
+}
+
 /// Writes the text next to the file first, so a crash leaves the old or the new one, never a half.
 pub fn write(file: &Path, text: &str) -> Result<(), String> {
     let sealed = sealing::seal(text.as_bytes())?;
@@ -115,25 +123,33 @@ pub fn read(file: &Path) -> Result<Option<String>, String> {
     if !file.exists() {
         return Ok(None);
     }
-    let sealed = fs::read(file).map_err(|e| e.to_string())?;
+    let sealed = fs::read(file).map_err(|e| format!("the kept file did not open: {e}"))?;
     let bytes = sealing::open(&sealed)?;
     String::from_utf8(bytes).map(Some).map_err(|e| e.to_string())
 }
 
+fn aside(file: &Path, n: usize) -> PathBuf {
+    file.with_extension(format!("unreadable-{n}"))
+}
+
 /// Renames a file that cannot be used, so that nothing overwrites it or an earlier one set aside.
 pub fn set_aside(file: &Path) -> Result<(), String> {
-    let free = (1..).map(|n| file.with_extension(format!("unreadable-{n}"))).find(|path| !path.exists());
+    let free = (1..).map(|n| aside(file, n)).find(|path| !path.exists());
     free.map_or(Ok(()), |path| fs::rename(file, path).map_err(|e| e.to_string()))
 }
 
+/// Deletes a file, the ones of it that were set aside, and one that a crash left half written.
 pub fn clear(file: &Path) -> Result<(), String> {
-    if file.exists() { fs::remove_file(file).map_err(|e| e.to_string()) } else { Ok(()) }
+    let all = [file.to_path_buf(), file.with_extension("new")].into_iter().chain((1..).map(|n| aside(file, n)).take_while(|path| path.exists()));
+    for path in all.filter(|path| path.exists()) {
+        fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 #[cfg(all(test, not(target_os = "android")))]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn file(name: &str) -> PathBuf {
         let folder = std::env::temp_dir().join(format!("notes-test-{}-{name}", std::process::id()));
@@ -172,6 +188,25 @@ mod tests {
         fs::write(&file, b"garbage").unwrap();
         assert!(read(&file).is_err());
         assert!(file.exists());
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_name_of_a_file_does_not_have_the_account() {
+        assert_eq!(name("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad.bin");
+    }
+
+    #[test]
+    fn clearing_takes_the_files_set_aside_too() {
+        let file = file("clear");
+        for _ in 0..2 {
+            fs::write(&file, b"old").unwrap();
+            set_aside(&file).unwrap();
+        }
+        write(&file, "new").unwrap();
+        fs::write(file.with_extension("new"), b"half").unwrap();
+        clear(&file).unwrap();
+        assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 0);
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 

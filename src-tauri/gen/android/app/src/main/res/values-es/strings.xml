@@ -1,0 +1,12 @@
+<resources>
+    <string name="sign_in">Inicio de sesión</string>
+    <string name="sign_in_waits">Esperando el inicio de sesión en el navegador</string>
+    <string name="sign_in_back">Cuando termines allí, toca aquí para volver.</string>
+    <string name="saving">Guardando</string>
+    <string name="saving_notes">Guardando tus notas</string>
+    <string name="widget_name">Búsqueda y nota de hoy</string>
+    <string name="widget_about">Busca en tus notas y escribe la nota de hoy</string>
+    <string name="widget_search">Buscar</string>
+    <string name="widget_daily">Nota de hoy</string>
+    <string name="widget_no_place">Elegir un lugar</string>
+</resources>

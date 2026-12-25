@@ -8,7 +8,7 @@ use std::path::Path;
 #[cfg(not(target_os = "android"))]
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[cfg(target_os = "android")]
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
@@ -94,6 +94,52 @@ fn read_all(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
 }
 
 static SIGN_IN_GIVEN_UP: AtomicBool = AtomicBool::new(false);
+static SIGNING_IN: AtomicBool = AtomicBool::new(false);
+static CALLS: AtomicUsize = AtomicUsize::new(0);
+/// How long the end of the app waits for a sign-in to stop.
+const END_LIMIT: Duration = Duration::from_secs(1);
+
+/// A call on its way. There is none while somebody signs in: one that finds nobody signed in deletes the session the sign-in works on.
+struct Call;
+
+impl Call {
+    fn start() -> Result<Self, String> {
+        CALLS.fetch_add(1, Ordering::SeqCst);
+        let call = Self;
+        if SIGNING_IN.load(Ordering::SeqCst) { Err("signing in".into()) } else { Ok(call) }
+    }
+}
+
+impl Drop for Call {
+    fn drop(&mut self) {
+        CALLS.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// The sign-in on its way, once the calls before it are over; `None` when it was given up meanwhile.
+struct SignIn;
+
+impl SignIn {
+    fn start() -> Result<Option<Self>, String> {
+        if SIGNING_IN.swap(true, Ordering::SeqCst) {
+            return Err("signing in".into());
+        }
+        let turn = Self;
+        while CALLS.load(Ordering::SeqCst) > 0 {
+            if SIGN_IN_GIVEN_UP.load(Ordering::Relaxed) {
+                return Ok(None);
+            }
+            thread::sleep(POLL);
+        }
+        Ok(Some(turn))
+    }
+}
+
+impl Drop for SignIn {
+    fn drop(&mut self) {
+        SIGNING_IN.store(false, Ordering::SeqCst);
+    }
+}
 /// On Android the CLI cannot lock its session file, so two of them must not renew the session at once.
 #[cfg(target_os = "android")]
 static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
@@ -116,6 +162,7 @@ fn wait(child: &mut Child, limit: Duration, given_up: impl Fn() -> bool) -> Resu
 
 /// Runs the CLI; one that does not end within the limit is stopped and counts as timed out.
 pub fn run(args: Vec<String>, stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
+    let _call = Call::start()?;
     #[cfg(target_os = "android")]
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let mut command = program()?;
@@ -124,7 +171,8 @@ pub fn run(args: Vec<String>, stdin: Option<String>, limit: Duration) -> Result<
     quiet(&mut command);
     let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
     if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        pipe.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+        // (beside the program, so one that hangs still meets its limit; what it did not take shows in how it ends)
+        thread::spawn(move || pipe.write_all(text.as_bytes()));
     }
     let stdout = read_all(child.stdout.take().ok_or("no output")?);
     let stderr = read_all(child.stderr.take().ok_or("no output")?);
@@ -145,6 +193,15 @@ pub fn give_up_sign_in() {
     SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
 }
 
+/// Stops a sign-in when the app ends: a CLI left behind could still finish it.
+pub fn end_sign_in() {
+    give_up_sign_in();
+    let end = Instant::now() + END_LIMIT;
+    while SIGNING_IN.load(Ordering::SeqCst) && Instant::now() < end {
+        thread::sleep(POLL);
+    }
+}
+
 /// What went wrong with a sign-in, without any address: one could carry the sign-in link.
 fn without_links(complaint: &str) -> String {
     complaint.lines().filter(|line| !line.contains("://")).collect::<Vec<_>>().join("\n")
@@ -160,16 +217,13 @@ fn signed_in(child: &mut Child, limit: Duration) -> Result<bool, String> {
     }
 }
 
-/// The web sign-in: the CLI only prints the address of the page, which is opened for it here, and waits. No other call may
-/// run meanwhile: one that finds nobody signed in deletes the session the sign-in is working on.
+/// The web sign-in: the CLI only prints the address of the page, which is opened for it here, and waits.
 pub fn sign_in(limit: Duration) -> Result<bool, String> {
     use std::io::{BufRead, BufReader};
     SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
-    #[cfg(target_os = "android")]
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-    if SIGN_IN_GIVEN_UP.load(Ordering::Relaxed) {
+    let Some(_turn) = SignIn::start()? else {
         return Ok(false);
-    }
+    };
     let mut command = program()?;
     command.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     quiet(&mut command);
@@ -277,7 +331,7 @@ pub fn update_args(share_id: &str, item_id: &str, title: &str, note: &str) -> Ar
     within_limit(args)
 }
 
-/// A new extra field: "text", "hidden" or "totp".
+/// An extra field: "text", "hidden" or "totp". One with this name gets the value and keeps its type, otherwise it is made.
 pub fn field_args(share_id: &str, item_id: &str, kind: &str, name: &str, value: &str) -> Args {
     if !["text", "hidden", "totp"].contains(&kind) {
         return Err("invalid field type".into());
@@ -368,6 +422,21 @@ pub fn folder_is_empty(list: &str, folder_id: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_call_runs_during_a_sign_in_and_a_sign_in_waits_for_the_calls() {
+        let call = Call::start().unwrap();
+        SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
+        assert!(SignIn::start().unwrap().is_none());
+        drop(call);
+        SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
+        let sign_in = SignIn::start().unwrap();
+        assert!(sign_in.is_some());
+        assert!(Call::start().is_err());
+        assert!(SignIn::start().is_err());
+        drop(sign_in);
+        assert!(Call::start().is_ok());
+    }
 
     #[test]
     fn only_protons_own_address_counts_as_the_sign_in_page() {

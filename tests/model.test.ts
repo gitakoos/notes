@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAttachments, parseCreatedId, parseFolders, parseNotes, parseVaults } from "../src/pass/model";
+import { isChangeable, isFreeName, parseAttachments, parseCreatedId, parseFolders, parseNotes, parseVaults } from "../src/pass/model";
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: "i1",
@@ -125,5 +125,25 @@ describe("parseCreatedId", () => {
   it("gives null for a sentence and for no output", () => {
     expect(parseCreatedId("Item created successfully")).toBeNull();
     expect(parseCreatedId("")).toBeNull();
+  });
+});
+
+describe("extra fields", () => {
+  const door = { name: "Door code", kind: "hidden", value: "1" } as const;
+  const code = { name: "Router", kind: "totp", value: "JBSWY3DPEHPK3PXP" } as const;
+
+  it("have names of their own", () => {
+    expect(isFreeName("PIN", [door])).toBe(true);
+    expect(isFreeName(" door CODE ", [door])).toBe(false);
+    expect(isFreeName("Title", [])).toBe(false);
+    expect(isFreeName("a=b", [])).toBe(false);
+  });
+
+  it("can be changed when the CLI finds them by their name", () => {
+    expect(isChangeable(door, [door, code])).toBe(true);
+    expect(isChangeable(code, [door, code])).toBe(false);
+    expect(isChangeable(door, [door, { ...door }])).toBe(false);
+    expect(isChangeable({ ...door, name: "note" }, [])).toBe(false);
+    expect(isChangeable({ ...door, name: "Door " }, [])).toBe(false);
   });
 });

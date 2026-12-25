@@ -10,6 +10,8 @@ export type PlaceMark = "pending" | "failed";
 /** What a vault and a folder carry while they are made here. */
 interface MadeHere {
   local?: PlaceMark;
+  /** Why it was refused the last time, in the words of the window. */
+  problem?: string;
   /** The name (and for a folder its place) that was sent to make it while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { name: string; known: string[]; parentId?: string | null };
   /** When this app last saved it (milliseconds), so an older reading does not undo it. */
@@ -28,6 +30,20 @@ export interface ExtraField {
   name: string;
   kind: FieldKind;
   value: string;
+}
+
+/** Names `item update` takes for the note itself. */
+const OWN_FIELDS = ["title", "note", "notes", "name"];
+
+/** Whether a new field can have this name: the CLI would change the note or an older field instead. */
+export function isFreeName(name: string, fields: readonly ExtraField[]): boolean {
+  const lower = name.trim().toLowerCase();
+  return !name.includes("=") && !OWN_FIELDS.includes(lower) && !fields.some((field) => field.name.toLowerCase() === lower);
+}
+
+/** Whether the CLI can change this field. It cannot change a one-time code, and it finds a field by its name alone. */
+export function isChangeable(field: ExtraField, fields: readonly ExtraField[]): boolean {
+  return (field.kind === "text" || field.kind === "hidden") && field.name === field.name.trim() && isFreeName(field.name, fields.filter((other) => other !== field));
 }
 
 const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden", Totp: "totp", Timestamp: "timestamp" };
@@ -53,6 +69,8 @@ export interface Note {
   fields: ExtraField[];
   hasFiles: boolean;
   local?: LocalMark;
+  /** Why it was refused the last time, in the words of the window. */
+  problem?: string;
   /** What was sent to make the note while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { title: string; text: string; known: string[] };
   /** While it is not saved: the versions of the note Proton can have that are known here. Any other one was written somewhere else. */
@@ -132,7 +150,8 @@ export function parseAttachments(json: string): Attachment[] {
 /** The note in the CLI's answer about one item; null when it is in the trash. */
 export function parseNote(json: string): Note | null {
   const data: unknown = JSON.parse(json);
-  return isObject(data) ? (parseNotes(JSON.stringify({ items: [data.item] }))[0] ?? null) : null;
+  if (!isObject(data) || !isObject(data.item)) throw new Error("unexpected answer");
+  return parseNotes(JSON.stringify({ items: [data.item] }))[0] ?? null;
 }
 
 export function parseNotes(json: string): Note[] {

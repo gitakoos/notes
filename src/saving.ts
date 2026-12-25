@@ -1,4 +1,4 @@
-import { dropNote, findFolder, message, notify, patchNote, setNotes, store } from "./app-store";
+import { dropNote, findFolder, message, notify, patchNote, setNotes, store, uploadedNote } from "./app-store";
 import { keepNow } from "./keeping";
 import { inBackground, track } from "./background";
 import { createNote, moveNote, OfflineError, readContent, readNote, trashNote, updateNote } from "./pass/api";
@@ -8,15 +8,15 @@ import type { Note } from "./pass/model";
 import { cleanTitle, titleFrom } from "./pass/title";
 import { placeReady, realId, retryPlaces } from "./places";
 import { SaveQueue } from "./save-queue";
-import { allNotes, findNote, movingNotes, unsavedNotes } from "./state";
+import { allNotes, findNote, isHomeless, movingNotes, unsavedNotes } from "./state";
 import { TEXT } from "./text";
 
 /** A changed note is saved this long after the last change, or at once when it is left; a failed save goes again after it. */
 const SAVE_IDLE_MS = 30_000;
 
 export const saves = new SaveQueue(save, SAVE_IDLE_MS);
-/** The Proton ids of notes trashed here, so a reading that started earlier does not bring them back. */
-export const trashed = new Set<string>();
+/** The Proton ids of notes trashed here and when, so a reading that started earlier does not bring them back. */
+export const trashed = new Map<string, number>();
 
 /** A note as Proton gets it. One still without a title gets its first line. */
 const outgoing = (note: Note): { title: string; text: string } => ({ title: cleanTitle(note.title) || cleanTitle(titleFrom(plainText(note.text))) || TEXT.untitled, text: note.text.trimEnd() });
@@ -29,18 +29,27 @@ async function findSent({ sent, shareId }: Pick<Note, "sent" | "shareId">): Prom
   return findSaved((await readContent(shareId)).notes, sent, sent.known)?.itemId ?? null;
 }
 
-/** Keeps what another device wrote into the note since it was last read, before a save writes over it. */
-async function keepOther(id: string, shareId: string, itemId: string): Promise<void> {
+/** Keeps what another device wrote into the note since it was last read, before a save writes over it. False when the note is in the trash. */
+async function keepOther(id: string, shareId: string, itemId: string): Promise<boolean> {
   const theirs = await readNote(shareId, itemId);
   const here = findNote(store.current, id);
-  if (!theirs || !here) return;
-  const others = changedElsewhere([theirs], [here], Date.now());
-  if (!others.length) return;
-  patchNote(id, { known: [...(here.known ?? []), versionOf(theirs)] });
-  keepOthers(others);
+  if (!theirs) return false;
+  const others = here ? changedElsewhere([theirs], [here], Date.now()) : [];
+  if (here && others.length) {
+    patchNote(id, { known: [...(here.known ?? []), versionOf(theirs)] });
+    keepOthers(others);
+  }
+  return true;
 }
 
+/** What is left of the notes when one of them got its id in Proton: another one with that id is Proton's copy of it. Written on, it goes on as a note of its own. */
+const withoutCopies = (notes: readonly Note[], id: string, itemId: string | null): Note[] =>
+  notes
+    .filter((note) => note.id === id || !itemId || note.itemId !== itemId || note.local)
+    .map((note) => (note.id !== id && itemId && note.itemId === itemId && note.local !== "pending" ? { ...note, itemId: null, known: undefined } : note));
+
 async function save(id: string): Promise<void> {
+  if (store.current.signingIn === "browser") return saves.touch(id);
   const note = findNote(store.current, id);
   if (!note) return;
   if (!note.itemId && !note.title.trim() && !note.text.trim()) {
@@ -49,13 +58,20 @@ async function save(id: string): Promise<void> {
     return;
   }
   const { title, text } = outgoing(note);
+  if (isHomeless(store.current, note)) {
+    patchNote(id, { local: "failed", problem: TEXT.vaultGone, title });
+    return;
+  }
   patchNote(id, { local: "pending", title });
   try {
     const place = note.itemId ? { shareId: note.shareId, folderId: note.folderId } : await placeReady(note.shareId, note.folderId);
     const { shareId } = place;
     let itemId = note.itemId ?? (await findSent({ sent: note.sent, shareId }));
     if (itemId) {
-      if (note.itemId) await keepOther(id, shareId, itemId);
+      if (note.itemId && !(await keepOther(id, shareId, itemId))) {
+        patchNote(id, { itemId: null, sent: undefined, known: undefined, local: "dirty" });
+        return await save(id);
+      }
       const known = findNote(store.current, id)?.known;
       patchNote(id, { known: known && [...known, { title, text }] });
       await updateNote(shareId, itemId, title, text);
@@ -73,8 +89,9 @@ async function save(id: string): Promise<void> {
     }
     const unchanged = now.title.trim() === title && now.text.trimEnd() === text;
     setNotes(shareId, (notes) =>
-      notes.filter((n) => n.id === id || !itemId || n.itemId !== itemId).map((n) => (n.id === id ? { ...n, itemId, sent: itemId ? undefined : n.sent, savedAt: Date.now(), known: unchanged ? undefined : [{ title, text }], local: unchanged ? undefined : "dirty" } : n)),
+      withoutCopies(notes, id, itemId).map((n) => (n.id === id ? { ...n, itemId, sent: itemId ? undefined : n.sent, savedAt: Date.now(), known: unchanged ? undefined : [{ title, text }], local: unchanged ? undefined : "dirty", problem: undefined } : n)),
     );
+    uploadedNote(note.itemId ? "changed" : "made", { ...now, title });
     if (!note.itemId && now.folderId !== place.folderId) putInFolder([id], now.folderId);
   } catch (error) {
     if (error instanceof OfflineError) {
@@ -83,7 +100,7 @@ async function save(id: string): Promise<void> {
       saves.touch(id);
       return;
     }
-    patchNote(id, { local: "failed" });
+    patchNote(id, { local: "failed", problem: message(error) });
     const final = message(error) === TEXT.tooLong;
     if (!final) saves.touch(id);
     if (note.local !== "failed") notify("error", final ? TEXT.tooLong : `${TEXT.saveFailed} ${message(error)}`);
@@ -102,9 +119,11 @@ export function keepOthers(others: readonly Note[]): void {
 
 /** Moves a note already gone from the window to Proton's trash, and brings it back when that fails. */
 async function sendToTrash(note: Note, itemId: string): Promise<boolean> {
-  trashed.add(itemId);
+  trashed.set(itemId, Infinity);
   try {
     await inBackground(() => trashNote(note.shareId, itemId));
+    trashed.set(itemId, Date.now());
+    uploadedNote("trashed", note);
     return true;
   } catch (error) {
     trashed.delete(itemId);
@@ -117,6 +136,11 @@ async function sendToTrash(note: Note, itemId: string): Promise<boolean> {
 
 /** Trashes a note after its last changes are saved, so the trash has them too. When they cannot be, it stays, or goes without them if `lossy`. */
 async function trashOne(note: Note, lossy: boolean): Promise<boolean> {
+  if (isHomeless(store.current, note)) {
+    saves.forget(note.id);
+    dropNote(note);
+    return false;
+  }
   if (note.itemId && note.local) {
     await saves.flush(note.id);
     const now = findNote(store.current, note.id);
@@ -131,7 +155,8 @@ async function trashOne(note: Note, lossy: boolean): Promise<boolean> {
   }
   saves.forget(note.id);
   dropNote(note);
-  return note.itemId ? sendToTrash(note, note.itemId) : false;
+  const itemId = note.itemId ?? (note.local === "pending" ? null : await findSent(note).catch(() => null));
+  return itemId ? sendToTrash(note, itemId) : false;
 }
 
 /** Moves notes to Proton's trash. One Proton never had is simply gone. */
@@ -163,6 +188,7 @@ async function move(id: string): Promise<void> {
         if (!note?.itemId || !note.moving) return;
         const { shareId, folderId } = await placeReady(note.shareId, note.folderId);
         await moveNote(shareId, note.itemId, folderId);
+        uploadedNote("moved", { ...note, shareId, folderId });
         const wanted = findNote(store.current, id)?.folderId;
         if (wanted === folderId || wanted === note.folderId) patchNote(id, { folderId, moving: undefined, movedAt: Date.now() });
       }),
@@ -177,6 +203,24 @@ async function move(id: string): Promise<void> {
     patchNote(id, { moving: undefined });
     notify("error", `${TEXT.moveFailed} ${message(error)}`);
   }
+}
+
+/** The text of a note with its fields under it: a new note in Proton starts without them. */
+function textWithFields({ text, fields }: Note): string {
+  const lines = fields.filter(({ kind, value }) => kind === "text" && value).map(({ name, value }) => `${name}: ${value}`);
+  return lines.length ? `${text.trimEnd()}\n\n${lines.join("\n")}` : text;
+}
+
+/** Puts a note whose vault is gone into another vault, as a new note there. */
+export function rehome(id: string, vault: string): void {
+  const note = findNote(store.current, id);
+  if (!note) return;
+  const shareId = realId(vault);
+  saves.forget(id);
+  dropNote(note);
+  setNotes(shareId, (notes) => [{ ...note, text: textWithFields(note), fields: [], hasFiles: false, shareId, folderId: null, itemId: null, sent: undefined, known: undefined, moving: undefined, problem: undefined, local: "dirty" }, ...notes]);
+  saves.touch(id);
+  void saves.flush(id);
 }
 
 /** Sends everything Proton does not have yet: the vaults and folders first, then the moves and the notes. */

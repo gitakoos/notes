@@ -179,6 +179,21 @@ pub fn forget_secret() -> Result<(), String> {
     ask("forgetSecret", ())
 }
 
+/// Whether the phone has a PIN, a pattern, a password or a fingerprint set up.
+pub fn has_screen_lock() -> Result<bool, String> {
+    Ok(ask_value("hasScreenLock", ())?.unwrap_or(false))
+}
+
+/// Asks for the screen lock of the phone; false when it was not given.
+pub fn ask_owner(reason: &str) -> Result<bool, String> {
+    Ok(ask_value("askOwner", json!({ "reason": reason }))?.unwrap_or(false))
+}
+
+/// Keeps pictures of the window out of the recent apps also where Android has no word for that alone.
+pub fn hide_preview(on: bool) -> Result<(), String> {
+    ask("hidePreview", json!({ "on": on }))
+}
+
 /// The bars of the system in the colours of the window.
 pub fn set_look(background: &str, is_dark: bool) -> Result<(), String> {
     ask("setLook", json!({ "background": background, "isDark": is_dark }))

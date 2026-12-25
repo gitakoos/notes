@@ -1,4 +1,4 @@
-import { formatAge, formatDate, formatShortDate } from "../format";
+import { counted, formatAge, formatDate, formatShortDate } from "../format";
 import { ICONS } from "../icons";
 import { plainText } from "../pass/markdown";
 import type { Folder, Note } from "../pass/model";
@@ -98,7 +98,7 @@ export class PlaceView implements NamingList {
     const { noteSort } = settings();
     const here = sortNotes(notesIn(notes, folders, state.folderId), noteSort);
     const inside = sortFolders(childFolders(folders, state.folderId), noteSort);
-    const count = [inside.length ? `${inside.length} ${inside.length === 1 ? TEXT.oneFolder : TEXT.foldersCounted}` : "", here.length || !inside.length ? `${here.length} ${here.length === 1 ? TEXT.oneNote : TEXT.notesCounted}` : ""].filter(Boolean).join(", ");
+    const count = [inside.length ? counted(inside.length, TEXT.oneFolder, TEXT.foldersCounted) : "", here.length || !inside.length ? counted(here.length, TEXT.oneNote, TEXT.notesCounted) : ""].filter(Boolean).join(", ");
     const folderRows = inside.map((folder) => this.folderRow(folder));
     const noteRows = this.limits.rows(`${state.vaultId}/${state.folderId}`, here, (note) => this.noteRow(note));
     if (isPhone) {

@@ -44,7 +44,15 @@ export const assistantName = (): string => (settings().assistant.service === "lo
 
 export const whereItGoes = (): string => (settings().assistant.service === "local" ? TEXT.staysHere : TEXT.goesToProton);
 
-export const askLabel = (): string => TEXT.askWho.replace("{}", assistantName());
+/** "Lumo", or only that it is an assistant: a model of one's own has no name to call it by. */
+const isNamed = (): boolean => settings().assistant.service !== "local";
+
+export const askLabel = (): string => (isNamed() ? TEXT.askWho.replace("{}", assistantName()) : TEXT.askAssistant);
+
+export const writeHereLabel = (): string => (isNamed() ? TEXT.askWriteHere.replace("{}", assistantName()) : TEXT.assistantWriteHere);
+
+/** Its name where there is room for one word. */
+export const shortName = (): string => (isNamed() ? assistantName() : TEXT.assistant);
 
 /** What went wrong, in the words of the window. */
 export function assistantError(error: unknown): string {
@@ -53,6 +61,7 @@ export function assistantError(error: unknown): string {
   const status = /^assistant status (\d+): (.*)$/s.exec(text);
   if (text.startsWith("assistant unreachable")) return isLocal ? TEXT.localAway : TEXT.lumoAway;
   if (text === "assistant address") return TEXT.localAddress;
+  if (text === "assistant model elsewhere") return TEXT.modelElsewhere;
   if (text === "assistant key") return TEXT.badKey;
   if (text === "assistant without a key") return TEXT.noKey;
   if (text === "assistant question too long" || text === "the file is too big to ask about") return TEXT.askTooLong;

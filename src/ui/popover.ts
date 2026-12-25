@@ -1,5 +1,6 @@
 import type { Format } from "../pass/markdown";
 import { ICONS } from "../icons";
+import { whenUnlocked } from "../lock";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { button, el, icon, iconButton } from "./dom";
@@ -131,10 +132,12 @@ export class ContextMenu {
     this.showUnder(el("h2", "group-name", [question]), choices);
   }
 
-  /** A sheet that has something over its rows. */
+  /** A sheet that has something over its rows. While the app is locked it waits. */
   showUnder(head: HTMLElement, items: readonly MenuItem[]): void {
-    this.show(0, 0, items);
-    this.node.prepend(head);
+    whenUnlocked(() => {
+      this.show(0, 0, items);
+      this.node.prepend(head);
+    });
   }
 
   show(x: number, y: number, items: readonly MenuItem[], width?: number): void {

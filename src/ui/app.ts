@@ -1,4 +1,5 @@
-import { ICONS, WINDOW_ICONS } from "../icons";
+import { inSentence } from "../format";
+import { ICONS } from "../icons";
 import { hasAssistant } from "../assistant/ask";
 import { readClipboard } from "../pass/api";
 import type { Range } from "../pass/search";
@@ -6,7 +7,6 @@ import { isPhone } from "../phone";
 import { offlineWords } from "../save-status";
 import { findNote, isRead, openContent, openNote, openPath, openVault, selectedNotes, type AppState } from "../state";
 import { TEXT } from "../text";
-import { inApp, windowControls } from "../window";
 import type { Actions } from "./actions";
 import { AskWindow } from "./ask-window";
 import { isDialogOpen } from "./dialog";
@@ -14,6 +14,7 @@ import { button, el, icon, iconButton, nameTile } from "./dom";
 import { isDragging } from "./drag";
 import { watchFiles } from "./file-drop";
 import { FindBar } from "./find-bar";
+import { LockPage } from "./lock-page";
 import { isNaming } from "./naming";
 import { NoteView } from "./note";
 import { openPalette, type Scope } from "./palette";
@@ -26,6 +27,7 @@ import { noteChoices, noteItems, trashSelected } from "./prompts";
 import { Pull } from "./pull";
 import { SettingsPage } from "./settings-page";
 import { Sidebar } from "./sidebar";
+import { titlebar } from "./titlebar";
 import { VaultPage } from "./vault-page";
 import { openFile, type FileToShow } from "./viewer";
 import { WelcomePage } from "./welcome";
@@ -74,6 +76,7 @@ export class App {
   private readonly ask: AskWindow;
   private readonly phoneBar: PhoneBar | null;
   private readonly settings: SettingsPage;
+  private readonly lock: LockPage;
   private pull: Pull | null = null;
   private readonly offline = el("p", "offline");
   private readonly crumbs = el("header", "crumbs");
@@ -127,6 +130,7 @@ export class App {
     this.workspace = el("div", "workspace", [this.sidebar.node, el("main", "panel", [this.crumbs, this.content])]);
     this.welcome = new WelcomePage(actions);
     this.settings = new SettingsPage(actions, this.menu, redraw);
+    this.lock = new LockPage(actions);
     for (const node of [this.back, this.here]) {
       node.setAttribute("aria-haspopup", "menu");
       this.menu.openOnHover(node, () => this.ways);
@@ -136,7 +140,8 @@ export class App {
     this.phoneBar = isPhone ? new PhoneBar(actions, this.menu, () => this.search("all"), () => this.askAbout()) : null;
     this.offline.setAttribute("role", "status");
     for (const node of [this.workspace, this.offline, this.phoneBar?.node]) if (node) node.hidden = true;
-    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.settings.node, this.offline, this.phoneBar.node] : [this.titlebar(), this.workspace, this.full, this.settings.node]), this.ask.node, this.toast);
+    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.settings.node, this.offline, this.phoneBar.node] : [titlebar(this.offline), this.workspace, this.full, this.settings.node]), this.ask.node, this.toast);
+    document.body.append(this.lock.node);
     if (isPhone) {
       const canPull = (): boolean => this.state?.phase === "ready" && !this.state.noteId && !this.state.selected.size && !this.state.refreshing && !this.settings.isOpen && !this.menu.isOpen && !isNaming();
       this.pull = new Pull(root, canPull, () => actions.reload());
@@ -164,13 +169,38 @@ export class App {
 
   /** Shown as a popover, so that it is above an open dialog too. */
   private renderToast(toast: AppState["toast"]): void {
-    if (toast?.id === this.toastId) return;
+    if (this.state?.locked || toast?.id === this.toastId) return;
     this.toastId = toast?.id;
     this.toast.hidePopover();
     if (!toast) return;
     this.toast.className = `toast toast-${toast.kind}`;
     this.toast.textContent = toast.text;
     this.toast.showPopover();
+  }
+
+  /** The lock comes at once, also over a name that is being typed. */
+  private renderLock(locked: boolean): void {
+    document.documentElement.classList.toggle("is-locked", locked);
+    if (locked) {
+      this.menu.hide();
+      this.bar.hide();
+      this.toast.hidePopover();
+    }
+    this.lock.render(locked);
+  }
+
+  /** Hides the window's content while it is left, before the lock is due. */
+  cover(on: boolean): void {
+    document.documentElement.classList.toggle("is-covered", on);
+  }
+
+  /** Says something on the page of the lock, where no message can stand. */
+  tellLocked(words: string): void {
+    this.lock.tell(words);
+  }
+
+  askUnlock(): void {
+    void this.lock.ask();
   }
 
   private release(): void {
@@ -182,6 +212,7 @@ export class App {
 
   /** Leaving a text field changes the state while the mouse is down: drawing then would replace the button being clicked. */
   render(state: AppState): void {
+    this.renderLock(state.locked);
     if ((this.pressed && !isDragging()) || isNaming()) {
       this.held = state;
       return;
@@ -204,6 +235,7 @@ export class App {
     const inVault = state.phase === "ready" && state.vaultId !== null;
     if (this.settings.isOpen && (hasOtherNote || state.phase !== "ready")) this.settings.close();
     if (state.phase === "ready" && !wasReady) this.settings.resume();
+    this.settings.render(state);
     const isCovered = this.settings.isOpen;
     if (this.finding && (!inVault || moved)) this.stopFinding();
     this.workspace.hidden = !inVault || isCovered;
@@ -251,6 +283,7 @@ export class App {
 
   /** One step back on a phone: closes what is open over the page, then goes one step up. False at the first page. */
   stepBack(): boolean {
+    if (this.state?.locked) return false;
     const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
     if (this.menu.isOpen) this.menu.hide();
     else if (dialog) dialog.close();
@@ -278,6 +311,12 @@ export class App {
     this.commit();
     this.bar.hide();
     this.settings.open(onClose);
+  }
+
+  openSync(): void {
+    this.commit();
+    this.bar.hide();
+    this.settings.openSync();
   }
 
   /** Asks a question with a few choices in a sheet. */
@@ -345,24 +384,6 @@ export class App {
     if (key === "r") run(() => this.actions.reload());
   }
 
-  private titlebar(): HTMLElement {
-    const bar = el("header", "titlebar", [el("span", "titlebar-name", [TEXT.app]), this.offline]);
-    bar.setAttribute("data-tauri-drag-region", "");
-    if (!inApp()) return bar;
-    const maximize = iconButton(TEXT.maximize, WINDOW_ICONS.maximize, () => windowControls.toggleMaximize(), "win-btn");
-    const sync = (): void => void windowControls.isMaximized().then((on) => maximize.replaceChildren(icon(on ? WINDOW_ICONS.restore : WINDOW_ICONS.maximize)));
-    windowControls.onResized(sync);
-    sync();
-    bar.append(
-      el("div", "win-btns", [
-        iconButton(TEXT.minimize, WINDOW_ICONS.minimize, () => windowControls.minimize(), "win-btn"),
-        maximize,
-        iconButton(TEXT.close, WINDOW_ICONS.close, () => windowControls.close(), "win-btn win-close"),
-      ]),
-    );
-    return bar;
-  }
-
   /** The arrow of the path: a phone has its own way for one step back, so there it asks where to, when there is more than one place. */
   private goBack(): void {
     if (isPhone && this.ways.length > 1) return this.menu.toggleUnder(this.back, this.ways);
@@ -386,7 +407,7 @@ export class App {
     const crumbs = isPhone ? [] : above.flatMap(({ name, lead, go }) => [button("crumb", [lead.cloneNode(true), el("span", "crumb-name", [name])], go), icon(ICONS.chevronRight)]);
     const name = el("span", "crumb-name", [here.name]);
     this.here.replaceChildren(...(!isPhone ? [here.lead, name, icon(ICONS.chevronDown)] : note ? wayTo(above.map((step) => step.name)) : [name]));
-    this.here.setAttribute("aria-label", `${here.name}, ${TEXT.backTo.toLocaleLowerCase()}`);
+    this.here.setAttribute("aria-label", `${here.name}, ${inSentence(TEXT.backTo)}`);
     if (isPhone && state.selected.size) return this.renderSelection(state);
     const trail = el("nav", "trail", [...crumbs, this.here]);
     this.crumbs.classList.toggle("is-head", !note);
@@ -428,8 +449,8 @@ export class App {
     const mode = isPhone
       ? change
       : state.editing
-      ? iconButton(`${TEXT.editing} (Ctrl+E: ${TEXT.reading.toLocaleLowerCase()})`, ICONS.rename, () => this.actions.setEditing(false))
-      : iconButton(`${TEXT.reading} (Ctrl+E: ${TEXT.editing.toLocaleLowerCase()})`, ICONS.read, () => this.actions.setEditing(true));
+      ? iconButton(`${TEXT.editing} (Ctrl+E: ${inSentence(TEXT.reading)})`, ICONS.rename, () => this.actions.setEditing(false))
+      : iconButton(`${TEXT.reading} (Ctrl+E: ${inSentence(TEXT.editing)})`, ICONS.read, () => this.actions.setEditing(true));
     const more = iconButton(TEXT.more, ICONS.more, () => this.menu.toggleUnder(more, [...this.phoneItems(), ...noteItems(this.actions, note, openContent(state), this.menu, () => this.note?.view.renameTitle())]));
     const dot = isPhone ? savingDot(note.local) : null;
     if (dot) more.append(dot);

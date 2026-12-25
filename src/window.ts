@@ -8,6 +8,7 @@ export const windowControls = {
   toggleMaximize: (): void => void getCurrentWindow().toggleMaximize(),
   close: (): void => void getCurrentWindow().close(),
   isMaximized: (): Promise<boolean> => getCurrentWindow().isMaximized(),
+  isMinimized: (): Promise<boolean> => getCurrentWindow().isMinimized(),
   onResized: (listener: () => void): void => void getCurrentWindow().onResized(listener),
   /** Runs before the window closes, however it is closed; the window stays open when it gives false. */
   beforeClose: (ready: () => Promise<boolean>): void =>

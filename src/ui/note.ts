@@ -1,13 +1,13 @@
 import { message, notify } from "../app-store";
 import { formatMoment } from "../format";
 import { ICONS } from "../icons";
-import { askLabel, assistantName, isReady } from "../assistant/ask";
+import { askLabel, isReady, shortName, writeHereLabel } from "../assistant/ask";
 import { HERE } from "../assistant/question";
 import { readClipboard } from "../pass/api";
 import { stemLength } from "../pass/files";
 import type { PickedFile } from "../pass/api";
 import type { Format } from "../pass/markdown";
-import type { Note } from "../pass/model";
+import type { ExtraField, Note } from "../pass/model";
 import { findRanges, type Range } from "../pass/search";
 import { isPhone } from "../phone";
 import type { Files } from "../state";
@@ -17,7 +17,7 @@ import type { Actions } from "./actions";
 import { AskPill, CALL } from "./ask-pill";
 import { button, el, icon } from "./dom";
 import { Editor, type Picked } from "./editor";
-import { addItems, fieldForm, fileForm } from "./field-form";
+import { addItems, changeForm, fieldForm, fileForm } from "./field-form";
 import { fieldCard, filesCard } from "./fields";
 import { openFile } from "./viewer";
 import { takeFiles } from "./file-drop";
@@ -43,6 +43,7 @@ export class NoteView implements Searched {
   private agreedTitle: string;
   private agreedText: string;
   private pill: AskPill | null = null;
+  private files: Files | undefined;
   private shown: { fields: string; files: Files | undefined } | null = null;
 
   constructor(
@@ -172,12 +173,13 @@ export class NoteView implements Searched {
     clearTimeout(this.typing);
     const title = this.title.value;
     const { text } = this.editor;
+    const before = this.agreedText;
     const change: { title?: string; text?: string } = {};
     if (title.trim() && title !== this.agreedTitle) change.title = title.trim();
     if (text !== this.agreedText) change.text = text;
     if (change.title !== undefined) this.agreedTitle = title;
     if (change.text !== undefined) this.agreedText = text;
-    if (Object.keys(change).length) this.actions.changeNote(this.note.id, change);
+    if (Object.keys(change).length) this.actions.changeNote(this.note.id, change, before);
   }
 
   /** Where a part of the text is now; null when it changed or could be in more places. */
@@ -277,7 +279,7 @@ export class NoteView implements Searched {
       apply: this.format,
       copy: () => this.actions.copy(this.editor.selected),
       undo: this.editor.canUndo ? () => this.editor.undo() : null,
-      ask: settings().assistant.service === "off" ? null : { label: assistantName(), run: this.askAbout },
+      ask: settings().assistant.service === "off" ? null : { label: shortName(), run: this.askAbout },
     });
   }
 
@@ -293,18 +295,32 @@ export class NoteView implements Searched {
     items.push({ label: TEXT.selectAll, icon: ICONS.selectAll, keys: "Ctrl+A", run: () => editor.selectAll() });
     if (settings().assistant.service !== "off") {
       if (picked) items.push({ label: askLabel(), icon: ICONS.ask, keys: "Ctrl+J", run: this.askAbout, divider: true });
-      else if (isEditing && !this.pill) items.push({ label: TEXT.askWriteHere.replace("{}", assistantName()), icon: ICONS.ask, keys: CALL, run: () => (isReady() ? this.openPill(editor.cursor) : notify("error", TEXT.noKey)), divider: true });
+      else if (isEditing && !this.pill) items.push({ label: writeHereLabel(), icon: ICONS.ask, keys: CALL, run: () => (isReady() ? this.openPill(editor.cursor) : notify("error", TEXT.noKey)), divider: true });
     }
     if (picked) items.push(...formatItems(this.format));
     else items.push({ label: TEXT.copyAll, icon: ICONS.copy, run: () => actions.copy(note.text), divider: true });
     return items;
   }
 
+  private fieldCard(field: ExtraField): HTMLElement {
+    const card = fieldCard(field, this.note.fields, this.actions, () => {
+      const form = changeForm(this.actions, this.note, field, () => {
+        form.replaceWith(this.fieldCard(this.note.fields.find((now) => now.name === field.name) ?? field));
+        this.drawExtra(this.files);
+      });
+      card.replaceWith(form);
+      form.querySelector<HTMLInputElement | HTMLTextAreaElement>(".field-input")?.focus();
+    });
+    return card;
+  }
+
   /** The fields and files; drawn again only when they changed, so a revealed value stays. */
   private drawExtra(files: Files | undefined): void {
+    this.files = files;
+    if (this.extra.querySelector("form")) return; // (a value is being typed there)
     const fields = JSON.stringify([this.note.fields, this.note.hasFiles, this.note.itemId]);
     if (this.shown?.fields === fields && this.shown.files === files) return;
     this.shown = { fields, files };
-    this.extra.replaceChildren(...this.note.fields.map((field) => fieldCard(field, this.actions)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions, (file) => openFile(this.menu, this.actions, file))] : []));
+    this.extra.replaceChildren(...this.note.fields.map((field) => this.fieldCard(field)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions, (file) => openFile(this.menu, this.actions, file))] : []));
   }
 }

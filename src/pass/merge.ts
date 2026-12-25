@@ -23,7 +23,7 @@ export function changedElsewhere(fresh: readonly Note[], current: readonly Note[
  * yet, or was saved after the reading started, keeps its version from here. One changed here and gone from Proton
  * becomes a new note, so what was written is not lost.
  */
-export function mergeNotes(fresh: readonly Note[], current: readonly Note[], readStartedAt: number, trashed: ReadonlySet<string>): Note[] {
+export function mergeNotes(fresh: readonly Note[], current: readonly Note[], readStartedAt: number, trashed: ReadonlyMap<string, number>): Note[] {
   const savedSince = (note: Note): boolean => (note.savedAt ?? 0) >= readStartedAt;
   const mine = (note: Note): boolean => note.local !== undefined || savedSince(note);
   const movedHere = (note: Note): boolean => note.moving === true || (note.movedAt ?? 0) >= readStartedAt;
@@ -33,7 +33,7 @@ export function mergeNotes(fresh: readonly Note[], current: readonly Note[], rea
     .filter((note) => mine(note) && !returned.has(note.itemId))
     .map((note) => (note.itemId && note.local !== "pending" && !savedSince(note) ? { ...note, itemId: null } : note));
   const rest = fresh
-    .filter((note) => !trashed.has(note.itemId ?? ""))
+    .filter((note) => (trashed.get(note.itemId ?? "") ?? 0) < readStartedAt)
     .map((note) => {
       const here = byItem.get(note.itemId);
       if (!here) return note;

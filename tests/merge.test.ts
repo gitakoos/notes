@@ -4,6 +4,7 @@ import type { Folder, Note } from "../src/pass/model";
 
 const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: itemId ?? "new-1", itemId, shareId: "s", folderId: null, title: "t", text: "x", fields: [], hasFiles: false, created: "", modified: "", ...over });
 const none = new Set<string>();
+const untouched = new Map<string, number>();
 
 describe("findSaved", () => {
   it("finds the new note with the same title and text", () => {
@@ -43,47 +44,51 @@ describe("changedElsewhere", () => {
 
   it("does not find the same version twice", () => {
     const theirs = note("a", { text: "theirs" });
-    expect(changedElsewhere([theirs], mergeNotes([theirs], [mine()], 100, none), 200)).toEqual([]);
+    expect(changedElsewhere([theirs], mergeNotes([theirs], [mine()], 100, untouched), 200)).toEqual([]);
   });
 });
 
 describe("mergeNotes", () => {
   it("takes Proton's version of a note that is saved", () => {
-    expect(mergeNotes([note("a", { text: "new" })], [note("a", { text: "old" })], 100, none)[0]?.text).toBe("new");
+    expect(mergeNotes([note("a", { text: "new" })], [note("a", { text: "old" })], 100, untouched)[0]?.text).toBe("new");
   });
 
   it("keeps a changed note that is not saved yet", () => {
-    expect(mergeNotes([note("a", { text: "old" })], [note("a", { text: "mine", local: "dirty" })], 100, none)[0]?.text).toBe("mine");
+    expect(mergeNotes([note("a", { text: "old" })], [note("a", { text: "mine", local: "dirty" })], 100, untouched)[0]?.text).toBe("mine");
   });
 
   it("keeps a note saved after the reading started", () => {
-    expect(mergeNotes([note("a", { text: "old" })], [note("a", { text: "mine", savedAt: 150 })], 100, none)[0]?.text).toBe("mine");
+    expect(mergeNotes([note("a", { text: "old" })], [note("a", { text: "mine", savedAt: 150 })], 100, untouched)[0]?.text).toBe("mine");
   });
 
   it("keeps a new note Proton does not have, first in the list", () => {
-    expect(mergeNotes([note("a")], [note(null, { local: "failed" })], 100, none).map((n) => n.id)).toEqual(["new-1", "a"]);
+    expect(mergeNotes([note("a")], [note(null, { local: "failed" })], 100, untouched).map((n) => n.id)).toEqual(["new-1", "a"]);
   });
 
   it("keeps the app's id of a note made here", () => {
-    expect(mergeNotes([note("a")], [note("a", { id: "new-1", savedAt: 50 })], 100, none).map((n) => n.id)).toEqual(["new-1"]);
+    expect(mergeNotes([note("a")], [note("a", { id: "new-1", savedAt: 50 })], 100, untouched).map((n) => n.id)).toEqual(["new-1"]);
   });
 
   it("drops a saved note Proton no longer has", () => {
-    expect(mergeNotes([], [note("a", { savedAt: 50 })], 100, none)).toEqual([]);
+    expect(mergeNotes([], [note("a", { savedAt: 50 })], 100, untouched)).toEqual([]);
   });
 
   it("makes a new note of one changed here and gone from Proton", () => {
-    expect(mergeNotes([], [note("a", { text: "mine", local: "dirty" })], 100, none)).toEqual([note("a", { itemId: null, text: "mine", local: "dirty" })]);
+    expect(mergeNotes([], [note("a", { text: "mine", local: "dirty" })], 100, untouched)).toEqual([note("a", { itemId: null, text: "mine", local: "dirty" })]);
   });
 
   it("takes the fields, files and folder of a changed note from Proton", () => {
     const fields = [{ name: "k", kind: "hidden" as const, value: "v" }];
     const fresh = note("a", { fields, hasFiles: true, folderId: "f" });
-    expect(mergeNotes([fresh], [note("a", { text: "mine", local: "dirty" })], 100, none)).toEqual([note("a", { text: "mine", local: "dirty", fields, hasFiles: true, folderId: "f" })]);
+    expect(mergeNotes([fresh], [note("a", { text: "mine", local: "dirty" })], 100, untouched)).toEqual([note("a", { text: "mine", local: "dirty", fields, hasFiles: true, folderId: "f" })]);
+  });
+
+  it("shows a trashed note that was put back somewhere else", () => {
+    expect(mergeNotes([note("a")], [], 100, new Map([["a", 50]])).map((n) => n.id)).toEqual(["a"]);
   });
 
   it("does not bring back a note trashed while reading", () => {
-    expect(mergeNotes([note("a"), note("b")], [note("b")], 100, new Set(["a"])).map((n) => n.id)).toEqual(["b"]);
+    expect(mergeNotes([note("a"), note("b")], [note("b")], 100, new Map([["a", 150]])).map((n) => n.id)).toEqual(["b"]);
   });
 });
 
@@ -96,15 +101,15 @@ describe("a folder with a change on its way", () => {
 
 describe("a note put in another folder here", () => {
   it("stays there until Proton took the move", () => {
-    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", moving: true })], 100, none)[0]?.folderId).toBe("new");
+    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", moving: true })], 100, untouched)[0]?.folderId).toBe("new");
   });
 
   it("stays there when the reading started before Proton took it", () => {
-    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", movedAt: 150 })], 100, none)[0]?.folderId).toBe("new");
+    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", movedAt: 150 })], 100, untouched)[0]?.folderId).toBe("new");
   });
 
   it("follows Proton after that", () => {
-    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", movedAt: 50 })], 100, none)[0]?.folderId).toBe("old");
+    expect(mergeNotes([note("a", { folderId: "old" })], [note("a", { folderId: "new", movedAt: 50 })], 100, untouched)[0]?.folderId).toBe("old");
   });
 });
 

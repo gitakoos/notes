@@ -1,5 +1,6 @@
 import { ICONS } from "../icons";
-import { formatShortDate } from "../format";
+import { counted, formatShortDate } from "../format";
+import { last } from "../last";
 import type { Note, Vault } from "../pass/model";
 import { isPhone } from "../phone";
 import { changeSettings, settings } from "../settings";
@@ -114,11 +115,11 @@ export class VaultPage {
     const progress = readingProgress(state);
     this.showProgress(progress ? progress.done / progress.total : null);
     this.count.hidden = isPhone && !progress;
-    this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? total : `${vaults.length} / ${total}`} ${total === 1 ? TEXT.oneVault : TEXT.vaultsCounted}`;
+    this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? "" : `${vaults.length} / `}${counted(total, TEXT.oneVault, TEXT.vaultsCounted)}`;
     this.filter.replaceChildren(menuTool(this.menu, TEXT.filter, ICONS.filter, () => this.filterItems(some.length, total), isFiltered && some.length < total ? TEXT.withNotes : ""));
     if (isPhone) this.drawRecent(state, progress !== null);
-    const { vaultSort, recentVaults } = settings();
-    const rows = sortVaults(state, vaults, vaultSort, recentVaults).map((vault) => this.row(vault, state));
+    const { vaultSort } = settings();
+    const rows = sortVaults(state, vaults, vaultSort, last().recentVaults).map((vault) => this.row(vault, state));
     this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [total ? TEXT.noMatch : TEXT.noVaults])]));
   }
 

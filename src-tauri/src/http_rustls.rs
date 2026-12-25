@@ -3,7 +3,7 @@
 use crate::assistant::Address;
 use std::io::Read;
 use std::time::Duration;
-use ureq::{Agent, Body, http::Response};
+use ureq::{Agent, Body, Proxy, http::Response};
 
 const CONNECT: Duration = Duration::from_secs(15);
 const ANSWER: Duration = Duration::from_secs(300);
@@ -21,6 +21,7 @@ pub fn send(to: &Address, path: &str, key: Option<&str>, body: Option<&[u8]>, mu
         .http_status_as_error(false)
         .max_redirects(0)
         .user_agent("Notes")
+        .proxy(if to.is_secure { Proxy::try_from_env() } else { None })
         .timeout_connect(Some(CONNECT))
         .timeout_recv_response(Some(ANSWER))
         .build()

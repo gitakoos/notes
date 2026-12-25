@@ -1,10 +1,10 @@
-import { findFolder, message, notify, patchFolder, patchVault, setFolders, store } from "./app-store";
+import { findFolder, message, notify, patchFolder, patchVault, setFolders, store, uploadedFolder, uploadedVault } from "./app-store";
 import { inBackground, track } from "./background";
 import { keepNow } from "./keeping";
+import { changeLast, last } from "./last";
 import { createFolder, createVault, deleteFolder, listVaults, moveFolder as sendMove, OfflineError, readContent, renameFolder } from "./pass/api";
 import { byName, type Folder, type Vault, type VaultContent } from "./pass/model";
 import { canMoveFolder, folderPath } from "./pass/tree";
-import { changeSettings, settings } from "./settings";
 import { localPlaces } from "./state";
 import { TEXT } from "./text";
 
@@ -41,13 +41,13 @@ function retrySoon(): void {
 }
 
 /** Makes one place at a time under an id, marks it when that fails, and tries again later when Proton could not be reached. */
-function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed") => void, work: () => Promise<string>): Promise<string> {
+function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed", problem?: string) => void, work: () => Promise<string>): Promise<string> {
   const earlier = running.get(id);
   if (earlier) return earlier;
   const job = track(
     work()
       .catch((error) => {
-        mark("failed");
+        mark("failed", message(error));
         if (isFirst) notify("error", `${TEXT.placeFailed} ${message(error)}`);
         if (error instanceof OfflineError) {
           store.set({ offline: true });
@@ -66,9 +66,10 @@ function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed") 
 function vaultReady(id: string): Promise<string> {
   const vault = store.current.vaults.find((v) => v.shareId === id);
   if (!vault?.local) return Promise.resolve(realId(id));
-  return make(id, vault.local !== "failed", (local) => patchVault(id, { local }), async () => {
+  return make(id, vault.local !== "failed", (local, problem) => patchVault(id, { local, problem }), async () => {
     const made = await makeVault(vault);
     moveVault(id, made);
+    uploadedVault("made", made);
     return made.shareId;
   });
 }
@@ -92,8 +93,8 @@ function moveVault(id: string, { name, shareId }: Vault): void {
   realIds.set(id, shareId);
   const { vaults, contents, vaultId, madeHere } = store.current;
   const { [id]: content = NOTHING, [shareId]: read = NOTHING, ...others } = contents;
-  if (settings().vault === id) changeSettings({ vault: shareId });
-  changeSettings({ recentVaults: settings().recentVaults.map((v) => (v === id ? shareId : v)) });
+  const { vault, recentVaults } = last();
+  changeLast({ vault: vault === id ? shareId : vault, recentVaults: recentVaults.map((v) => (v === id ? shareId : v)) });
   store.set({
     vaults: vaults.filter((v) => v.shareId !== shareId).map((v) => (v.shareId === id ? { name, shareId, savedAt: Date.now() } : v)).sort(byName),
     contents: { ...others, [shareId]: { folders: [...content.folders, ...read.folders].sort(byName), notes: [...content.notes.map((note) => ({ ...note, shareId })), ...read.notes] } },
@@ -110,10 +111,11 @@ export async function placeReady(vault: string, folderId: string | null): Promis
   if (real) return { shareId, folderId: real };
   const folder = findFolder(folderId)?.folder;
   if (!folder?.local) return { shareId, folderId: folder ? folderId : null };
-  const made = await make(folderId, folder.local !== "failed", (local) => patchFolder(folderId, { local }), async () => {
+  const made = await make(folderId, folder.local !== "failed", (local, problem) => patchFolder(folderId, { local, problem }), async () => {
     const parent = await placeReady(shareId, folder.parentId);
     const made = await makeFolder(shareId, parent.folderId, folder);
     await settleFolder(shareId, folderId, made);
+    uploadedFolder("made", shareId, made);
     return made.id;
   });
   return { shareId, folderId: made };
@@ -197,6 +199,7 @@ function sendChange(shareId: string, id: string, known: FolderChange, change: Pa
       if (parentId !== undefined) await sendMove(shareId, id, (await placeReady(shareId, parentId)).folderId);
       Object.assign(state.known, change);
       patchFolder(id, { savedAt: Date.now() });
+      uploadedFolder(name === undefined ? "moved" : "renamed", shareId, { id, ...state.known });
     } catch (error) {
       const now = findFolder(id)?.folder;
       if (now && name !== undefined && now.name === name) patchFolder(id, { name: state.known.name });
@@ -243,6 +246,7 @@ export function dropFolder(folderId: string): void {
   lastChange = inBackground(async () => {
     await before;
     await deleteFolder(here.shareId, id);
+    uploadedFolder("deleted", here.shareId, here.folder);
   }, true).then(
     () => notify("ok", TEXT.folderDeleted),
     (error) => {

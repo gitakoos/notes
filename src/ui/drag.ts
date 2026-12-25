@@ -1,3 +1,4 @@
+import { counted } from "../format";
 import { TEXT } from "../text";
 import { el } from "./dom";
 
@@ -43,7 +44,7 @@ export function takeDragged(node: HTMLElement, target: Target): void {
 
 /** Follows the mouse until the button is up, then drops what is dragged on what is under it. Escape gives it up. */
 function follow(dragged: Dragged): void {
-  const label = el("div", "drag-label", ["notes" in dragged && dragged.notes.length > 1 ? `${dragged.notes.length} ${TEXT.notesCounted}` : dragged.name]);
+  const label = el("div", "drag-label", ["notes" in dragged && dragged.notes.length > 1 ? counted(dragged.notes.length, TEXT.oneNote, TEXT.notesCounted) : dragged.name]);
   let over: Element | null = null;
   let target: Target | undefined;
   let lit: Element | null = null;

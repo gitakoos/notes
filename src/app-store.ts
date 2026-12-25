@@ -1,10 +1,14 @@
 import { OfflineError, SignedOutError } from "./pass/api";
 import { byName, type Folder, type Note, type Vault } from "./pass/model";
-import { findNote, Store } from "./state";
+import { withUpload, type Deed, type Thing } from "./pass/uploads";
+import { findNote, placeOf, Store } from "./state";
 import { TEXT } from "./text";
 
 /** An error stays longer: it has more to read. */
 const TOAST_MS = { ok: 3_500, error: 8_000 };
+
+/** Going on would lose something: it is only done when asked for once more. */
+export class LossError extends Error {}
 
 export const store = new Store();
 let toastCount = 0;
@@ -70,6 +74,17 @@ export function patchNote(id: string, change: Partial<Note>): void {
   const note = findNote(store.current, id);
   if (note) setNotes(note.shareId, (notes) => notes.map((n) => (n.id === id ? { ...n, ...change } : n)));
 }
+
+/** Writes down that a change reached Proton. */
+function noteDown(deed: Deed, thing: Thing, id: string, name: string, place: string): void {
+  store.set({ uploads: withUpload(store.current.uploads, { at: Date.now(), deed, thing, id, name, place }) });
+}
+
+export const uploadedNote = (deed: Deed, note: Note): void => noteDown(deed, "note", note.id, note.title, placeOf(store.current, note));
+
+export const uploadedFolder = (deed: Deed, shareId: string, { id, name, parentId }: Folder): void => noteDown(deed, "folder", id, name, placeOf(store.current, { shareId, folderId: parentId }));
+
+export const uploadedVault = (deed: Deed, { shareId, name }: Vault): void => noteDown(deed, "vault", shareId, name, "");
 
 export const dropNote = (note: Note): void => setNotes(note.shareId, (notes) => notes.filter((n) => n.id !== note.id));
 

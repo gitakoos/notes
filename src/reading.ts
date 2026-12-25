@@ -1,11 +1,11 @@
 import { message, notify, store } from "./app-store";
 import { openKept } from "./keeping";
+import { changeLast, last, readLast } from "./last";
 import { listVaults, OfflineError, readAccount, readContent, SignedOutError } from "./pass/api";
 import { changedElsewhere, mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
 import { isPhone } from "./phone";
 import { goneFolders } from "./places";
 import { keepOthers, saveAll, trashed } from "./saving";
-import { changeSettings, settings } from "./settings";
 import { countUnsaved, openNote, openPath, selectedNotes, unsavedNotes } from "./state";
 import { TEXT } from "./text";
 
@@ -86,22 +86,27 @@ async function connectOnce(): Promise<void> {
   try {
     const account = await readAccount();
     if (account.id !== store.current.account?.id) {
-      changeSettings({ account: account.id });
+      changeLast({ account: account.id });
       await openKept(account);
     } else store.set({ account });
     const startedAt = Date.now();
     const listed = await listVaults();
     const vaults = mergeVaults(listed, store.current.vaults, startedAt);
     const { contents, vaultId } = store.current;
-    const here = new Set([...vaults.map((vault) => vault.shareId), ...unsavedNotes(store.current).map((note) => note.shareId)]);
-    const open = vaults.find((vault) => vault.shareId === (vaultId ?? (store.current.phase === "loading" ? settings().vault : null)));
+    const here = new Set(vaults.map((vault) => vault.shareId));
+    const homeless = new Set(unsavedNotes(store.current).filter((note) => !here.has(note.shareId)));
+    const open = vaults.find((vault) => vault.shareId === (vaultId ?? (store.current.phase === "loading" ? last().vault : null)));
     store.set({
       phase: "ready",
       signingIn: null,
       offline: false,
       indexing: new Set(vaults.filter((vault) => !vault.local && !contents[vault.shareId]).map((vault) => vault.shareId)),
       vaults,
-      contents: Object.fromEntries(Object.entries(contents).filter(([shareId]) => here.has(shareId))),
+      contents: Object.fromEntries(
+        Object.entries(contents)
+          .map(([shareId, content]) => [shareId, here.has(shareId) ? content : { folders: [], notes: content.notes.filter((note) => homeless.has(note)) }] as const)
+          .filter(([shareId, { notes }]) => here.has(shareId) || notes.length),
+      ),
       vaultId: open?.shareId ?? null,
     });
     if (open) await readVault(open.shareId);
@@ -137,7 +142,8 @@ export async function readAll(): Promise<void> {
 
 /** Shows what was kept of the last account at once, then connects. */
 export async function start(): Promise<void> {
-  const { account } = settings();
+  if (!last().account) await readLast();
+  const { account } = last();
   try {
     if (account && !store.current.account) await openKept({ id: account, name: "" });
   } catch (error) {

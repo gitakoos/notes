@@ -22,8 +22,9 @@ vi.mock("../src/pass/api", () => api);
 
 const { store } = await import("../src/app-store");
 const { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, retryPlace, retryPlaces } = await import("../src/places");
-const { putInFolder, saveAll, saveNotes, saves, trashNotes } = await import("../src/saving");
+const { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } = await import("../src/saving");
 const { INITIAL_STATE } = await import("../src/state");
+const { TEXT } = await import("../src/text");
 
 const folder = (id: string, over: Partial<Folder> = {}): Folder => ({ id, name: id, parentId: null, ...over });
 const note = (id: string, over: Partial<Note> = {}): Note => ({ id, itemId: id, shareId: "v", folderId: null, title: id, text: "", fields: [], hasFiles: false, created: "", modified: "", ...over });
@@ -35,7 +36,7 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 beforeEach(() => {
   vi.resetAllMocks();
   api.readContent.mockResolvedValue({ notes: [], folders: [] });
-  api.readNote.mockResolvedValue(null);
+  api.readNote.mockImplementation(async (_shareId: string, id: string) => note(id));
   show([]);
 });
 
@@ -444,5 +445,107 @@ describe("deleting a note whose changes Proton refuses", () => {
     api.trashNote.mockRejectedValue(new Error("no"));
     await trashNotes(["a"], true);
     expect(theNote("a")?.text).toBe("changed");
+  });
+});
+
+describe("a note whose vault is gone from Proton", () => {
+  const lost = (over: Partial<Note> = {}): Note => note("a", { shareId: "gone", itemId: null, text: "words", local: "dirty", ...over });
+  const showLost = (over?: Partial<Note>): void => {
+    show([]);
+    store.set({ contents: { ...store.current.contents, gone: { folders: [], notes: [lost(over)] } } });
+  };
+
+  it("says why it is not saved and asks Proton for nothing", async () => {
+    showLost();
+    await saveNotes();
+    expect(store.current.contents.gone?.notes[0]).toMatchObject({ local: "failed", problem: TEXT.vaultGone });
+    expect(api.createNote).not.toHaveBeenCalled();
+  });
+
+  it("becomes a new note in the vault it is put in", async () => {
+    showLost({ itemId: "old" });
+    api.createNote.mockResolvedValue("new");
+    rehome("a", "v");
+    await settled();
+    expect(api.createNote).toHaveBeenCalledWith("v", null, "a", "words");
+    expect(theNote("a")).toMatchObject({ itemId: "new", shareId: "v", local: undefined });
+    expect(store.current.contents.gone?.notes).toEqual([]);
+  });
+
+  it("takes its text fields along in its text", async () => {
+    showLost({ itemId: "old", hasFiles: true, fields: [{ name: "Code", kind: "text", value: "12" }, { name: "Key", kind: "hidden", value: "" }] });
+    api.createNote.mockResolvedValue("new");
+    rehome("a", "v");
+    await settled();
+    expect(api.createNote).toHaveBeenCalledWith("v", null, "a", "words\n\nCode: 12");
+    expect(theNote("a")).toMatchObject({ fields: [], hasFiles: false });
+  });
+
+  it("is only taken off this computer when it is deleted", async () => {
+    showLost({ itemId: "old", local: "failed" });
+    await trashNotes(["a"]);
+    expect(store.current.contents.gone?.notes).toEqual([]);
+    expect(api.trashNote).not.toHaveBeenCalled();
+  });
+});
+
+describe("the list of what reached Proton", () => {
+  const deeds = (): string[] => store.current.uploads.map(({ deed, thing, name, place }) => `${deed} ${thing} ${name}, ${place}`);
+
+  it("has a saved note with its place", async () => {
+    show([folder("Flat")], [note("a", { folderId: "Flat", local: "dirty" })]);
+    await saveNotes();
+    expect(deeds()).toEqual(["changed note a, V › Flat"]);
+  });
+
+  it("has nothing of a save that was refused", async () => {
+    show([], [note("a", { local: "dirty" })]);
+    api.updateNote.mockRejectedValue(new Error("no"));
+    await saveNotes();
+    expect(deeds()).toEqual([]);
+    expect(theNote("a")).toMatchObject({ local: "failed", problem: "no" });
+  });
+
+  it("has a new folder", async () => {
+    api.createFolder.mockResolvedValue("f1");
+    addFolder("v", null, "Flat");
+    await settled();
+    expect(deeds()).toEqual(["made folder Flat, V"]);
+  });
+});
+
+describe("saving a note", () => {
+  it("makes a new note of one that was trashed somewhere else", async () => {
+    show([], [note("a", { text: "new words", local: "dirty", known: [{ title: "a", text: "" }] })]);
+    api.readNote.mockResolvedValue(null);
+    api.createNote.mockResolvedValue("b");
+    await saveNotes();
+    expect(api.updateNote).not.toHaveBeenCalled();
+    expect(theNote("a")).toMatchObject({ itemId: "b", text: "new words", local: undefined });
+  });
+
+  it("waits while somebody signs in", async () => {
+    show([], [note("a", { text: "words", local: "dirty" })]);
+    store.set({ signingIn: "browser" });
+    await saveNotes();
+    expect(api.updateNote).not.toHaveBeenCalled();
+    expect(theNote("a")?.local).toBe("dirty");
+  });
+
+  it("keeps what was written into Proton's copy of a note whose answer was lost", async () => {
+    show([], [note("a", { itemId: null, text: "one", local: "dirty", sent: { title: "a", text: "one", known: [] } }), note("copy", { itemId: "i", title: "a", text: "one and two", local: "dirty" })]);
+    api.readContent.mockResolvedValue({ folders: [], notes: [note("i", { title: "a", text: "one" })] });
+    api.createNote.mockResolvedValue("j");
+    saves.touch("a");
+    await saves.flush("a");
+    expect(theNote("a")?.itemId).toBe("i");
+    expect(theNote("copy")).toMatchObject({ itemId: null, text: "one and two", local: "dirty" });
+  });
+
+  it("trashes a new note Proton got, though its answer was lost", async () => {
+    show([], [note("a", { itemId: null, text: "one", local: "dirty", sent: { title: "a", text: "one", known: [] } })]);
+    api.readContent.mockResolvedValue({ folders: [], notes: [note("i", { title: "a", text: "one" })] });
+    await trashNotes(["a"]);
+    expect(api.trashNote).toHaveBeenCalledWith("v", "i");
   });
 });

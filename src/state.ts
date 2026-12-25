@@ -1,5 +1,6 @@
 import type { Account, Attachment, Folder, Note, Vault, VaultContent } from "./pass/model";
 import { folderPath } from "./pass/tree";
+import type { Upload } from "./pass/uploads";
 import { placeName } from "./pass/widget";
 
 export type Phase = "loading" | "login" | "ready" | "error";
@@ -28,6 +29,8 @@ export interface AppState {
   contents: Record<string, VaultContent>;
   /** The notes opened last, the newest first. */
   recent: readonly string[];
+  /** What reached Proton from here, the newest first. */
+  uploads: readonly Upload[];
   /** The notes selected in the sidebar to move or trash together. */
   selected: ReadonlySet<string>;
   /** The vaults made since the app started: they are listed although they have no notes yet. */
@@ -48,6 +51,8 @@ export interface AppState {
   offline: boolean;
   /** Why the encrypted copy on this computer cannot be written, if it cannot. */
   keepError: string;
+  /** The lock stands over everything. */
+  locked: boolean;
   toast: Toast | null;
   error: string;
 }
@@ -62,6 +67,7 @@ export const INITIAL_STATE: AppState = {
   editing: false,
   contents: {},
   recent: [],
+  uploads: [],
   selected: new Set(),
   madeHere: new Set(),
   changing: new Set(),
@@ -73,6 +79,7 @@ export const INITIAL_STATE: AppState = {
   refreshedAt: null,
   offline: false,
   keepError: "",
+  locked: false,
   toast: null,
   error: "",
 };
@@ -104,8 +111,8 @@ export const isRead = (state: AppState): boolean => state.contents[state.vaultId
 
 export const allNotes = (state: AppState): Note[] => Object.values(state.contents).flatMap((content) => content.notes);
 
-/** Where a note is, as "Home › Flat". */
-export function placeOf(state: AppState, note: Note): string {
+/** Where a note is, as "Home › Flat"; empty when its vault is gone. */
+export function placeOf(state: AppState, note: Pick<Note, "shareId" | "folderId">): string {
   const vault = state.vaults.find(({ shareId }) => shareId === note.shareId);
   return vault ? placeName(vault, state.contents[note.shareId]?.folders ?? [], note.folderId) : "";
 }
@@ -123,6 +130,12 @@ export const findNote = (state: AppState, id: string): Note | undefined => allNo
 
 /** The notes Proton does not have as they are here. */
 export const unsavedNotes = (state: AppState): Note[] => allNotes(state).filter((note) => note.local && note.local !== "draft");
+
+/** Whether a note is in a vault that is gone from Proton, or not shared with this account any more: it stays only while it is not saved. */
+export const isHomeless = ({ phase, vaults }: AppState, { shareId }: Note): boolean => phase === "ready" && !vaults.some((vault) => vault.shareId === shareId);
+
+/** The notes not in Proton as they are here, and with nowhere to go. */
+export const homelessNotes = (state: AppState): Note[] => [...new Set([...unsavedNotes(state), ...movingNotes(state)])].filter((note) => isHomeless(state, note));
 
 /** The notes whose new folder Proton does not know yet; one still to be made goes into its folder at once. */
 export const movingNotes = (state: AppState): Note[] => allNotes(state).filter((note) => note.moving && note.itemId);

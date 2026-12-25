@@ -1,20 +1,22 @@
 import { message, notify, store } from "./app-store";
+import { last } from "./last";
 import { localStore } from "./pass/api";
 import type { Account } from "./pass/model";
 import { packSnapshot, unpackSnapshot } from "./pass/snapshot";
-import { settings } from "./settings";
 import type { AppState } from "./state";
 import { TEXT } from "./text";
 
 /** What changed is written to the encrypted copy this soon, so a crash loses at most the last words. */
 const WRITE_PAUSE_MS = 700;
+/** What the host says when the disk did not give the file: nothing is wrong with the copy itself. */
+const NOT_OPENED = "the kept file did not open";
 
 let keeping: Account | null = null;
 let written: AppState | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let writing: Promise<unknown> = Promise.resolve();
 
-const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent;
+const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent || a.uploads !== b.uploads;
 
 /** Writes the encrypted copy now if something changed; false when it cannot be written. */
 export function keepNow(): Promise<boolean> {
@@ -24,7 +26,7 @@ export function keepNow(): Promise<boolean> {
     const state = store.current;
     if (!keeping || !changed(state, written)) return keeping !== null && !state.keepError;
     try {
-      await localStore.write(keeping.id, packSnapshot({ account: keeping, vaults: state.vaults, contents: state.contents, recent: [...state.recent] }));
+      await localStore.write(keeping.id, packSnapshot({ account: keeping, vaults: state.vaults, contents: state.contents, recent: [...state.recent], uploads: [...state.uploads] }));
       written = state;
       if (state.keepError) store.set({ keepError: "" });
       return true;
@@ -42,7 +44,7 @@ store.subscribe((state) => {
   if (keeping && timer === undefined && changed(state, written)) timer = setTimeout(() => void keepNow(), WRITE_PAUSE_MS);
 });
 
-/** Turns to an account: shows what was kept of it and keeps it from now on. A copy that cannot be read is set aside first; when that fails too, nothing is written over it. Without the keyring it throws and the copy stays: it is fine, only its key is missing. */
+/** Turns to an account: shows what was kept of it and keeps it from now on. A copy that cannot be read is set aside first; when that fails too, nothing is written over it. Without the keyring, or when the disk does not give the file, it throws and the copy stays: nothing is wrong with it. */
 export async function openKept(account: Account): Promise<void> {
   await keepNow();
   keeping = null;
@@ -51,7 +53,7 @@ export async function openKept(account: Account): Promise<void> {
   try {
     kept = unpackSnapshot(await localStore.read(account.id));
   } catch (unreadable) {
-    if (message(unreadable) === TEXT.noKeyring) throw unreadable;
+    if (message(unreadable) === TEXT.noKeyring || String(unreadable).startsWith(NOT_OPENED)) throw unreadable;
     try {
       await localStore.setAside(account.id);
       notify("error", TEXT.keptSetAside);
@@ -60,14 +62,15 @@ export async function openKept(account: Account): Promise<void> {
     }
   }
   const vaults = kept?.vaults ?? [];
-  const last = vaults.find((vault) => vault.shareId === settings().vault)?.shareId ?? null;
+  const open = vaults.find((vault) => vault.shareId === last().vault)?.shareId ?? null;
   store.set({
     account: account.name ? account : (kept?.account ?? account),
     vaults,
     contents: kept?.contents ?? {},
     recent: kept?.recent ?? [],
+    uploads: kept?.uploads ?? [],
     keepError,
-    vaultId: last,
+    vaultId: open,
     folderId: null,
     noteId: null,
     files: {},
@@ -79,7 +82,7 @@ export async function openKept(account: Account): Promise<void> {
 
 /** Deletes the encrypted copy of the account (after signing out). */
 export async function forgetKept(): Promise<void> {
-  const account = keeping;
+  const { account } = store.current;
   keeping = null;
   clearTimeout(timer);
   await writing;

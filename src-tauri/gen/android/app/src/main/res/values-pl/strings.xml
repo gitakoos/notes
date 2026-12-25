@@ -1,0 +1,12 @@
+<resources>
+    <string name="sign_in">Logowanie</string>
+    <string name="sign_in_waits">Oczekiwanie na logowanie w przeglądarce</string>
+    <string name="sign_in_back">Gdy tam skończysz, dotknij tutaj, aby wrócić.</string>
+    <string name="saving">Zapisywanie</string>
+    <string name="saving_notes">Zapisywanie notatek</string>
+    <string name="widget_name">Szukanie i dzisiejsza notatka</string>
+    <string name="widget_about">Szukaj w notatkach i pisz dzisiejszą notatkę</string>
+    <string name="widget_search">Szukaj</string>
+    <string name="widget_daily">Dzisiejsza notatka</string>
+    <string name="widget_no_place">Wybierz miejsce</string>
+</resources>

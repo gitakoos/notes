@@ -3,6 +3,7 @@
 
 #[cfg(any(windows, target_os = "android", target_os = "linux"))]
 use crate::http;
+pub use http::send;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::net::IpAddr;
@@ -65,6 +66,12 @@ fn address(service: Service, url: &str) -> Result<Address, String> {
         Service::Lumo => Ok(Address { host: LUMO_HOST.into(), port: 443, is_secure: true, base: "/v1".into() }),
         Service::Local => local_address(url),
     }
+}
+
+/// Ollama lists models that run on its own servers beside those of this computer. Their names end in "cloud".
+fn is_elsewhere(service: Service, model: &str) -> bool {
+    let name = model.trim().to_ascii_lowercase();
+    service == Service::Local && [":cloud", "-cloud"].iter().any(|end| name.ends_with(end))
 }
 
 /// The key that goes with a request: Lumo's own, and none to anything else.
@@ -137,6 +144,9 @@ pub struct Question<'a> {
 
 /// Asks, and hands over every `data:` line of the answer as it arrives, until `stop` is set.
 pub fn ask(asked: Question, key: Option<&str>, stop: &AtomicBool, mut on_line: impl FnMut(String)) -> Result<(), String> {
+    if is_elsewhere(asked.service, asked.model) {
+        return Err("assistant model elsewhere".into());
+    }
     let body = question(asked.model, asked.messages)?;
     let mut lines = Lines::default();
     let mut refused = Vec::new();
@@ -169,6 +179,17 @@ mod tests {
         for url in ["http://192.168.1.5:11434", "http://localhost.example.com", "http://127.0.0.1@example.com/", "https://example.com/v1", "file:///c:/x", "http://a:b@localhost/", ""] {
             assert!(local_address(url).is_err(), "{url}");
         }
+    }
+
+    #[test]
+    fn an_own_model_that_runs_on_a_server_is_refused() {
+        for model in ["gpt-oss:120b-cloud", "kimi-k2:Cloud "] {
+            assert!(is_elsewhere(Service::Local, model), "{model}");
+        }
+        for model in ["llama3.2:3b", "cloud-notes:7b"] {
+            assert!(!is_elsewhere(Service::Local, model), "{model}");
+        }
+        assert!(!is_elsewhere(Service::Lumo, "x-cloud"));
     }
 
     #[test]
