@@ -1,11 +1,13 @@
 import "./style.css";
 import { version } from "../../package.json";
+import downloads from "./downloads.json";
+import { fileUrl, sizeText, type Download } from "./downloads";
 import { startShowcase, type Shot } from "./carousel";
 import { renderChrome, urls } from "./chrome";
 import { element, mount } from "./dom";
 
 const WINDOW = { width: 1180, height: 760 };
-const PHONE = { width: 360, height: 660 };
+const PHONE = { width: 360, height: 764 };
 
 const shots: Shot[] = [
   { name: "note", ...WINDOW, title: "Write", text: "Lists, quotes, code and a highlighter. Passwords, one-time codes and files stay with the note they belong to." },
@@ -23,23 +25,50 @@ const features: [name: string, detail: string][] = [
   ["Extra fields", "Hidden values and one-time codes, copied with a click and off the clipboard after a minute"],
   ["Files", "Pictures, PDF, text, sound and video open inside the app"],
   ["Offline", "Read and write without a connection. The window says so, and the notes wait on your device, encrypted"],
+  ["Sync page", "What was saved to Proton and when, what still waits, and why"],
+  ["App lock", "Windows Hello, the screen lock of your phone, or a password on Linux. Off until you turn it on"],
   ["Widget", "Search and today's note on the Android home screen"],
   ["Assistant", "Ask Proton's Lumo with your own key, or a model on your computer. Off until you set it up"],
-  ["Languages", "English and Hungarian"],
+  ["Languages", "English, German, Spanish, French, Hungarian, Dutch and Polish"],
   ["Privacy", "No ads, no tracking, no server of its own"],
 ];
 
+const COPIED_MS = 2_000;
+
 renderChrome("home");
 
-mount(
-  "download-card",
-  element("div", { className: "download-text" }, [
-    element("strong", { textContent: "Notes for Windows, Linux and Android" }),
-    element("span", { textContent: `Version ${version} · Windows 10 or 11, Linux with Flatpak, Android 8 or newer · free, open source` }),
-    element("span", { textContent: "You need a Proton account. Proton's pass-cli is in the app." }),
-  ]),
-  element("a", { className: "download-button", href: urls.releases, textContent: "Download", rel: "noopener" }),
-);
+const SYSTEMS: Record<Download["system"], [name: string, needs: string]> = {
+  windows: ["Windows", "Windows 10 or 11, 64-bit. The installer is not signed, so Windows may warn about an unknown publisher"],
+  linux: ["Linux", "Flatpak, for 64-bit Intel or AMD. Needs a keyring, such as GNOME Keyring or KWallet"],
+  android: ["Android", "Android 8 or newer, 64-bit ARM"],
+};
+
+function copyButton(value: string, system: string): HTMLButtonElement {
+  const label = `Copy the SHA-256 of the file for ${system}`;
+  const copy = element("button", { className: "copy-checksum", type: "button", textContent: "Copy", ariaLabel: label });
+  copy.addEventListener("click", async () => {
+    copy.textContent = await navigator.clipboard.writeText(value).then(() => "Copied", () => "Not copied");
+    copy.ariaLabel = copy.textContent;
+    setTimeout(() => Object.assign(copy, { textContent: "Copy", ariaLabel: label }), COPIED_MS);
+  });
+  return copy;
+}
+
+function downloadRow({ system, name, size, sha256 }: Download): HTMLLIElement {
+  const [title, needs] = SYSTEMS[system];
+  return element("li", {}, [
+    element("div", { className: "download-file" }, [
+      element("h3", { textContent: title }),
+      element("p", { textContent: needs }),
+      element("p", { textContent: `${name} · ${sizeText(size)}` }),
+      element("p", { className: "checksum" }, ["SHA-256 ", element("code", { textContent: sha256 }), copyButton(sha256, title)]),
+    ]),
+    element("a", { className: "download-button", href: fileUrl(urls.source, version, name), textContent: "Download", ariaLabel: `Download for ${title}` }),
+  ]);
+}
+
+mount("download-text", document.createTextNode(`Version ${version}, free and open source. You need a Proton account. Proton's pass-cli is in every file.`));
+mount("download-list", ...(downloads as Download[]).map(downloadRow));
 
 mount("feature-table", element("tbody", {}, features.map(([name, detail]) => element("tr", {}, [element("th", { scope: "row", textContent: name }), element("td", { textContent: detail })]))));
 

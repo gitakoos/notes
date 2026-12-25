@@ -16,7 +16,6 @@ export const urls = {
   features: `${base}#features`,
   download: `${base}#download`,
   privacy: `${base}privacy/`,
-  releases: `${repository}/releases/latest`,
   source: repository,
   license: `${repository}/blob/HEAD/LICENSE`,
   author: "https://akoos.eu",

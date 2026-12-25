@@ -17,23 +17,27 @@
 - Deleting always asks first: a note, several notes, a folder, a refused vault.
 - The notes stand by when they were changed or made or by their title, both ways, in the sidebar and in a folder's list.
 - New vaults and folders, renames and moves show at once and go to Proton in the background. A new vault or folder that is refused stays with a red dot and can be tried again; a refused rename or move goes back to what it was.
-- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added; a click shows a hidden value or copies a code.
+- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added, and the value of a text or hidden one changed in its place; a click shows a hidden value or copies a code.
 - Attached files: attach, with a name typed before; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
 - Open a file from outside, only to look at it: Ctrl+O or the bottom bar, on a phone the account menu or "open with" in another app. Its menu can save a copy, attach it to the open note or start a new note with it; until then nothing of it goes to Proton. A PDF protected by a password asks for it.
 - A file dropped on an open note is attached to it under its own name; several go one after the other.
 - The assistant, off until it is set up: Proton's Lumo with the user's own API key, or a model on this computer (Ollama, LM Studio or another OpenAI-compatible program).
-  - Ctrl+J, the sidebar, the bar over a selected text or the right click opens a small window about the selection or the open note; text files and pictures can be added. The answer can replace the selection, go into the note, become a new note or be copied.
+  - Ctrl+J, the row at the bottom of the sidebar, the bar over a selected text or the right click opens a small window about the selection or the open note; text files and pictures can be added. The answer can replace the selection, go into the note, become a new note or be copied.
   - `@lumo` typed in a note, or the right click, puts a pill there: what is asked in it is written in its place. Its files can be attached to the note too.
 - A copied hidden value or code does not get into the clipboard history and is taken off after a minute.
 - Search window (Ctrl+K) over all vaults: titles first, then the texts with the line that has the word. The filter beside the field, or Tab, chooses where to look. Ctrl+F looks in the open note and jumps to the match.
 - Saving 30 s after the last change, and at once when the note is left or the window is closed. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
+- Sync, from the bottom bar or the settings, on a phone from the account: what waits and why it was refused, with "try again", then the last 200 changes that reached Proton from this device, with their time. A note whose vault was deleted elsewhere before it was saved can be put into another vault there.
 - Without a connection the title bar says so, with the number of notes that wait. All notes can be read and written, and new notes, folders and vaults can be made; they are on this computer, encrypted, and go to Proton when it can be reached again. Attached files, hidden values and one-time codes need a connection.
 - A note changed here and on another device keeps both texts: the other one becomes a note beside it, with "from another device" in its title.
-- Settings, a page of their own: theme (system, dark, light), language (Hungarian, English; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). Under them About has the version, akoos.eu, the source code, and the licence of the app and of every program in it, with a search.
+- Settings, a page of their own: theme (system, dark, light), language (English, German, Spanish, French, Hungarian, Dutch, Polish; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). Under them "What the app can access" says what it reads, writes and keeps, and what it talks to. About has the version, the check for a new one, akoos.eu, the website, the source code, and the licence of the app and of every program in it, with a search.
+
+- App lock, off at first: Windows Hello, on a phone its screen lock, on Linux a password of the app. It asks at the start and after 1, 5, 15 or 60 minutes without use, on a phone after it was left for that long, or as soon as the app is minimized or left. Turning it off asks first. A forgotten password on Linux can only be got around by signing out, after what waits is saved.
+- "Check for updates" asks GitHub for the newest version and opens its page. Nothing is downloaded or installed by itself.
 
 ## On a phone
 
-- The first page has the four notes opened or changed last, then the vaults. The bar at the bottom has this page, the search, today's note, the assistant when it is on, and the account with refresh, opening a file, settings and sign-out.
+- The first page has the four notes opened or changed last, then the vaults. The bar at the bottom has this page, the search, today's note, the assistant when it is on, and the account with refresh, sync, opening a file, settings and sign-out.
 - A button over the bar starts a new note. On the first page it asks which vault gets it, and so does today's note when there is none yet.
 - The notes of a folder stand in groups by date: today, yesterday, the last 7 and 30 days, then months and years. Pulling the list down reads it again.
 - In a vault or a folder the bar at the top has its name, and "…" beside it a new folder, the order of the list, and showing or hiding the start of the notes. The vault page has a new vault, the order, and showing or hiding the empty vaults there.
@@ -49,7 +53,7 @@
 
 - It does not give the earlier versions of a note, which Proton Pass keeps and shows itself, or a vault's colour and icon.
 - An attached file cannot be renamed or deleted; its name can be chosen only when it is attached.
-- An extra field can be added, but not deleted, and a one-time code cannot be changed; that is done in Proton Pass.
+- An extra field cannot be renamed or deleted, and a one-time code cannot be changed; that is done in Proton Pass, and the app says so.
 - A changed text goes to it on the command line, which limits a changed note to about 32 000 characters. A new note can be 1 MB, a title or a name 500 characters.
 - What the plan allows (vaults, storage for files) is decided by Proton; its answer is shown.
 
@@ -66,7 +70,5 @@
 
 ## Pictures
 
-![The vaults, with a search, a filter and an order](images/vaults.png)
-![A note being written](images/writing.png)
 ![The search window over all vaults](images/search.png)
-![An attached file open in the app](images/attachment.png)
+![The first page, a note, and a note with a hidden value and a one-time code on a phone](images/phones.png)

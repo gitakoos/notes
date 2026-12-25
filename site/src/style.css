@@ -13,9 +13,18 @@
   --text-page: 2.5rem;
   --text-wordmark: 2.875rem;
   --shot-height: clamp(20rem, 100svh - var(--header) - 9rem, 40rem);
-  --shot-line: var(--line-soft);
+  --shot-line: var(--line);
+  --shot-frame: 0.5rem;
+  --phone-corner: 2rem;
   --section: 3.5rem;
   --footer: 7rem;
+}
+
+/* Darker than the window of the app, so its pictures stand out from the page. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0d0d;
+  }
 }
 
 * {
@@ -171,17 +180,20 @@ code {
 
 .scroller {
   display: flex;
+  padding-block: var(--space-3);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 
+/* (the keyboard shows on the dot: a ring around the whole picture looks like a selection) */
 .scroller:focus-visible {
-  outline-offset: -2px;
+  outline: none;
 }
 
-.scroller[data-pointer] {
-  outline: none;
+.carousel:has(.scroller:focus-visible) + .scrollbar .dot[aria-current="true"]::after {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 .scroller::-webkit-scrollbar {
@@ -233,9 +245,13 @@ code {
   width: 100%;
   height: auto;
   border-radius: var(--radius-panel);
-  box-shadow: 0 0 0 1px var(--shot-line);
+  box-shadow: 0 0 0 var(--shot-frame) var(--menu), 0 0 0 calc(var(--shot-frame) + 1px) var(--shot-line);
   pointer-events: none;
   -webkit-user-drag: none;
+}
+
+.slide:not(.is-wide) img {
+  border-radius: var(--phone-corner);
 }
 
 .is-wide picture {
@@ -363,27 +379,60 @@ code {
   margin-bottom: var(--section);
 }
 
-.download-card {
+.download-text {
+  margin: 0 0 var(--space-4);
+  color: var(--fg-dim);
+}
+
+.download-list {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--line-soft);
+  list-style: none;
+}
+
+.download-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4) var(--space-6);
   padding-block: var(--space-5);
-  border-block: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line-soft);
 }
 
-.download-text {
-  display: grid;
+.download-file {
   flex: 1 1 24rem;
-  gap: var(--space-1);
+  min-width: 0;
   color: var(--fg-dim);
 }
 
-.download-text strong {
+.download-file h3 {
+  margin: 0 0 var(--space-1);
   color: var(--fg);
   font-size: var(--text-head);
   font-weight: var(--weight-medium);
+}
+
+.download-file p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.checksum {
+  font-size: var(--text-xs);
+}
+
+.copy-checksum {
+  margin-left: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
 }
 
 .download-button {

@@ -8,7 +8,7 @@ The same page and Rust host as on Windows, as a Flatpak with the official `pass-
 flatpak install --user Notes-*-x86_64.flatpak
 ```
 
-The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50 runtime from Flathub if it is not there yet. A new version is installed the same way; it does not update by itself.
+The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50 runtime from Flathub if it is not there yet. A new version is installed the same way, over the old one, and the notes and the settings stay; it does not update by itself. `flatpak uninstall eu.akoos.notes` removes it, with `--delete-data` also the encrypted copy and the settings.
 
 ## What the package may do
 
@@ -21,10 +21,11 @@ The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50
 - **Keys.** The keyring of the desktop keeps one secret for the app, which it gets through the Secret portal. Three keys are made from it (HKDF-SHA256): for the copy of the notes, for the session of `pass-cli`, and for the name of the folder of that session. None of them is written to the disk. `pass-cli` gets its key and folder through `PROTON_PASS_ENCRYPTION_KEY` and `PROTON_PASS_SESSION_DIR`.
 - **Without a keyring** the app does not start to work: it would have nothing to encrypt with. It says so, leaves the encrypted copy as it is, and tries again when asked. It was tried with GNOME Keyring 46; KWallet offers the same portal.
 - **Clipboard.** A copied hidden value is marked for KDE's clipboard history, which then leaves it out, and is taken off after a minute. The histories of other desktops may keep it.
+- **App lock.** There is no question for the owner that every desktop has, so the app has a password of its own for it.
 - **PDF** is drawn with [pdf.js](https://mozilla.github.io/pdf.js/), as on a phone.
 - Starting the app again brings the open window forward.
 
-Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/pass`.
+Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/pass`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
 
 ## Build
 

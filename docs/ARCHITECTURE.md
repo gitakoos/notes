@@ -14,17 +14,18 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 - `src/assistant/` the assistant: `question.ts` (what is sent), `answer.ts` (the stream, and the answer in the marks of a note), `files.ts` (a file made ready for a question), `ask.ts` (asks, stops, words the errors).
 - `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
 - `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
-- `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language, lists and the vaults used last. `src/text.ts` every word of the window in both languages.
+- `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language and lists, `src/last.ts` the account and the vaults used last. `src/languages/` every word of the window, a file for each language with the names of `en.ts`; `src/text.ts` picks the chosen one.
 - `src/licences.json` every program inside the app with its licence, written by `scripts/licences.ts` (`npm run licences`, after a change of the dependencies); `src/licences.ts` searches it.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
-- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-page.ts` (the settings, with About and the licences under them), `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
+- `src/lock.ts` when the app locks itself and what waits until it is open; `src/pass/uploads.ts` the list of what reached Proton.
+- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-page.ts` (the settings and the pages under them), `sync-page.ts` (what waits, what reached Proton), `lock-settings.ts`, `lock-page.ts` (what stands over everything while the app is locked), `about-page.ts` (About, and what the app can access), `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
 - `src/phone.ts` whether the page is laid out for a phone, Android's back button and the colours of its bars; `src/ui/phone-bar.ts` the bar at the bottom there.
 - `src/window.ts` the controls of the own title bar; the window has no system frame.
 
 ## The Rust host
 
-`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `linux.rs` and `phone.rs` what is different on Linux and Android, `http_rustls.rs` the HTTP client of both, `single.rs` lets only one Notes run at a time, `pages.rs` the two web pages it can open, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
+`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `linux.rs` and `phone.rs` what is different on Linux and Android, `http_rustls.rs` the HTTP client of both, `single.rs` lets only one Notes run at a time, `pages.rs` the web pages it can open, `lock.rs` the question for the owner, `updates.rs` the number of the newest version, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
 
 | Command | Runs |
 |---|---|
@@ -40,12 +41,16 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `pass_trash_note`, `pass_move_note` | `item trash`, `item move` |
 | `pass_create_folder`, `pass_rename_folder`, `pass_move_folder` | `folder create`, `folder update`, `folder move` |
 | `pass_delete_folder` | `item list` first, then `folder delete` only when nothing is in the folder: it deletes for good |
-| `pass_add_field` | `item update --field-type=… --field=name=value` |
+| `pass_set_field` | `item update --field-type=… --field=name=value` |
 | `pass_pick_file`, `pass_attach` | the system's dialog for a file; then `item attachment upload` with the name typed in the app |
 | `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
 | `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
 | `clipboard_read`, `clipboard_copy_secret` | no CLI, the system's clipboard |
-| `open_page` | no CLI, opens akoos.eu or the source code in the browser; the page names one of the two and cannot give an address |
+| `open_page` | no CLI, opens akoos.eu, the website, the source code or the latest release in the browser; the page names one of them and cannot give an address |
+| `newest_version` | no CLI, asks GitHub for the number of the latest release; nothing is downloaded |
+| `lock_kind`, `lock_verify` | no CLI, how the owner can be asked here, and the question of Windows Hello or of the phone |
+| `lock_check_password`, `lock_set_password` | no CLI, only on Linux: the password of the app |
+| `lock_hide_preview` | no CLI, keeps the picture of the window out of the taskbar, and of the recent apps of a phone |
 | `stay_awake` | no CLI, only on a phone: starts and stops the service that keeps the app awake while it saves |
 | `take_errand`, `set_widget_place` | no CLI, only on a phone: what a widget on the home screen asked for; the vault and folder where it puts today's notes, with the name it shows |
 | `show_keyboard` | no CLI, only on a phone: the keyboard for a field that got the cursor without a tap |
@@ -59,15 +64,16 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 
 Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then beside the app, where the installer puts it, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
 
-A changed text and a new field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer.
+A changed text and a field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer.
 
 ## What is stored and where
 
-- `%LOCALAPPDATA%\eu.akoos.notes\kept\<account>.bin`: the vaults, folders, notes and notes not saved yet, encrypted with Windows DPAPI, so only the same Windows user can read it. Hidden values and one-time code secrets are left out. A file that cannot be read is set aside under another name, never overwritten. Signing out deletes the copy, but not one that was set aside.
+- `%LOCALAPPDATA%\eu.akoos.notes\kept\<SHA-256 of the account id>.bin`: the vaults, folders, notes and notes not saved yet. The whole file is encrypted, names and ids too: with Windows DPAPI, so only the same Windows user can read it, on Android and Linux with AES-256-GCM. There is no database beside it. Hidden values and one-time code secrets are left out. The last 200 changes that reached Proton from here are in it too, with the name and the place of each. A file that cannot be read is set aside under another name, still encrypted, and never overwritten. Signing out deletes the copy and what was set aside.
+- A second file there, written the same way: the ids of the account and of the vaults used last (`src/last.ts`).
 - `%LOCALAPPDATA%\eu.akoos.notes\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
-- `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, the ids of the account and of the vaults used last. This is not encrypted; nothing of a note is in it.
+- `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, whether the app is locked and after how long. The page needs these before it can draw anything, so they are not encrypted; nothing of the account or a note is in them.
 - An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
-- A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and when the app closes, unless something else was copied since.
+- A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and, not on Android, when the app closes, unless something else was copied since.
 - The Proton session lives in `pass-cli`'s own store in `%APPDATA%\proton-pass-cli`, encrypted by it. The app never sees a password or a token.
 - The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
 
@@ -79,10 +85,20 @@ A changed text and a new field's value are on the command line of `pass-cli` whi
 | `account.proton.me` | the browser | the sign-in |
 | `lumo-api.proton.me` | the host | only with the user's key: a question to Lumo, and its list of models when the key is added or the settings are opened |
 | `localhost`, `127.0.0.1`, `[::1]` | the host | a question to a model on the same computer |
-| `dns.google`, `dns.quad9.net` | `pass-cli` | only when Proton cannot be reached directly: it asks for another way to it (Proton's alternative routing) |
-| `akoos.eu`, `github.com` | the browser | when a link in the settings is clicked |
+| `dns.google`, `dns.quad9.net` | `pass-cli` | only when Proton cannot be reached directly: it asks for another way to it (Proton's alternative routing). It is built into `pass-cli`, which has no switch for it |
+| `api.github.com` | the host | only when "Check for updates" under About is pressed; the request holds nothing but the address of the app's releases |
+| `akoos.eu`, `notes.akoos.eu`, `github.com` | the browser | when a link in the settings is clicked |
 
-The host starts `pass-cli` with `PROTON_PASS_DISABLE_TELEMETRY` and `PROTON_PASS_NO_UPDATE_CHECK`, so it sends no usage statistics and does not look for updates. The Android web view has its safe browsing and its metrics turned off. The app does not look for updates of its own.
+The host starts `pass-cli` with `PROTON_PASS_DISABLE_TELEMETRY` and `PROTON_PASS_NO_UPDATE_CHECK`, so it sends no usage statistics and does not look for updates. The Android web view has its safe browsing and its metrics turned off. The app looks for a new version only when it is asked to, and downloads none: the page of the release opens in the browser.
+
+## The lock
+
+It is off until it is turned on in the settings. Then the app starts locked, and locks itself after it was not used for 1, 5, 15 or 60 minutes, or as soon as it is minimized. On a phone the time counts from when the app is left, and it locks when it comes back.
+
+- On Windows it asks for Windows Hello, on Android for the screen lock of the phone. The app gets a yes or a no, never the PIN or the fingerprint. On Linux it is a password of the app. Only what PBKDF2-HMAC-SHA256 makes of it, with 600 000 rounds and a random salt, is kept, encrypted with the key from the keyring (`lock.bin`).
+- While it is locked a page stands over everything: no key, no dropped file, no message and no widget reaches what is under it. A window or a list that was still on its way opens after the lock. What waits goes on being saved. The content is hidden at once when the window is minimized, before the lock is due. The taskbar shows the icon in place of a picture of the window, and an Android older than 13 keeps no picture in the recent apps.
+- Turning it off, or making it wait longer, asks first. When the question fails, the app stays locked. When Windows Hello or the screen lock was removed, there is nothing left to ask for: the app opens, turns the lock off and says so.
+- It keeps away someone who sits down at an open computer or picks up an open phone. It is not what encrypts the copy; that is DPAPI, the keyring or the Android Keystore, with or without the lock.
 
 ## The assistant
 
@@ -115,8 +131,18 @@ A new vault or folder is shown at once under an id of the app (`new-…`) with t
 
 A renamed or moved folder shows its new state at once. These changes go to Proton one after the other, in the order they were made, because a move can depend on the one before it; until then a reading leaves the folder as it is here. A refused one goes back to what Proton has.
 
+A refused note, vault or folder keeps the reason, which the Sync page shows. When a vault is gone from Proton, only its notes that never got there stay here. They are not sent, because there is nowhere to send them: the Sync page puts one into another vault as a new note with its title, text and text fields (`rehome`), or deletes it.
+
 Moves of notes show at once too: the note is `moving` until Proton took it, and the readings leave it where it is.
 
 ## Signing out
 
-`signOut` saves every note first and stops when one is not in Proton yet; its dialog cannot be closed until it is done. Then it takes a copied secret off the clipboard, runs `pass-cli logout`, which ends the CLI's session, deletes the encrypted copy and the Lumo key, forgets the ids of the account and the vaults, and loads the page again. Theme and language stay.
+`signOut` saves every note first and stops when one is not in Proton yet; one whose vault is gone can never get there, so it says that and gives it up when asked once more; its dialog cannot be closed until it is done. Then it takes a copied secret off the clipboard, runs `pass-cli logout`, which ends the CLI's session, deletes the encrypted copy and the Lumo key, turns off the lock, deletes the ids of the account and the vaults, and loads the page again. Theme and language stay.
+
+## Working on it
+
+`npm run tauri dev` starts the app. `npm run dev` opens the page alone in a browser with sample data, without Proton. The checks are `npm run typecheck`, `npm test`, and `cargo test --lib` in `src-tauri`.
+
+After a change of the dependencies `npm run licences` writes the list the settings show under About.
+
+The website is in `site/`: `npm run site:dev` shows it, `npm run site:build` builds it. It takes its colours and the version from the app.

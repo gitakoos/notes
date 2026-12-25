@@ -67,11 +67,11 @@ Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a 
 │ Search     Ctrl+K│   Title                             │
 │ New note   Ctrl+N│   Text of the note                  │
 │ Today's note  …+D│   ───────────────────────────────   │
-│ Lumo …       …+J │                                     │
-│──────────────────│   extra fields, attached files      │
-│ Notes          + │   + Add                             │
-│ ⌄ Linux          │                                     │
+│──────────────────│                                     │
+│ Notes          + │   extra fields, attached files      │
+│ ⌄ Linux          │   + Add                             │
 │    Title       · │                                     │
+│ Assistant    …+J │                                     │
 │──────────────────│                                     │
 │ Everything saved⚙│                                     │
 └──────────────────┴─────────────────────────────────────┘
@@ -96,10 +96,10 @@ Without an open vault the whole window is the vault page: title and number with 
 | Read / write | `.note-tools` | one button with the icon of the mode that is on |
 | Folder content | `.place-row` | folder with its number of notes; note with its date, and with its start when the setting is on |
 | Note | `.note-title`, `.note-body` | a double click starts writing, Escape stops it |
-| Extra field, files | `.field-card`, `.file-row` | a line above, small name |
-| Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room |
+| Extra field, files | `.field-card`, `.file-row` | a line above, then one row: the icon, a small name over the value, and the tools at the right, from show to change to copy |
+| Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room. The form has the shape of a field: the icon, what it is, then its fields under each other, full width, cancel and an outlined save at the right. A value is changed in the same form, in the place of its row; a hidden one stays covered until its eye is pressed |
 | No connection | `.offline` | an empty dot and the words, with how many wait to be saved: beside the name in the title bar, on a phone a line at the bottom of every page. It is there only while Proton cannot be reached |
-| Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, opening a file, settings and sign-out |
+| Bottom bar | `.account`, `.account-sheet` | one word on saving; under the pointer it opens upwards into one surface with the account, refresh and its time, sync, opening a file, settings and sign-out |
 | Search window | `.palette` | without a word the new notes, the notes opened last and the vaults; with one the titles, the vaults, then the texts with the line that has it; the filter at the right of the field chooses where to look: all, title, content, the open note; on a phone it is a page, see there |
 | Search in a note, on a phone | `.find-bar`, `.is-found` | takes the place of the path, so the note stays in view: close, the word, which of the places is shown (`2/4`), the one before, the next. Every place is on `--mark`, the current one has an outline too |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
@@ -112,7 +112,9 @@ Without an open vault the whole window is the vault page: title and number with 
 | Assistant in a note | `.ask-pill`, `.ask-name` | where `@lumo` was typed: the name as a filled pill, the question box beside it, the answer growing under it until it takes the pill's place |
 | Files held over the window | `.is-files` | a dashed line inside what takes them |
 | Settings | `.settings`, `.settings-group`, `.setting` | a page over the whole window, as wide as the list of vaults: arrow and name, then groups of rows with a line between them and a small name over them. At the left of a row what it sets, at its right the choices. Escape, Alt+Left and the arrow go one page up |
-| About, licences | `.setting-way`, `.licence-text` | pages under the settings: a row with an arrow at its right opens one. About has the version, akoos.eu and the source code as links in `--fg-dim`, and one line that the app is not Proton's and collects nothing. The licences have the app first, then a search and every program in it; each opens its text, set to the width of the page |
+| About, licences | `.setting-way`, `.licence-text` | pages under the settings: a row with an arrow at its right opens one. About has the version with the check for a new one, the maker, the website and the source code as links in `--fg-dim`, and one paragraph that the project is independent of Proton and collects nothing. "What the app can access" has a small name and a sentence in `--fg-dim` for each thing (`.setting-words`). The licences have the app first, then a search and every program in it; each opens its text, set to the width of the page |
+| Sync | `.sync-row`, `.sync-lines` | a page of the settings that also opens by itself: where saving stands, then what waits with its place and the reason in red under it, then what reached Proton, under the names of the days. A row has the icon of a note, folder or vault, two lines, and the time or what can be done at its right |
+| Lock | `.lock-page` | the welcome page with a lock in the ring, over the whole window, with the title bar's buttons: one button, or on Linux the field for the password with an arrow in it. In the settings turning on, off and the password are asked in their rows |
 | Toast | `.toast`, `.toast-error`, `.toast-busy` | 3.5 s, bottom centre; a file on its way stays until it is done |
 | Loading | `.skeleton` | rows in the shape of what comes, and one line at the head of the page that says what is read |
 
@@ -147,7 +149,7 @@ One widget with two parts, the search and today's note, each with an icon and wo
 
 ## Website
 
-`site/` imports `tokens.css`, so it has the same greys, type and corners, light and dark after the system. Its own sizes stand at the top of `site/src/style.css`. A header that stays, the pictures of the app one at a time with a title and one line beside them (under them below 56.25 rem), then download, features and the footer. The highlighter shows only in the pictures and the icon. Every picture has a dark and a light version, made from the sample data, 1180 × 760 for a window and 360 × 660 for a phone.
+`site/` imports `tokens.css`, so it has the same greys, type and corners, light and dark after the system. In the dark the page is darker than the app's window (`#0d0d0d`), and in both a picture has a grey frame, so it stands out. Its own sizes stand at the top of `site/src/style.css`. A header that stays, the pictures of the app one at a time with a title and one line beside them (under them below 56.25 rem), then the downloads, one row for each system with the file, its size, its SHA-256 and a button that gets the file itself, then features and the footer. The highlighter shows only in the pictures and the icon. Every picture has a dark and a light version, made from the sample data, 1180 × 760 for a window and 360 × 764 for a phone, with an empty strip where its status bar is.
 
 ## App icon
 
@@ -172,5 +174,5 @@ Short, and only where something changes. `--ease` for all; `--dur-fast` 140 ms f
 ## Rules
 
 - A new value is a new token here first.
-- The assistant has no sign or colour of its own: a speech bubble from the same icon set and its name. Its row is only there when it is set up.
+- The assistant has no sign or colour of its own: a speech bubble from the same icon set and its name. Its row stands alone at the bottom of the sidebar, away from what works on the notes, and is only there when it is set up. A model of the user's own is called "the assistant" everywhere but in its window.
 - No emoji, no second icon set in the page, no second accent colour.

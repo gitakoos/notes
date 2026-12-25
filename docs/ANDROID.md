@@ -15,14 +15,15 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 - Two random keys, one for the copy of the notes and one for the CLI's session, sealed with a key of the Android Keystore in `no_backup/keys.bin`.
 - The copy of the notes and the Lumo key, encrypted with AES-256-GCM, so a copy of the app's folder is of no use without the phone's key store.
 - Nothing of it leaves the phone: Google's backup, `adb backup` and the move to a new phone are all turned off (`allowBackup`, `res/xml/backup_rules.xml`). On a new phone you sign in again.
-- From Android 13 the list of recent apps has no picture of the window. An older Android keeps one there.
+- From Android 13 the list of recent apps has no picture of the window. An older Android keeps one there, unless the app lock is on.
 - A file that was picked, saved or opened from another app lies in the app's cache until it is done, at the latest until the next start.
 - For each widget the ids of its vault and folder and their names, sealed with the same key of the Android Keystore (`Sealing.kt`). The launcher gets the names, because they stand on the home screen.
-- The settings of the page, with the ids of the account and of the vaults used last, are not encrypted. Nothing of a note is in them. Signing out deletes them.
+- The ids of the account and of the vaults used last, encrypted the same way. Only the settings of the page, such as the theme and the language, are not encrypted.
 - A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
 
 ## What is different
 
+- The app lock asks with Android's own page for the screen lock, which also takes a fingerprint or a face.
 - A model on the same device is not offered, only Lumo.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
 - Notes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.

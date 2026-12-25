@@ -139,8 +139,6 @@ export function startShowcase(showcase: HTMLElement, shots: Shot[]): () => void 
       if (event.pointerType !== "mouse" || event.button !== 0) return;
       press = { id: event.pointerId, x: event.clientX, left: scroller.scrollLeft, from: Math.max(0, active), moved: false };
       swallowClick = false;
-      scroller.dataset.pointer = "";
-      scroller.focus({ preventScroll: true });
       event.preventDefault();
     },
     { signal },
@@ -187,7 +185,6 @@ export function startShowcase(showcase: HTMLElement, shots: Shot[]): () => void 
     { capture: true, signal },
   );
   scroller.addEventListener("dragstart", (event) => event.preventDefault(), { signal });
-  scroller.addEventListener("blur", () => delete scroller.dataset.pointer, { signal });
   scroller.addEventListener("scrollend", () => press === null && release(), { signal });
 
   prev.addEventListener("click", () => step(-1), { signal });

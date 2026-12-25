@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "licences": "node scripts/licences.ts",
+    "downloads": "node scripts/downloads.ts",
     "site:dev": "vite site",
     "site:build": "tsc --noEmit -p site && vite build site",
     "installer": "tauri build --config src-tauri/installer.conf.json",
