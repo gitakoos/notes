@@ -22,6 +22,9 @@ pub fn newest() -> Result<String, String> {
         body.extend_from_slice(piece);
         body.len() < MAX_BYTES
     })?;
+    if status == 404 {
+        return Err("no public release".into());
+    }
     if status != 200 {
         return Err(format!("no answer about updates ({status})"));
     }

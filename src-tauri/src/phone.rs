@@ -194,6 +194,11 @@ pub fn hide_preview(on: bool) -> Result<(), String> {
     ask("hidePreview", json!({ "on": on }))
 }
 
+/// Shows the page again after the locked app was away, once it has drawn itself; comes back when that can be seen.
+pub fn show_page() -> Result<(), String> {
+    ask("showPage", ())
+}
+
 /// The bars of the system in the colours of the window.
 pub fn set_look(background: &str, is_dark: bool) -> Result<(), String> {
     ask("setLook", json!({ "background": background, "isDark": is_dark }))

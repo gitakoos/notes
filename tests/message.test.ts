@@ -27,6 +27,17 @@ describe("message", () => {
     expect(message("the file is too big to show")).toBe(TEXT.tooBigToShow);
   });
 
+  it("has words for a CLI that is locked or still signs in", () => {
+    expect(message(failure("Error: Error listing vaults\n\nCaused by:\n    SessionLocked"))).toBe(TEXT.cliLocked);
+    expect(message("signing in")).toBe(TEXT.signingInNow);
+    expect(message("the folder could not be checked")).toBe(TEXT.folderNotChecked);
+  });
+
+  it("does not show the CLI's own words for what it could not do", () => {
+    expect(message(failure("Error: Error updating item"))).toBe(TEXT.oddAnswer);
+    expect(message(new Error("unexpected answer"))).toBe(TEXT.oddAnswer);
+  });
+
   it("gives anything else as it came", () => {
     expect(message(failure("Error: Something new"))).toBe("Something new");
   });

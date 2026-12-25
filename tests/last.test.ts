@@ -13,7 +13,7 @@ beforeEach(async () => {
 
 describe("where the app was left", () => {
   it("comes back at the next start", async () => {
-    files.read.mockResolvedValue('{"account":"a","vault":"v","recentVaults":["v","w"]}');
+    files.read.mockResolvedValue({ whole: '{"account":"a","vault":"v","recentVaults":["v","w"]}', changes: null });
     await readLast();
     expect(last()).toEqual({ account: "a", vault: "v", recentVaults: ["v", "w"] });
   });
@@ -34,7 +34,7 @@ describe("where the app was left", () => {
     rememberVault("v");
     rememberVault("w");
     rememberVault("v");
-    await vi.waitFor(() => expect(files.write).toHaveBeenLastCalledWith("last", '{"account":"a","vault":"v","recentVaults":["v","w"]}'));
+    await vi.waitFor(() => expect(files.write).toHaveBeenLastCalledWith("last", "whole", '{"account":"a","vault":"v","recentVaults":["v","w"]}'));
   });
 
   it("is deleted after what was still being written", async () => {

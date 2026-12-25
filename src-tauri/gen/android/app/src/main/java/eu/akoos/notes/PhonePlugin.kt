@@ -33,7 +33,6 @@ import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 private const val KEY_BYTES = 32
-private const val SECRET_LABEL = "Notes"
 /** Where `phone.rs` lets the CLI keep its session. */
 private const val CLI_FOLDER = "pass"
 private const val MAX_STEM_CHARS = 100
@@ -298,20 +297,17 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun copySecret(invoke: Invoke) {
-    val clip = ClipData.newPlainText(SECRET_LABEL, invoke.parseArgs(SecretArgs::class.java).text)
+    val clip = ClipData.newPlainText(SecretClip.LABEL, invoke.parseArgs(SecretArgs::class.java).text)
     val sensitive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
     clip.description.extras = PersistableBundle().apply { putBoolean(sensitive, true) }
     clipboard.setPrimaryClip(clip)
+    SecretClip.forgetLater(activity)
     invoke.resolve()
   }
 
-  /** In the background Android does not tell what is on the clipboard: then the promise to take the secret off counts more. */
   @Command
   fun forgetSecret(invoke: Invoke) {
-    val seen = clipboard.primaryClipDescription
-    if (seen == null || seen.label == SECRET_LABEL) {
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) clipboard.clearPrimaryClip() else clipboard.setPrimaryClip(ClipData.newPlainText("", ""))
-    }
+    SecretClip.forget(activity)
     invoke.resolve()
   }
 
@@ -326,17 +322,26 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun askOwner(invoke: Invoke) {
     val question = keyguard.createConfirmDeviceCredentialIntent(activity.getString(R.string.app_name), invoke.parseArgs(ReasonArgs::class.java).reason)
     if (question == null) return invoke.resolve(JSObject().apply { put("value", false) })
+    (activity as MainActivity).isAskingOwner = true
     startActivityForResult(invoke, question, "ownerAnswered")
   }
 
   @ActivityCallback
-  fun ownerAnswered(invoke: Invoke, result: ActivityResult) = invoke.resolve(JSObject().apply { put("value", result.resultCode == Activity.RESULT_OK) })
+  fun ownerAnswered(invoke: Invoke, result: ActivityResult) {
+    (activity as MainActivity).isAskingOwner = false
+    invoke.resolve(JSObject().apply { put("value", result.resultCode == Activity.RESULT_OK) })
+  }
 
   @Command
   fun hidePreview(invoke: Invoke) {
     val on = invoke.parseArgs(PreviewArgs::class.java).on
     (activity as MainActivity).hidesPreview = on
     invoke.resolve()
+  }
+
+  @Command
+  fun showPage(invoke: Invoke) {
+    activity.runOnUiThread { (activity as MainActivity).showDrawnPage { invoke.resolve() } }
   }
 
   @Command

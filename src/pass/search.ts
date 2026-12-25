@@ -87,18 +87,17 @@ function cut(line: string, { from, to }: Range): Snippet {
 /** The first line of a note's text that has a word of the query. */
 export function snippetOf(note: Note, query: string): Snippet | null {
   const lines = plainText(note.text).split("\n");
-  for (const phrase of [query, ...wordsOf(query)]) {
-    for (const line of lines) {
-      const range = findRanges(line, phrase)[0];
-      if (range) return cut(line, range);
-    }
+  for (const phrase of [fold(query.trim()), ...wordsOf(query)]) {
+    const line = lines.find((l) => fold(l).includes(phrase));
+    const range = line === undefined ? undefined : findRanges(line, phrase)[0];
+    if (range) return cut(line!, range);
   }
   return null;
 }
 
-/** Every place of a phrase in one note's text, with the line it is in. The range is in the text with its marks. */
-export function findInNote(text: string, phrase: string): (Range & { snippet: Snippet })[] {
-  return findRanges(text, phrase).map((range) => {
+/** The first places of a phrase in one note's text, at most `max`, with the line it is in. The range is in the text with its marks. */
+export function findInNote(text: string, phrase: string, max: number): (Range & { snippet: Snippet })[] {
+  return findRanges(text, phrase).slice(0, max).map((range) => {
     const lineFrom = text.lastIndexOf("\n", range.from - 1) + 1;
     const lineTo = text.indexOf("\n", range.to);
     return { ...range, snippet: cut(text.slice(lineFrom, lineTo < 0 ? undefined : lineTo), { from: range.from - lineFrom, to: range.to - lineFrom }) };

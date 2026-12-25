@@ -3,10 +3,11 @@ import { formatSize } from "../format";
 import { ICONS } from "../icons";
 import type { PickedFile } from "../pass/api";
 import { renamedFile } from "../pass/files";
-import { isFreeName, type ExtraField, type FieldKind, type Note } from "../pass/model";
+import { isChangeable, isFreeName, isRemakeable, type ExtraField, type FieldKind, type Note } from "../pass/model";
 import { parseTotp } from "../pass/totp";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
+import { ask } from "./dialog";
 import { button, el, icon, iconButton } from "./dom";
 import type { MenuItem } from "./popover";
 
@@ -57,6 +58,7 @@ function valueInput(actions: Actions, kind: NewKind, value: string): { input: In
   const input = kind === "text" || value.includes("\n") ? linesInput(value) : plain(el("input"), value);
   if (kind === "text") return { input, node: input };
   input.classList.add("is-covered");
+  input.dataset.secret = "";
   const copyPicked = (event: Event): void => {
     event.preventDefault();
     const [from, to] = [input.selectionStart ?? 0, input.selectionEnd ?? 0];
@@ -85,6 +87,10 @@ interface Form {
   hint?: string;
   rows: HTMLElement[];
   send: string;
+  /** Deletes what is being changed, after a question. */
+  drop?: () => void;
+  /** What saving will do beyond the plain; empty when nothing. */
+  explain?: () => string;
   /** What is wrong with what was typed; empty when it can be sent. */
   check?: () => string;
   isReady: () => boolean;
@@ -93,20 +99,26 @@ interface Form {
 }
 
 /** A form in the shape of a field: its icon, its name, and what is typed under each other. It stays with what was typed when sending fails. */
-function inPlace({ glyph, title, hint, rows, send, check, isReady, submit, close }: Form): HTMLFormElement {
+function inPlace({ glyph, title, hint, rows, send, drop, explain, check, isReady, submit, close }: Form): HTMLFormElement {
   const problem = el("p", "hint is-error");
   const save = el("button", "pill pill-line", [send]);
   save.type = "submit";
   const cancel = button("pill", TEXT.cancel, close);
+  const remove = drop ? button("pill pill-danger field-drop", TEXT.trash, drop) : null;
+  const explanation = el("p", "hint");
   const form = el("form", "field-card field-form", [
     icon(glyph),
-    el("div", "field-main", [el("h2", "field-title", [title, hint ? el("span", "file-size", [hint]) : null]), ...rows, problem, el("div", "field-buttons", [cancel, save])]),
+    el("div", "field-main", [el("h2", "field-title", [title, hint ? el("span", "file-size", [hint]) : null]), ...rows, explanation, problem, el("div", "field-buttons", [remove, cancel, save])]),
   ]);
   const complain = (words: string): void => {
     problem.textContent = words;
     problem.hidden = !words;
   };
-  const sync = (): void => void (save.disabled = !isReady());
+  const sync = (): void => {
+    save.disabled = !isReady();
+    explanation.textContent = explain?.() ?? "";
+    explanation.hidden = !explanation.textContent;
+  };
   form.addEventListener("input", () => {
     complain("");
     sync();
@@ -122,10 +134,12 @@ function inPlace({ glyph, title, hint, rows, send, check, isReady, submit, close
     const wrong = check?.();
     if (wrong) return complain(wrong);
     save.disabled = cancel.disabled = true;
+    if (remove) remove.disabled = true;
     save.textContent = TEXT.pending;
     void submit().then(close, (error) => {
       save.textContent = send;
       cancel.disabled = false;
+      if (remove) remove.disabled = false;
       sync();
       complain(message(error));
     });
@@ -166,17 +180,27 @@ export function fieldForm(actions: Actions, note: Note, kind: NewKind, close: ()
   });
 }
 
-/** Another value for a field, written in its place; the CLI cannot change the name. */
+/** Another name or value for a field, written in its place, and its deletion. */
 export function changeForm(actions: Actions, note: Note, field: ExtraField, close: () => void): HTMLFormElement {
-  const kind = field.kind === "hidden" ? "hidden" : "text";
+  const kind = field.kind === "timestamp" ? "text" : field.kind;
+  const canRemake = isRemakeable(note);
+  const others = note.fields.filter((other) => other !== field);
+  const name = lineInput(field.name);
   const { input, node } = valueInput(actions, kind, field.value);
+  const isRenamed = (): boolean => name.value.trim() !== field.name;
+  const isChanged = (): boolean => input.value !== field.value;
+  const drop = (): void =>
+    ask({ title: `${TEXT.trash}: ${field.name}`, text: TEXT.remakeHint, action: TEXT.trash, isDanger: true, run: () => actions.changeField(note.id, field, null).then(close) });
   return inPlace({
     glyph: KINDS[kind].icon,
-    title: field.name,
-    rows: [labelled(TEXT.fieldValue, node)],
+    title: canRemake ? KINDS[kind].label : field.name,
+    rows: [...(canRemake ? [labelled(TEXT.fieldName, name)] : []), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, node)],
     send: TEXT.save,
-    isReady: () => input.value.trim() !== "" && input.value !== field.value,
-    submit: () => actions.setField(note.id, kind, field.name, input.value),
+    drop: canRemake ? drop : undefined,
+    explain: () => (!canRemake ? TEXT.onlyValueHere : isRenamed() || (isChanged() && !isChangeable(field, note.fields)) ? TEXT.remakeHint : ""),
+    isReady: () => name.value.trim() !== "" && input.value.trim() !== "" && (isRenamed() || isChanged()),
+    check: () => (isRenamed() && !isFreeName(name.value, others) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : ""),
+    submit: () => actions.changeField(note.id, field, { kind, name: isRenamed() ? name.value.trim() : field.name, value: input.value }),
     close,
   });
 }

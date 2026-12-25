@@ -12,7 +12,7 @@ The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50
 
 ## What the package may do
 
-- Reach the internet, open a window, use the graphics card and play sound.
+- Reach the internet, open a window, use the graphics card and play sound. The permission for sound, `pulseaudio`, would allow recording too; the app has nothing that records.
 - It has no access to your files. A file gets to the app when you choose it in the system's dialog, and is written where you choose. A file dropped on the window cannot be read, and the app says so.
 - It cannot read the other secrets in your keyring.
 

@@ -14,7 +14,7 @@ interface MadeHere {
   problem?: string;
   /** The name (and for a folder its place) that was sent to make it while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { name: string; known: string[]; parentId?: string | null };
-  /** When this app last saved it (milliseconds), so an older reading does not undo it. */
+  /** When this app last saved it (`moment`), so an older reading does not undo it. */
   savedAt?: number;
 }
 
@@ -46,6 +46,9 @@ export function isChangeable(field: ExtraField, fields: readonly ExtraField[]): 
   return (field.kind === "text" || field.kind === "hidden") && field.name === field.name.trim() && isFreeName(field.name, fields.filter((other) => other !== field));
 }
 
+/** Whether a field of this note can be renamed or deleted: the note is made again for it, which the CLI cannot do with a date in it. */
+export const isRemakeable = ({ fields }: Pick<Note, "fields">): boolean => !fields.some(({ kind }) => kind === "timestamp");
+
 const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden", Totp: "totp", Timestamp: "timestamp" };
 
 /**
@@ -73,13 +76,15 @@ export interface Note {
   problem?: string;
   /** What was sent to make the note while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { title: string; text: string; known: string[] };
+  /** While it is made again for a change of a field: the Proton id it had, what was in it, and the ids there were before. The new one may be in Proton already. */
+  remaking?: { from: string; title: string; text: string; known: string[] };
   /** While it is not saved: the versions of the note Proton can have that are known here. Any other one was written somewhere else. */
   known?: NoteVersion[];
-  /** When this app last saved the note (milliseconds), so an older reading does not undo it. */
+  /** When this app last saved the note (`moment`), so an older reading does not undo it. */
   savedAt?: number;
   /** The note was put in another folder here and Proton does not know it yet. */
   moving?: boolean;
-  /** When Proton last took such a move (milliseconds). */
+  /** When Proton last took such a move (`moment`). */
   movedAt?: number;
   created: string;
   modified: string;
@@ -97,6 +102,15 @@ export interface VaultContent {
   folders: Folder[];
 }
 
+/** A vault as the CLI just gave it. */
+export interface VaultReading {
+  notes: Note[];
+  /** Null when the CLI could not list them: then the ones known here stay. */
+  folders: Folder[] | null;
+  /** The ids of the notes and folders the CLI left out because it could not open them. They are still in Proton. */
+  unopened: ReadonlySet<string>;
+}
+
 export interface Attachment {
   id: string;
   name: string;
@@ -109,6 +123,22 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** A list the CLI always gives, also when it is empty: without it nothing is known, which is not the same as nothing being there. */
+function listIn(data: unknown, key: string): unknown[] {
+  if (!isObject(data) || !Array.isArray(data[key])) throw new Error("unexpected answer");
+  return data[key];
+}
+
+const UNOPENED = /(?:for item|opening folder|opening share) ([\w-]{8,}={0,2}):|dangling folder \[folder_id=([\w-]{8,}={0,2})\]/g;
+
+/** The ids of what the CLI left out of a list. It only complains about them on the side and still counts the call as a success. */
+export const unopenedIn = (complaints: string): ReadonlySet<string> => new Set([...complaints.matchAll(UNOPENED)].map(([, id, dangling]) => id ?? dangling!));
+
+const LOOKS_LIKE_ANOTHER = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/** A file's name without the marks that turn the direction of the text: with one of them a program can look like a picture. */
+const fileName = (value: unknown): string => text(value).replace(LOOKS_LIKE_ANOTHER, "");
+
 /** The order of names, as the language of the system has it. */
 export const names = new Intl.Collator(undefined, { numeric: true });
 
@@ -118,12 +148,13 @@ export const byName = (a: { name: string }, b: { name: string }): number => name
 export function parseAccount(json: string): Account {
   const data: unknown = JSON.parse(json);
   const info = isObject(data) ? data : {};
-  return { id: text(info.id), name: text(info.username) || text(info.personal_access_token_name) || "Proton Pass" };
+  const name = text(info.username) || text(info.personal_access_token_name) || "Proton Pass";
+  // (every sign-in with a token gives the same id)
+  return { id: info.id === "N/A" ? `token-${name}` : text(info.id), name };
 }
 
 export function parseVaults(json: string): Vault[] {
-  const data: unknown = JSON.parse(json);
-  const list = isObject(data) && Array.isArray(data.vaults) ? data.vaults : [];
+  const list = listIn(JSON.parse(json), "vaults");
   const vaults: Vault[] = [];
   for (const item of list) {
     if (!isObject(item)) continue;
@@ -142,7 +173,7 @@ export function parseAttachments(json: string): Attachment[] {
     if (!isObject(entry)) continue;
     const content = isObject(entry.content) ? entry.content : {};
     const id = text(entry.id);
-    if (id) files.push({ id, name: text(content.name) || id, mime: text(content.mime_type), size: typeof entry.size === "number" ? entry.size : 0 });
+    if (id) files.push({ id, name: fileName(content.name) || id, mime: text(content.mime_type), size: typeof entry.size === "number" ? entry.size : 0 });
   }
   return files;
 }
@@ -151,12 +182,16 @@ export function parseAttachments(json: string): Attachment[] {
 export function parseNote(json: string): Note | null {
   const data: unknown = JSON.parse(json);
   if (!isObject(data) || !isObject(data.item)) throw new Error("unexpected answer");
-  return parseNotes(JSON.stringify({ items: [data.item] }))[0] ?? null;
+  return notesOf([data.item])[0] ?? null;
 }
 
-export function parseNotes(json: string): Note[] {
+/** The answer of `item list`, with what the CLI complained about beside it. */
+export function parseReading(json: string, complaints: string): VaultReading {
   const data: unknown = JSON.parse(json);
-  const list = isObject(data) && Array.isArray(data.items) ? data.items : [];
+  return { notes: notesOf(listIn(data, "items")), folders: isObject(data) && Array.isArray(data.folders) ? foldersOf(data.folders) : null, unopened: unopenedIn(complaints) };
+}
+
+function notesOf(list: readonly unknown[]): Note[] {
   const notes: Note[] = [];
   for (const item of list) {
     if (!isObject(item) || !isObject(item.content)) continue;
@@ -185,13 +220,10 @@ export function parseNotes(json: string): Note[] {
       modified: text(item.modify_time),
     });
   }
-  return notes.sort((a, b) => b.modified.localeCompare(a.modified));
+  return notes.sort((a, b) => (a.modified < b.modified ? 1 : a.modified > b.modified ? -1 : 0));
 }
 
-/** The folders of a vault, from the same output as its notes; a CLI older than 2.5 has none. */
-export function parseFolders(json: string): Folder[] {
-  const data: unknown = JSON.parse(json);
-  const list = isObject(data) && Array.isArray(data.folders) ? data.folders : [];
+function foldersOf(list: readonly unknown[]): Folder[] {
   const folders: Folder[] = [];
   for (const entry of list) {
     if (!isObject(entry)) continue;

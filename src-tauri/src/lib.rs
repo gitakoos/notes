@@ -171,7 +171,7 @@ async fn pass_delete_folder(share_id: String, folder_id: String) -> Result<CliRe
     if !list.ok {
         return Ok(list);
     }
-    if !cli::folder_is_empty(&list.stdout, &folder_id)? {
+    if !cli::folder_is_empty(&list, &folder_id)? {
         return Err("the folder is not empty".into());
     }
     call(args).await
@@ -221,6 +221,46 @@ async fn pass_move_note(share_id: String, item_id: String, folder_id: Option<Str
 #[tauri::command]
 async fn pass_set_field(share_id: String, item_id: String, kind: String, name: String, value: String) -> Result<CliResult, String> {
     call(cli::field_args(&share_id, &item_id, &kind, &name, &value)?).await
+}
+
+/// Attaches files that are here already to a note; the answer is the first refusal, if there is one.
+fn attach_all(share_id: &str, item_id: &str, files: &[(files::Fetched, String)]) -> Result<Option<CliResult>, String> {
+    for (file, name) in files {
+        let result = cli::run(cli::upload_args(share_id, item_id, &file.path(), name)?, None, FILE_LIMIT)?;
+        if !result.ok {
+            return Ok(Some(result));
+        }
+    }
+    Ok(None)
+}
+
+/// Makes a note with the attached files of another one. All files are here before it is made, and it goes to the trash when it cannot have them all.
+fn make_again(share_id: &str, item_id: &str, note: cli::Remade) -> Result<CliResult, String> {
+    let create = cli::create_args(share_id, note.folder.as_deref())?;
+    let files = note.files.into_iter().map(|(id, name)| Ok((fetch(share_id, item_id, &id)?, name))).collect::<Result<Vec<_>, String>>()?;
+    let made = cli::run(create, Some(note.template), CALL_LIMIT)?;
+    if !made.ok || files.is_empty() {
+        return Ok(made);
+    }
+    let new_id = made.stdout.trim();
+    let attached = attach_all(share_id, new_id, &files);
+    if !matches!(attached, Ok(None)) {
+        let _ = cli::run(cli::item_args(&["item", "trash"], share_id, new_id)?, None, CALL_LIMIT);
+    }
+    Ok(attached?.unwrap_or(made))
+}
+
+/// Makes a note again with one field changed or, without `to`, left out. The page trashes the old one when it has the id of the new one.
+#[tauri::command]
+async fn pass_remake_note(share_id: String, item_id: String, field: cli::Field, to: Option<cli::Field>) -> Result<CliResult, String> {
+    let mut view = cli::item_args(&["item", "view"], &share_id, &item_id)?;
+    view.extend(strings(&["--output", "json"]));
+    let now = call(view).await?;
+    if !now.ok {
+        return Ok(now);
+    }
+    let note = cli::remade_note(&now.stdout, &field, to.as_ref())?;
+    blocking(move || make_again(&share_id, &item_id, note)).await
 }
 
 /// Asks for a file in the system's own dialog; `None` when nothing was chosen. The page gets its name, never its path.
@@ -384,20 +424,27 @@ fn take_over_store(file: &Path, account: &str) {
     }
 }
 
+/// The encrypted copy: everything, and what changed since that was written.
+#[derive(Serialize)]
+struct Kept {
+    whole: Option<String>,
+    changes: Option<String>,
+}
+
 #[tauri::command]
-async fn store_read(app: AppHandle, account: String) -> Result<Option<String>, String> {
+async fn store_read(app: AppHandle, account: String) -> Result<Kept, String> {
     let file = store_file(&app, &account)?;
     blocking(move || {
         take_over_store(&file, &account);
-        store::read(&file)
+        Ok(Kept { whole: store::read(&file)?, changes: store::read(&store::changes(&file))? })
     })
     .await
 }
 
 #[tauri::command]
-async fn store_write(app: AppHandle, account: String, data: String) -> Result<(), String> {
+async fn store_write(app: AppHandle, account: String, is_whole: bool, data: String) -> Result<(), String> {
     let file = store_file(&app, &account)?;
-    blocking(move || store::write(&file, &data)).await
+    blocking(move || store::write(&if is_whole { file } else { store::changes(&file) }, &data)).await
 }
 
 #[tauri::command]
@@ -484,6 +531,15 @@ async fn lock_set_password(app: AppHandle, password: String) -> Result<(), Strin
 #[tauri::command]
 fn lock_hide_preview(window: WebviewWindow, on: bool) -> Result<(), String> {
     lock::hide_preview(window_id(&window)?, on);
+    Ok(())
+}
+
+/// Shows the page of a phone again after the locked app was away, once it has drawn itself; a computer hides nothing.
+#[tauri::command]
+async fn lock_show_page() -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::show_page).await;
+    #[cfg(not(target_os = "android"))]
     Ok(())
 }
 
@@ -692,6 +748,7 @@ pub fn run() {
             pass_trash_note,
             pass_move_note,
             pass_set_field,
+            pass_remake_note,
             pass_pick_file,
             pass_attach,
             pass_read_file,
@@ -718,6 +775,7 @@ pub fn run() {
             lock_check_password,
             lock_set_password,
             lock_hide_preview,
+            lock_show_page,
             take_errand,
             set_widget_place,
             show_keyboard,

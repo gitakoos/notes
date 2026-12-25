@@ -17,7 +17,7 @@
 - Deleting always asks first: a note, several notes, a folder, a refused vault.
 - The notes stand by when they were changed or made or by their title, both ways, in the sidebar and in a folder's list.
 - New vaults and folders, renames and moves show at once and go to Proton in the background. A new vault or folder that is refused stays with a red dot and can be tried again; a refused rename or move goes back to what it was.
-- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added, and the value of a text or hidden one changed in its place; a click shows a hidden value or copies a code.
+- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added, and each can be renamed, changed or deleted in its place; a click shows a hidden value or copies a code.
 - Attached files: attach, with a name typed before; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
 - Open a file from outside, only to look at it: Ctrl+O or the bottom bar, on a phone the account menu or "open with" in another app. Its menu can save a copy, attach it to the open note or start a new note with it; until then nothing of it goes to Proton. A PDF protected by a password asks for it.
 - A file dropped on an open note is attached to it under its own name; several go one after the other.
@@ -27,7 +27,7 @@
 - A copied hidden value or code does not get into the clipboard history and is taken off after a minute.
 - Search window (Ctrl+K) over all vaults: titles first, then the texts with the line that has the word. The filter beside the field, or Tab, chooses where to look. Ctrl+F looks in the open note and jumps to the match.
 - Saving 30 s after the last change, and at once when the note is left or the window is closed. The bottom bar shows where saving stands. On closing, the window waits until the notes are in Proton, up to 4 seconds; what is left is in the encrypted copy and goes at the next start. For a file, a field, a deletion or a change of a folder on its way, which would stay half done, it waits up to 20 seconds, then asks to be closed once more.
-- Sync, from the bottom bar or the settings, on a phone from the account: what waits and why it was refused, with "try again", then the last 200 changes that reached Proton from this device, with their time. A note whose vault was deleted elsewhere before it was saved can be put into another vault there.
+- Sync, from the bottom bar or the settings, on a phone from the account: what waits and why it was refused, with "try again", and "Move" for a note in a vault that can only be read, then the last 200 changes that reached Proton from this device, with their time. A note whose vault was deleted elsewhere before it was saved can be put into another vault there.
 - Without a connection the title bar says so, with the number of notes that wait. All notes can be read and written, and new notes, folders and vaults can be made; they are on this computer, encrypted, and go to Proton when it can be reached again. Attached files, hidden values and one-time codes need a connection.
 - A note changed here and on another device keeps both texts: the other one becomes a note beside it, with "from another device" in its title.
 - Settings, a page of their own: theme (system, dark, light), language (English, German, Spanish, French, Hungarian, Dutch, Polish; at first the one of the system), whether the vault page has only the vaults with notes, the assistant, whether a folder's list shows the start of each note (off at first, since a note can hold something secret). Under them "What the app can access" says what it reads, writes and keeps, and what it talks to. About has the version, the check for a new one, akoos.eu, the website, the source code, and the licence of the app and of every program in it, with a search.
@@ -53,8 +53,8 @@
 
 - It does not give the earlier versions of a note, which Proton Pass keeps and shows itself, or a vault's colour and icon.
 - An attached file cannot be renamed or deleted; its name can be chosen only when it is attached.
-- An extra field cannot be renamed or deleted, and a one-time code cannot be changed; that is done in Proton Pass, and the app says so.
-- A changed text goes to it on the command line, which limits a changed note to about 32 000 characters. A new note can be 1 MB, a title or a name 500 characters.
+- It can neither rename nor delete an extra field, nor change a one-time code. For these the app makes the note again and moves the old one to the trash, so the earlier versions stay with the old one, the new one gets a new date, and a pin is lost. Attached files are downloaded and attached to the new note, so they take their place in the storage twice until the trash is emptied. A note with a date field cannot be made again; there the app says that it is done in Proton Pass.
+- A changed text goes to it on the command line, which limits a changed note to about 32 000 characters on Windows, and to 128 KB on Linux and Android. A new note can be 1 MB, a title or a name 500 characters.
 - What the plan allows (vaults, storage for files) is decided by Proton; its answer is shown.
 
 ## Limits of the app
@@ -65,7 +65,7 @@
 
 ## Never
 
-- Storing a password, a session or a hidden value outside Proton, or a note or the Lumo key unencrypted.
+- Storing a password or a hidden value, or a note, the Lumo key or the session unencrypted.
 - Sending anything to a language model without a question from the user, or to any address but Proton's and this computer's.
 
 ## Pictures

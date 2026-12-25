@@ -12,7 +12,8 @@ import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, emptyPlace, icon, rowGroup } from "./dom";
 import { dragRow, takeDragged } from "./drag";
-import { Limits } from "./limits";
+import { FIELD_ICONS } from "./fields";
+import { Limits, Seen } from "./limits";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
@@ -28,6 +29,9 @@ export const skeletonRows = (): HTMLElement[] => Array.from({ length: SKELETON_R
 
 /** The date a row of a phone shows: the one the list is in order of. */
 const shownDate = (note: Note): string => (settings().noteSort.by === "created" ? note.created : note.modified);
+
+/** What a note has besides its text, each kind of field once. */
+const fieldSigns = ({ fields }: Note): HTMLElement[] => [...new Set(fields.map(({ kind }) => kind))].map((kind) => sign(FIELD_ICONS[kind], TEXT.fields));
 
 /** A small icon that tells what else a note has. */
 function sign(markup: string, label: string): HTMLElement {
@@ -56,6 +60,7 @@ export class PlaceView implements NamingList {
   readonly node = el("div", "place");
   private readonly list = el("div", "place-list");
   private readonly limits: Limits;
+  readonly seen = new Seen();
   private readonly sort: HTMLElement;
   private state: AppState | null = null;
 
@@ -85,6 +90,7 @@ export class PlaceView implements NamingList {
 
   render(state: AppState): void {
     this.state = state;
+    if (!this.seen.isNew([openContent(state), state.vaultId, state.folderId, state.selected, state.changing, state.error, state.vaults, isRead(state), new Date().toDateString()])) return;
     const title = !isPhone && el("h1", "place-title", [openPath(state).at(-1)?.name ?? openVault(state)?.name ?? ""]);
     if (state.error) {
       this.node.replaceChildren(...(title ? [title] : []), el("p", "hint is-error", [TEXT.errorPrefix + state.error]), button("pill", TEXT.retry, () => this.actions.reload()));
@@ -99,7 +105,7 @@ export class PlaceView implements NamingList {
     const here = sortNotes(notesIn(notes, folders, state.folderId), noteSort);
     const inside = sortFolders(childFolders(folders, state.folderId), noteSort);
     const count = [inside.length ? counted(inside.length, TEXT.oneFolder, TEXT.foldersCounted) : "", here.length || !inside.length ? counted(here.length, TEXT.oneNote, TEXT.notesCounted) : ""].filter(Boolean).join(", ");
-    const folderRows = inside.map((folder) => this.folderRow(folder));
+    const folderRows = this.limits.rows(`${state.vaultId}/${state.folderId}/folders`, inside, (folder) => this.folderRow(folder));
     const noteRows = this.limits.rows(`${state.vaultId}/${state.folderId}`, here, (note) => this.noteRow(note));
     if (isPhone) {
       const byAge = noteSort.by === "title" ? [rowGroup(null, noteRows)] : groupByAge(here, noteRows, shownDate);
@@ -163,7 +169,7 @@ export class PlaceView implements NamingList {
     const lead = !isSelecting ? ICONS.note : selected.has(note.id) ? ICONS.select : ICONS.circle;
     const parts = [icon(lead), el("span", "row-title", [note.title || TEXT.untitled]), savingDot(note.moving ? "pending" : note.local)];
     const words = settings().previews && (!isPhone || preview(note)) ? el("span", "row-preview", [preview(note)]) : null;
-    const meta = isPhone ? [note.fields.length > 0 && sign(ICONS.secret, TEXT.fields), note.hasFiles && sign(ICONS.file, TEXT.attachments), formatShortDate(shownDate(note))] : [formatDate(note.modified)];
+    const meta = isPhone ? [...fieldSigns(note), note.hasFiles && sign(ICONS.file, TEXT.attachments), formatShortDate(shownDate(note))] : [formatDate(note.modified)];
     const open = button("place-open", [...parts, words, el("span", "row-meta", meta)], () => (isSelecting ? this.select(note.id) : this.actions.openNote(note.id)));
     if (isSelecting) open.setAttribute("aria-pressed", String(selected.has(note.id)));
     open.dataset.open = "";

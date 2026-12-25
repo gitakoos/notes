@@ -13,7 +13,7 @@ import type { Actions } from "./actions";
 import { askButton } from "./ask-window";
 import { button, el, icon, iconButton, nameTile } from "./dom";
 import { dragRow, takeDragged } from "./drag";
-import { Limits } from "./limits";
+import { Limits, Seen } from "./limits";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import { skeletonRows } from "./place";
@@ -35,6 +35,7 @@ export class Sidebar implements NamingList {
   private readonly account: AccountBar;
   private readonly askRow: ReturnType<typeof askButton>;
   private readonly limits: Limits;
+  readonly seen = new Seen();
   private state: AppState | null = null;
   /** The folder opened by the last drawing: what is in it comes down from it. */
   private opened: string | null = null;
@@ -90,6 +91,7 @@ export class Sidebar implements NamingList {
     this.askRow.sync();
     this.account.render(state);
     this.renderSelection(state);
+    if (!this.seen.isNew([openContent(state), state.vaultId, state.folderId, state.noteId, state.selected, state.expanded, state.changing, state.error, isRead(state)])) return;
     takeDragged(this.tree, dropInto(this.actions, openContent(state), null));
     const focused = [...this.tree.querySelectorAll("button")].indexOf(document.activeElement as HTMLButtonElement);
     this.tree.replaceChildren(...this.rows(state));
@@ -212,12 +214,18 @@ export class Sidebar implements NamingList {
     if (!isRead(state)) return state.error ? [] : skeletonRows();
     const sort = settings().noteSort;
     const content = openContent(state);
-    const notes = sortNotes(content.notes, sort);
-    const folders = sortFolders(content.folders, sort);
+    const { folders } = content;
+    const isShown = (folder: Folder): boolean => state.expanded.has(folder.id) || state.folderId === folder.id;
     const level = (parentId: string | null, depth: number): HTMLElement[] => {
-      const here = notesIn(notes, folders, parentId);
+      const here = sortNotes(notesIn(content.notes, folders, parentId), sort);
+      const inside = sortFolders(childFolders(folders, parentId), sort);
       return [
-        ...childFolders(folders, parentId).flatMap((folder) => [this.folderRow(folder, depth, state), ...(state.expanded.has(folder.id) ? this.unfold(folder.id, level(folder.id, depth + 1)) : [])]),
+        ...this.limits.rows(
+          `${state.vaultId}/${parentId}/folders`,
+          inside,
+          (folder) => [this.folderRow(folder, depth, state), ...(state.expanded.has(folder.id) ? this.unfold(folder.id, level(folder.id, depth + 1)) : [])],
+          inside.reduce((last, folder, at) => (isShown(folder) ? at : last), -1),
+        ),
         ...this.limits.rows(
           `${state.vaultId}/${parentId}`,
           here,

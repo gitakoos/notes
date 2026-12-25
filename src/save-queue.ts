@@ -1,9 +1,12 @@
+const MAX_RETRY_MS = 30 * 60_000;
+
 /**
- * When changed notes are saved: after a quiet time, or at once when asked. Saves of one note never overlap, so an
+ * When changed notes are saved: after a quiet time, or at once when asked. A refused one goes again later and later. Saves of one note never overlap, so an
  * earlier text cannot arrive after a later one.
  */
 export class SaveQueue {
   private readonly waiting = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly tries = new Map<string, number>();
   private readonly running = new Map<string, Promise<void>>();
 
   constructor(
@@ -13,8 +16,20 @@ export class SaveQueue {
 
   /** The note changed: saves it after the quiet time, which starts again with every change. */
   touch(id: string): void {
+    this.tries.delete(id);
+    this.wait(id, this.idleMs);
+  }
+
+  /** Saving failed: tries again, after twice as long as the last time. */
+  retry(id: string): void {
+    const tries = this.tries.get(id) ?? 0;
+    this.tries.set(id, tries + 1);
+    this.wait(id, Math.min(this.idleMs * 2 ** tries, MAX_RETRY_MS));
+  }
+
+  private wait(id: string, time: number): void {
     clearTimeout(this.waiting.get(id));
-    this.waiting.set(id, setTimeout(() => void this.flush(id), this.idleMs));
+    this.waiting.set(id, setTimeout(() => void this.flush(id), time));
   }
 
   /** Saves the note now if it waits, and resolves when nothing of it is on its way. */

@@ -25,7 +25,10 @@ export function signingOut(actions: Actions): () => Promise<void> {
     });
 }
 
-export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: TEXT.signOutAsk, action: TEXT.signOut, isDanger: true, run: signingOut(actions) });
+/** On Windows the CLI has one session for everybody who runs it. */
+export const signOutText = (): string => (/Windows/.test(navigator.userAgent) ? `${TEXT.signOutAsk} ${TEXT.signOutCli}` : TEXT.signOutAsk);
+
+export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: signOutText(), action: TEXT.signOut, isDanger: true, run: signingOut(actions) });
 
 /** Whether trashing the note loses it: Proton does not have it yet. */
 export const isLostByTrash = (note: Note): boolean => !note.itemId && Boolean(note.title.trim() || note.text.trim());

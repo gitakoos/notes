@@ -61,6 +61,10 @@
                 android:resource="@xml/note_widget" />
         </receiver>
 
+        <receiver
+            android:name=".SecretClip"
+            android:exported="false" />
+
         <service
             android:name=".AwakeService"
             android:exported="false"

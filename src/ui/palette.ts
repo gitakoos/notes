@@ -20,6 +20,8 @@ const MAX_VAULTS = 5;
 const LAST_NOTES = 8;
 /** Places listed in the open note; with more than this the word is too common to look through. */
 const MAX_HITS = 200;
+/** The search starts this long after the last letter. */
+const TYPING_MS = 80;
 
 /** Where the search looks: everywhere, only in titles, only in texts, or in the open note. */
 export type Scope = "all" | "title" | "text" | "note";
@@ -110,7 +112,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     ];
   };
   const found = (query: string): HTMLElement[] => {
-    if (scope === "note" && open) return findInNote(open.text, query).slice(0, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
+    if (scope === "note" && open) return findInNote(open.text, query, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
     const notes = allNotes(state).sort((a, b) => Number(b.shareId === state.vaultId) - Number(a.shareId === state.vaultId));
     if (scope === "text") return group(TEXT.inText, findInTexts(notes, query), textRow);
     const { inTitle, inText } = findNotes(notes, query);
@@ -136,7 +138,10 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     results.replaceChildren(...(isEmpty ? [isPhone ? emptyPlace(ICONS.search, query.trim() ? TEXT.noMatch : TEXT.noNotes) : el("p", "hint", [query.trim() ? TEXT.noMatch : TEXT.noNotes])] : rows));
     results.scrollTop = top;
   };
+  let waiting = 0;
   const drawFromTop = (): void => {
+    clearTimeout(waiting);
+    waiting = 0;
     limits = {};
     draw();
     results.scrollTop = 0;
@@ -158,8 +163,13 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     input.focus();
   };
 
-  input.addEventListener("input", drawFromTop);
+  // (quick typing waits for its last letter)
+  input.addEventListener("input", () => {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(drawFromTop, TYPING_MS);
+  });
   input.addEventListener("keydown", (event) => {
+    if (waiting && ["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) drawFromTop();
     const isCtrl = event.ctrlKey && !event.altKey && !event.shiftKey;
     if (event.key === "Escape" && !menu.isOpen) dialog.close();
     else if (event.key === "Escape") menu.hide();

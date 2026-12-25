@@ -4,7 +4,7 @@ import { version } from "../../package.json";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import { demo } from "./demo";
-import { parseAccount, parseAttachments, parseCreatedId, parseFolders, parseNote, parseNotes, parseVaults, type Account, type Attachment, type FieldKind, type Note, type Vault, type VaultContent } from "./model";
+import { parseAccount, parseAttachments, parseCreatedId, parseNote, parseReading, parseVaults, unopenedIn, type Account, type Attachment, type ExtraField, type FieldKind, type Note, type Vault, type VaultReading } from "./model";
 
 interface CliResult {
   ok: boolean;
@@ -36,11 +36,13 @@ export function failure(stderr: string): Error {
 
 const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
 
-async function run(command: string, args: Record<string, unknown> = {}): Promise<string> {
+async function ask(command: string, args: Record<string, unknown> = {}): Promise<CliResult> {
   const result = await invoke<CliResult>(command, args);
   if (!result.ok) throw failure(result.stderr);
-  return result.stdout;
+  return result;
 }
+
+const run = async (command: string, args?: Record<string, unknown>): Promise<string> => (await ask(command, args)).stdout;
 
 /** The signed-in account; throws `SignedOutError` without one. */
 export const readAccount = async (): Promise<Account> => (inApp() ? parseAccount(await run("pass_info")) : demo.account);
@@ -68,15 +70,20 @@ export async function signOut(): Promise<void> {
   if (inApp()) await run("pass_logout");
 }
 
-export const listVaults = async (): Promise<Vault[]> => (inApp() ? parseVaults(await run("pass_vaults")) : demo.vaults());
+/** The vaults, and the ids of the ones the CLI could not open: they are not gone. */
+export async function listVaults(): Promise<{ vaults: Vault[]; unopened: ReadonlySet<string> }> {
+  if (!inApp()) return { vaults: demo.vaults(), unopened: new Set() };
+  const { stdout, stderr } = await ask("pass_vaults");
+  return { vaults: parseVaults(stdout), unopened: unopenedIn(stderr) };
+}
 
 export const createVault = async (name: string): Promise<string | null> => (inApp() ? parseCreatedId(await run("pass_create_vault", { name })) : demo.createVault(name));
 
 /** Every note and folder of a vault, in one call. */
-export async function readContent(shareId: string): Promise<VaultContent> {
-  if (!inApp()) return demo.content(shareId);
-  const json = await run("pass_notes", { shareId });
-  return { notes: parseNotes(json), folders: parseFolders(json) };
+export async function readContent(shareId: string): Promise<VaultReading> {
+  if (!inApp()) return { ...demo.content(shareId), unopened: new Set() };
+  const { stdout, stderr } = await ask("pass_notes", { shareId });
+  return parseReading(stdout, stderr);
 }
 
 export async function createFolder(shareId: string, parentId: string | null, name: string): Promise<string | null> {
@@ -123,6 +130,11 @@ export async function moveNote(shareId: string, itemId: string, folderId: string
 export async function setField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): Promise<void> {
   if (inApp()) await run("pass_set_field", { shareId, itemId, kind, name, value });
   else demo.setField(shareId, itemId, kind, name, value);
+}
+
+/** Makes a note again with one field changed, or left out without `to`; gives the id of the new one. The old one stays. */
+export async function remakeNote(shareId: string, itemId: string, field: ExtraField, to: ExtraField | null): Promise<string | null> {
+  return inApp() ? parseCreatedId(await run("pass_remake_note", { shareId, itemId, field, to }).catch(orFailure)) : demo.remakeNote(shareId, itemId, field, to);
 }
 
 /** One note as Proton has it now; null when it is in the trash. */
@@ -248,6 +260,8 @@ export const lockHost = {
   checkPassword: async (password: string): Promise<LockAnswer> => (inApp() ? invoke<LockAnswer>("lock_check_password", { password }) : password === demo.lock.password ? "verified" : "refused"),
   setPassword: async (password: string): Promise<void> => (inApp() ? invoke("lock_set_password", { password }) : void (demo.lock.password = password)),
   hidePreview: async (on: boolean): Promise<void> => (inApp() ? invoke("lock_hide_preview", { on }) : undefined),
+  /** Shows the page that Android hid when the locked app was left, once it has drawn itself. */
+  showPage: async (): Promise<void> => (inApp() ? invoke("lock_show_page") : undefined),
 };
 
 type Asked = Exclude<Service, "off">;
@@ -268,10 +282,17 @@ export const assistantHost = {
 
 const accountKey = (account: string): string => account.replace(/[^\w=-]/g, "");
 
+/** The two files of the encrypted copy: everything, and what changed since that was written. */
+export interface KeptFiles {
+  whole: string | null;
+  changes: string | null;
+}
+
 /** The encrypted store of an account on this computer. */
 export const localStore = {
-  read: async (account: string): Promise<string | null> => (inApp() ? invoke<string | null>("store_read", { account: accountKey(account) }) : null),
-  write: async (account: string, data: string): Promise<void> => (inApp() ? invoke("store_write", { account: accountKey(account), data }) : undefined),
+  read: async (account: string): Promise<KeptFiles> => (inApp() ? invoke<KeptFiles>("store_read", { account: accountKey(account) }) : { whole: null, changes: null }),
+  /** Writes everything, or only what changed since that. */
+  write: async (account: string, part: keyof KeptFiles, data: string): Promise<void> => (inApp() ? invoke("store_write", { account: accountKey(account), isWhole: part === "whole", data }) : undefined),
   setAside: async (account: string): Promise<void> => (inApp() ? invoke("store_set_aside", { account: accountKey(account) }) : undefined),
   clear: async (account: string): Promise<void> => (inApp() ? invoke("store_clear", { account: accountKey(account) }) : undefined),
 };

@@ -5,7 +5,7 @@ vi.mock("../src/pass/api", () => ({ lockHost: host, localStore: {}, OfflineError
 vi.mock("../src/phone", () => ({ isPhone: false }));
 
 const { store } = await import("../src/app-store");
-const { Idle, unlock, whenUnlocked } = await import("../src/lock");
+const { askOwner, drawn, Idle, unlock, whenUnlocked } = await import("../src/lock");
 const { changeSettings, settings } = await import("../src/settings");
 
 const MINUTE = 60_000;
@@ -40,6 +40,34 @@ describe("Idle", () => {
     const idle = new Idle(() => clock, () => steady);
     [clock, steady] = [0, 6 * MINUTE];
     expect(idle.isOver(5)).toBe(true);
+  });
+});
+
+describe("drawn", () => {
+  it("is over after the frame that shows the change", async () => {
+    const frames: (() => void)[] = [];
+    vi.useFakeTimers();
+    vi.stubGlobal("requestAnimationFrame", (frame: () => void) => frames.push(frame));
+    const done = vi.fn();
+    const waiting = drawn().then(done);
+    frames.shift()?.();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).not.toHaveBeenCalled();
+    frames.shift()?.();
+    await waiting;
+    expect(done).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not wait for a window that draws nothing", async () => {
+    vi.stubGlobal("requestAnimationFrame", () => 0);
+    vi.useFakeTimers();
+    const waiting = drawn();
+    await vi.advanceTimersByTimeAsync(300);
+    await expect(waiting).resolves.toBeUndefined();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });
 
@@ -83,6 +111,34 @@ describe("unlock", () => {
     host.verify.mockResolvedValue("unavailable");
     expect(await unlock()).toBe(true);
     expect(settings().lock).toBe(false);
+  });
+});
+
+describe("a question that is refused while the app is open", () => {
+  const askedAfter = async (minutes: number): Promise<boolean> => {
+    vi.useFakeTimers();
+    host.verify.mockResolvedValueOnce("verified");
+    await unlock();
+    await vi.advanceTimersByTimeAsync(minutes * MINUTE);
+    host.verify.mockResolvedValueOnce("refused");
+    await askOwner();
+    vi.useRealTimers();
+    return store.current.locked;
+  };
+
+  it("does not count as using the app", async () => {
+    changeSettings({ lockAfter: 5 });
+    expect(await askedAfter(5)).toBe(true);
+  });
+
+  it("locks nothing before its time", async () => {
+    changeSettings({ lockAfter: 5 });
+    expect(await askedAfter(4)).toBe(false);
+  });
+
+  it("locks nothing when the lock comes only with minimizing", async () => {
+    changeSettings({ lockAfter: 0 });
+    expect(await askedAfter(60)).toBe(false);
   });
 });
 

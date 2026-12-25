@@ -31,6 +31,8 @@ export interface AppState {
   recent: readonly string[];
   /** What reached Proton from here, the newest first. */
   uploads: readonly Upload[];
+  /** When each vault was last read, by the computer's clock. */
+  readAt: Readonly<Record<string, number>>;
   /** The notes selected in the sidebar to move or trash together. */
   selected: ReadonlySet<string>;
   /** The vaults made since the app started: they are listed although they have no notes yet. */
@@ -68,6 +70,7 @@ export const INITIAL_STATE: AppState = {
   contents: {},
   recent: [],
   uploads: [],
+  readAt: {},
   selected: new Set(),
   madeHere: new Set(),
   changing: new Set(),
@@ -158,6 +161,8 @@ export const selectedNotes = (state: AppState): Note[] => openContent(state).not
 export class Store {
   private state: AppState = { ...INITIAL_STATE };
   private readonly listeners = new Set<(state: AppState) => void>();
+  private batches = 0;
+  private isWaiting = false;
 
   get current(): AppState {
     return this.state;
@@ -165,6 +170,24 @@ export class Store {
 
   set(patch: Partial<AppState>): void {
     this.state = { ...this.state, ...patch };
+    if (this.batches) this.isWaiting = true;
+    else this.tell();
+  }
+
+  /** Makes many changes and tells about them once. */
+  batch<T>(work: () => T): T {
+    this.batches++;
+    try {
+      return work();
+    } finally {
+      if (--this.batches === 0 && this.isWaiting) {
+        this.isWaiting = false;
+        this.tell();
+      }
+    }
+  }
+
+  private tell(): void {
     for (const listener of this.listeners) listener(this.state);
   }
 

@@ -1,6 +1,7 @@
 //! The Proton Pass CLI: where it is, the fixed argument lists it is called with, and running it.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 #[cfg(not(target_os = "android"))]
 use std::ffi::OsString;
 use std::io::{Read, Write};
@@ -22,14 +23,27 @@ use crate::phone::open_sign_in;
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_NOTE_BYTES: usize = 1_000_000;
 /// An update puts the text on the command line, which Windows limits to 32 767 UTF-16 units with the program's path.
+#[cfg(windows)]
 const MAX_COMMAND_UNITS: usize = 32_000;
+/// Linux and Android limit one argument to 128 KiB.
+#[cfg(not(windows))]
+const MAX_ARGUMENT_BYTES: usize = 128 * 1024 - 1;
 const MAX_ID_CHARS: usize = 200;
 const POLL: Duration = Duration::from_millis(15);
 /// Names `item update` takes for the note itself, so an extra field cannot have them.
 const OWN_FIELDS: [&str; 4] = ["title", "note", "notes", "name"];
 
-/// The CLI asks for no newer version and sends no usage events.
-const QUIET: [(&str, &str); 2] = [("PROTON_PASS_NO_UPDATE_CHECK", "1"), ("PROTON_PASS_DISABLE_TELEMETRY", "1")];
+/// The CLI asks for no newer version and sends no usage events. Its warnings tell what it left out of a list.
+const SETTINGS: [(&str, &str); 3] = [("PROTON_PASS_NO_UPDATE_CHECK", "1"), ("PROTON_PASS_DISABLE_TELEMETRY", "1"), ("PASS_LOG_LEVEL", "warn")];
+/// What the user may have set for scripts: a sign-in with a token instead of the browser, and the log of every request.
+const NOT_FOR_THE_APP: [&str; 2] = ["PROTON_PASS_PERSONAL_ACCESS_TOKEN", "MUON_LOG_LEVEL"];
+
+fn prepare(command: &mut Command) {
+    command.envs(SETTINGS);
+    for name in NOT_FOR_THE_APP {
+        command.env_remove(name);
+    }
+}
 
 pub type Args = Result<Vec<String>, String>;
 
@@ -61,7 +75,7 @@ fn first_there(places: [Option<PathBuf>; 2]) -> Option<PathBuf> {
 #[cfg(not(target_os = "android"))]
 fn program() -> Result<Command, String> {
     let mut command = Command::new(cli_path());
-    command.envs(QUIET);
+    prepare(&mut command);
     #[cfg(target_os = "linux")]
     command.envs(crate::linux::cli_settings()?);
     Ok(command)
@@ -71,7 +85,8 @@ fn program() -> Result<Command, String> {
 #[cfg(target_os = "android")]
 fn program() -> Result<Command, String> {
     let mut command = Command::new(crate::phone::cli_path()?);
-    command.envs(QUIET).envs(crate::phone::cli_settings()?);
+    prepare(&mut command);
+    command.envs(crate::phone::cli_settings()?);
     Ok(command)
 }
 
@@ -300,6 +315,74 @@ pub fn note_template(title: &str, note: &str) -> Result<String, String> {
     serde_json::to_string(&serde_json::json!({ "title": title, "note": note })).map_err(|e| e.to_string())
 }
 
+/// One extra field of a note as the page knows it.
+#[derive(Deserialize)]
+pub struct Field {
+    kind: String,
+    name: String,
+    value: String,
+}
+
+/// The key of a kind of field in what the CLI prints; a template takes only these.
+fn field_key(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "text" => Ok("Text"),
+        "hidden" => Ok("Hidden"),
+        "totp" => Ok("Totp"),
+        _ => Err("invalid field type".into()),
+    }
+}
+
+/// The name of an extra field, which `item update` must not take for the note itself.
+fn field_name(name: &str) -> Result<&str, String> {
+    let name = check_title(name)?;
+    if name.contains('=') || OWN_FIELDS.contains(&name.to_lowercase().as_str()) { Err("invalid field name".into()) } else { Ok(name) }
+}
+
+/// What it takes to make a note again: its template, the folder it is in, and the id and the name of each attached file.
+pub struct Remade {
+    pub template: String,
+    pub folder: Option<String>,
+    pub files: Vec<(String, String)>,
+}
+
+/// A note like the one in the output of `item view`, with one field changed or left out.
+/// The CLI has no other way to rename or delete a field. A note with something a template cannot hold is refused.
+pub fn remade_note(view: &str, field: &Field, to: Option<&Field>) -> Result<Remade, String> {
+    let data: Value = serde_json::from_str(view).map_err(|_| "unexpected answer")?;
+    let (item, content) = (&data["item"], &data["item"]["content"]);
+    if item["state"] != "Active" {
+        return Err("the note is in the trash".into());
+    }
+    let files = data["attachments"].as_array().ok_or("unexpected answer")?;
+    if ["custom_icon", "platform_specific"].iter().any(|key| !content[key].is_null()) {
+        return Err("the note cannot be made again".into());
+    }
+    let file = |file: &Value| Some((file["id"].as_str().filter(|id| valid_id(id))?.to_string(), check_title(file["content"]["name"].as_str()?).ok()?.to_string()));
+    let files = files.iter().map(file).collect::<Option<Vec<_>>>().ok_or("the note cannot be made again")?;
+    let (title, note) = (content["title"].as_str().ok_or("unexpected answer")?, content["note"].as_str().ok_or("unexpected answer")?);
+    let mut fields = Vec::new();
+    let mut is_found = false;
+    for entry in content["extra_fields"].as_array().ok_or("unexpected answer")? {
+        let name = entry["name"].as_str().ok_or("unexpected answer")?;
+        let has = |kind: &str| Some((kind.to_string(), entry["content"][field_key(kind).ok()?].as_str()?));
+        let (kind, value) = ["text", "hidden", "totp"].into_iter().find_map(has).ok_or("the note cannot be made again")?;
+        if is_found || name != field.name || kind != field.kind || value != field.value {
+            fields.push(json!({ "kind": kind, "title": name, "value": value }));
+            continue;
+        }
+        is_found = true;
+        if let Some(to) = to {
+            fields.push(json!({ "kind": kind, "title": field_name(&to.name)?, "value": to.value }));
+        }
+    }
+    if !is_found {
+        return Err("the field is not there any more".into());
+    }
+    let folder = item["folder_id"].as_str().map(str::to_string);
+    Ok(Remade { template: json!({ "title": title, "note": note, "extra_fields": fields }).to_string(), folder, files })
+}
+
 /// A new note; the title and the text come through the standard input as a template.
 pub fn create_args(share_id: &str, folder_id: Option<&str>) -> Args {
     let mut args = vault_args(&["item", "create", "note"], share_id)?;
@@ -310,13 +393,19 @@ pub fn create_args(share_id: &str, folder_id: Option<&str>) -> Args {
     Ok(args)
 }
 
-/// The length of the arguments on a Windows command line: each is quoted, and quotes and backslashes in it may be doubled.
-fn command_units(args: &[String]) -> usize {
-    args.iter().map(|arg| arg.encode_utf16().count() + arg.matches(['"', '\\']).count() + 3).sum()
+/// Whether the system can start a program with these. On a Windows command line each is quoted, and quotes and backslashes in it may be doubled.
+#[cfg(windows)]
+fn is_startable(args: &[String]) -> bool {
+    args.iter().map(|arg| arg.encode_utf16().count() + arg.matches(['"', '\\']).count() + 3).sum::<usize>() <= MAX_COMMAND_UNITS
+}
+
+#[cfg(not(windows))]
+fn is_startable(args: &[String]) -> bool {
+    args.iter().all(|arg| arg.len() < MAX_ARGUMENT_BYTES)
 }
 
 fn within_limit(args: Vec<String>) -> Args {
-    if command_units(&args) > MAX_COMMAND_UNITS {
+    if !is_startable(&args) {
         return Err("the note is too long".into());
     }
     Ok(args)
@@ -336,10 +425,7 @@ pub fn field_args(share_id: &str, item_id: &str, kind: &str, name: &str, value: 
     if !["text", "hidden", "totp"].contains(&kind) {
         return Err("invalid field type".into());
     }
-    let name = check_title(name)?;
-    if name.contains('=') || OWN_FIELDS.contains(&name.to_lowercase().as_str()) {
-        return Err("invalid field name".into());
-    }
+    let name = field_name(name)?;
     let mut args = item_args(&["item", "update"], share_id, item_id)?;
     args.push(format!("--field-type={kind}"));
     args.push(format!("--field={name}={value}"));
@@ -411,9 +497,13 @@ pub fn upload_args(share_id: &str, item_id: &str, file: &Path, name: &str) -> Ar
     Ok(args)
 }
 
-/// Whether a folder has nothing in it, of any item type, from the output of `item list --output json`.
-pub fn folder_is_empty(list: &str, folder_id: &str) -> Result<bool, String> {
-    let data: serde_json::Value = serde_json::from_str(list).map_err(|e| e.to_string())?;
+/// Whether a folder has nothing in it, of any item type, from the answer of `item list --output json`. When the CLI complains
+/// beside a list it left out what it could not open, so nobody knows.
+pub fn folder_is_empty(list: &CliResult, folder_id: &str) -> Result<bool, String> {
+    if !list.stderr.trim().is_empty() {
+        return Err("the folder could not be checked".into());
+    }
+    let data: Value = serde_json::from_str(&list.stdout).map_err(|e| e.to_string())?;
     let items = data["items"].as_array().ok_or("unexpected answer")?;
     let folders = data["folders"].as_array().ok_or("unexpected answer")?;
     Ok(!items.iter().any(|item| item["folder_id"] == folder_id) && !folders.iter().any(|folder| folder["parent_id"] == folder_id))
@@ -517,8 +607,14 @@ mod tests {
     }
 
     #[test]
-    fn an_update_text_over_the_command_line_limit_is_refused() {
-        assert!(update_args("s1", "i1", "t", &"x".repeat(MAX_COMMAND_UNITS)).is_err());
+    fn an_update_text_over_the_limit_of_the_system_is_refused() {
+        assert!(update_args("s1", "i1", "t", &"x".repeat(if cfg!(windows) { 32_000 } else { 128 * 1024 })).is_err());
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_text_too_long_for_windows_is_accepted_elsewhere() {
+        assert!(update_args("s1", "i1", "t", &"x".repeat(120_000)).is_ok());
     }
 
     #[test]
@@ -526,6 +622,7 @@ mod tests {
         assert!(update_args("s1", "i1", "t", &"á".repeat(30_000)).is_ok());
     }
 
+    #[cfg(windows)]
     #[test]
     fn quotes_count_twice_on_the_command_line() {
         assert!(update_args("s1", "i1", "t", &"\"".repeat(20_000)).is_err());
@@ -542,6 +639,45 @@ mod tests {
         assert!(field_args("s1", "i1", "text", "Title", "x").is_err());
         assert!(field_args("s1", "i1", "text", "note", "x").is_err());
         assert!(field_args("s1", "i1", "text", "a=b", "x").is_err());
+    }
+
+    fn field(kind: &str, name: &str, value: &str) -> Field {
+        Field { kind: kind.into(), name: name.into(), value: value.into() }
+    }
+
+    const VIEW: &str = r#"{"item":{"state":"Active","folder_id":"f1","content":{"title":"T","note":"n","custom_icon":null,"platform_specific":null,"extra_fields":[
+        {"name":"Pin","content":{"Hidden":"12"}},{"name":"Code","content":{"Totp":"ABC"}},{"name":"Empty","content":{"Text":""}}]}},"attachments":[]}"#;
+
+    #[test]
+    fn a_note_made_again_without_a_field_keeps_the_rest() {
+        let Remade { template, folder, files } = remade_note(VIEW, &field("totp", "Code", "ABC"), None).unwrap();
+        let fields = json!([{ "kind": "hidden", "title": "Pin", "value": "12" }, { "kind": "text", "title": "Empty", "value": "" }]);
+        assert_eq!(serde_json::from_str::<Value>(&template).unwrap(), json!({ "title": "T", "note": "n", "extra_fields": fields }));
+        assert_eq!(folder.as_deref(), Some("f1"));
+        assert!(files.is_empty());
+    }
+
+    #[test]
+    fn a_note_made_again_takes_its_files_with_it() {
+        let view = VIEW.replace(r#""attachments":[]"#, r#""attachments":[{"id":"a1","content":{"name":"Lease.pdf"}},{"id":"a2","content":{"name":"b.txt"}}]"#);
+        let files = remade_note(&view, &field("hidden", "Pin", "12"), None).unwrap().files;
+        assert_eq!(files, [("a1".to_string(), "Lease.pdf".to_string()), ("a2".to_string(), "b.txt".to_string())]);
+    }
+
+    #[test]
+    fn a_changed_field_keeps_its_place_and_its_type() {
+        let Remade { template, .. } = remade_note(VIEW, &field("hidden", "Pin", "12"), Some(&field("text", " Door ", "34"))).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&template).unwrap()["extra_fields"][0], json!({ "kind": "hidden", "title": "Door", "value": "34" }));
+    }
+
+    #[test]
+    fn a_note_a_template_cannot_hold_is_not_made_again() {
+        let pin = field("hidden", "Pin", "12");
+        assert!(remade_note(&VIEW.replace(r#""attachments":[]"#, r#""attachments":[{"id":"a"}]"#), &pin, None).is_err());
+        assert!(remade_note(&VIEW.replace(r#"{"Totp":"ABC"}"#, r#"{"Timestamp":5}"#), &pin, None).is_err());
+        assert!(remade_note(&VIEW.replace("Active", "Trashed"), &pin, None).is_err());
+        assert!(remade_note(VIEW, &field("hidden", "Pin", "changed"), None).is_err());
+        assert!(remade_note(VIEW, &pin, Some(&field("hidden", "note", "x"))).is_err());
     }
 
     #[test]
@@ -606,9 +742,13 @@ mod tests {
         assert!(child.try_wait().unwrap().is_some());
     }
 
+    fn listed(stdout: &str, stderr: &str) -> CliResult {
+        CliResult { ok: true, stdout: stdout.into(), stderr: stderr.into() }
+    }
+
     #[test]
     fn a_folder_with_an_item_or_a_subfolder_is_not_empty() {
-        let list = r#"{"items":[{"id":"i1","folder_id":"f1"},{"id":"i2"}],"folders":[{"folder_id":"f1","parent_id":null},{"folder_id":"f2","parent_id":null},{"folder_id":"f3","parent_id":"f2"}]}"#;
+        let list = &listed(r#"{"items":[{"id":"i1","folder_id":"f1"},{"id":"i2"}],"folders":[{"folder_id":"f1","parent_id":null},{"folder_id":"f2","parent_id":null},{"folder_id":"f3","parent_id":"f2"}]}"#, "");
         assert!(!folder_is_empty(list, "f1").unwrap());
         assert!(!folder_is_empty(list, "f2").unwrap());
         assert!(folder_is_empty(list, "f3").unwrap());
@@ -616,6 +756,12 @@ mod tests {
 
     #[test]
     fn a_folder_counts_as_not_checked_when_the_list_has_no_folders() {
-        assert!(folder_is_empty(r#"{"items":[]}"#, "f1").is_err());
+        assert!(folder_is_empty(&listed(r#"{"items":[]}"#, ""), "f1").is_err());
+    }
+
+    #[test]
+    fn a_folder_counts_as_not_checked_when_the_list_is_not_whole() {
+        let list = listed(r#"{"items":[],"folders":[{"folder_id":"f1","parent_id":null}]}"#, "ERROR Error getting item key for item i1: no key");
+        assert!(folder_is_empty(&list, "f1").is_err());
     }
 }

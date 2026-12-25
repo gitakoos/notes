@@ -28,13 +28,13 @@ export function parseLast(json: string | null): Last {
 
 /** Reads it when the app starts; without it the app only opens on the list of vaults. */
 export async function readLast(): Promise<void> {
-  current = await localStore.read(FILE).then(parseLast).catch(() => current);
+  current = await localStore.read(FILE).then(({ whole }) => parseLast(whole)).catch(() => current);
 }
 
 export function changeLast(change: Partial<Last>): void {
   current = { ...current, ...change };
   const json = JSON.stringify(current);
-  writing = writing.then(() => localStore.write(FILE, json)).catch(() => undefined);
+  writing = writing.then(() => localStore.write(FILE, "whole", json)).catch(() => undefined);
 }
 
 /** Remembers the vault that is open now, first of the ones opened last. */

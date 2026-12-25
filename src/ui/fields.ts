@@ -1,7 +1,7 @@
 import { notify } from "../app-store";
 import { formatDate, formatSize } from "../format";
 import { ICONS } from "../icons";
-import { isChangeable, type Attachment, type ExtraField, type Note } from "../pass/model";
+import { isChangeable, isRemakeable, type Attachment, type ExtraField, type FieldKind, type Note } from "../pass/model";
 import { parseTotp, secondsLeft, totpCode, type Totp } from "../pass/totp";
 import type { Files } from "../state";
 import { TEXT } from "../text";
@@ -43,12 +43,16 @@ function totpCard(name: string, totp: Totp, actions: Actions, change: HTMLElemen
   return card(name, ICONS.totp, row, [change, iconButton(TEXT.copy, ICONS.copy, copyCode)]);
 }
 
-/** `change` lets the value be written again; the CLI cannot do that for every field, and then the button says where it can be done. */
-export function fieldCard(field: ExtraField, fields: readonly ExtraField[], actions: Actions, change: () => void): HTMLElement {
-  const edit = iconButton(TEXT.changeValue, ICONS.rename, isChangeable(field, fields) ? change : () => notify("ok", field.kind === "totp" ? TEXT.totpElsewhere : TEXT.fieldElsewhere));
+/** The icon of each kind of field. */
+export const FIELD_ICONS: Record<FieldKind, string> = { text: ICONS.text, hidden: ICONS.secret, totp: ICONS.totp, timestamp: ICONS.today };
+
+/** `change` opens the field for writing; the CLI cannot do that for every note, and then the button says where it can be done. */
+export function fieldCard(field: ExtraField, note: Note, actions: Actions, change: () => void): HTMLElement {
+  const canRemake = isRemakeable(note);
+  const edit = iconButton(canRemake ? TEXT.changeField : TEXT.changeValue, ICONS.rename, canRemake || isChangeable(field, note.fields) ? change : () => notify("ok", TEXT.fieldElsewhere));
   if (field.kind === "text") return card(field.name, ICONS.text, el("div", "field-text", [field.value]), [edit, iconButton(TEXT.copy, ICONS.copy, () => actions.copy(field.value))]);
   if (field.kind === "timestamp") return card(field.name, ICONS.today, el("div", "field-text", [formatDate(field.value) || field.value]));
-  const glyph = field.kind === "totp" ? ICONS.totp : ICONS.secret;
+  const glyph = FIELD_ICONS[field.kind];
   if (!field.value) return card(field.name, glyph, el("div", "hint", [TEXT.secretAway]));
   const totp = field.kind === "totp" ? parseTotp(field.value) : null;
   if (totp) return totpCard(field.name, totp, actions, edit);

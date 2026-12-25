@@ -32,7 +32,7 @@
         <ul>
           <li>Your notes are in your Proton Pass account. The app reads and writes them through Proton's own command line tool, <code>pass-cli</code>, which encrypts them before they leave your device.</li>
           <li>You sign in on Proton's page in your browser. The app never sees your password.</li>
-          <li>There are no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
+          <li>Notes has no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
           <li>The developer runs no server and gets none of your data.</li>
         </ul>
       </section>
@@ -75,8 +75,8 @@
               </tr>
           </tbody>
         </table>
-        <p>As with any connection, each of them sees your IP address. A model on your own computer gets its questions there and nowhere else.</p>
-        <p>The links to akoos.eu, this website, the source code and a new version open in your browser only when you click them. On Windows, the installer downloads Microsoft's WebView2 if your computer does not have it.</p>
+        <p>As with any connection, each of them sees your IP address. A question to a model on your own computer goes only to the program that runs it there.</p>
+        <p>The links to akoos.eu, this website, the source code and a new version open in your browser only when you click them. On Windows, the installer downloads Microsoft's WebView2 if your computer does not have it. WebView2 draws the window, and may send Microsoft reports of its own crashes.</p>
       </section>
 
       <section aria-labelledby="device">
@@ -93,7 +93,7 @@
           <li>While a changed note or a field is saved on Windows or Linux, its text or value is on the command line of <code>pass-cli</code> for a moment. Other programs you run can see it then, on Linux also the other users of the computer.</li>
         </ul>
         <p>Signing out saves what is waiting, then deletes the copy, the list, the last vaults, the Lumo key, the lock's password, the places of the widgets and the session.</p>
-        <p>An attached file is on the disk only while it is downloaded or saved. On Android a file you choose is copied to the app's cache, and the copy is deleted at the next start at the latest. A hidden value you copy is taken off the clipboard after a minute.</p>
+        <p>An attached file is on the disk only while it is downloaded or saved. On Android a file you choose is copied to the app's cache, and the copy is deleted at the next start at the latest. A hidden value you copy is taken off the clipboard after about a minute, unless you copied something else. Android does not tell an app in the background what is there, so on a phone that is cleared too.</p>
       </section>
 
       <section aria-labelledby="permissions">
@@ -114,7 +114,7 @@
         </p>
       </section>
 
-      <p class="updated">Last updated: 24 December 2026</p>
+      <p class="updated">Last updated: 25 December 2026</p>
     </main>
     <footer id="site-footer" class="site-footer"></footer>
     <script type="module" src="/src/privacy.ts"></script>

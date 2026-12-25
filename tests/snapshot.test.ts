@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../src/pass/model";
-import { packSnapshot, unpackSnapshot, type Snapshot } from "../src/pass/snapshot";
+import { packChanges, packSnapshot, unpackSnapshot, type Snapshot } from "../src/pass/snapshot";
 
 const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: itemId ?? "new-1", itemId, shareId: "s", folderId: null, title: "t", text: "x", fields: [], hasFiles: false, created: "", modified: "2026-01-01", ...over });
-const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, uploads: [], recent: ["a"] });
-const roundTrip = (notes: Note[]): Note[] | undefined => unpackSnapshot(packSnapshot(snapshot(notes)))?.contents.s?.notes;
+const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, uploads: [], recent: ["a"], readAt: { s: 5 } });
+const roundTrip = (notes: Note[]): Note[] | undefined => unpackSnapshot(packSnapshot(snapshot(notes), "1"), null)?.snapshot.contents.s?.notes;
 
 describe("the kept snapshot", () => {
   it("comes back as it was", () => {
-    expect(unpackSnapshot(packSnapshot(snapshot([note("a")])))).toEqual(snapshot([note("a")]));
+    expect(unpackSnapshot(packSnapshot(snapshot([note("a")]), "1"), null)?.snapshot).toEqual(snapshot([note("a")]));
   });
 
   it("never holds hidden values or one-time code secrets", () => {
-    const packed = packSnapshot(snapshot([note("a", { fields: [{ name: "h", kind: "hidden", value: "SECRET-1" }, { name: "o", kind: "totp", value: "SECRET-2" }, { name: "p", kind: "text", value: "plain" }] })]));
+    const packed = packSnapshot(snapshot([note("a", { fields: [{ name: "h", kind: "hidden", value: "SECRET-1" }, { name: "o", kind: "totp", value: "SECRET-2" }, { name: "p", kind: "text", value: "plain" }] })]), "1");
     expect(packed).not.toContain("SECRET");
     expect(packed).toContain("plain");
   });
@@ -27,20 +27,61 @@ describe("the kept snapshot", () => {
 
   it("opens a copy kept by an older version and drops its earlier versions", () => {
     const old = JSON.stringify({ format: 1, ...snapshot([note("a")]), history: { a: [{ title: "t", text: "old", seen: "" }] } });
-    expect(unpackSnapshot(old)).toEqual(snapshot([note("a")]));
+    expect(unpackSnapshot(old, null)?.snapshot).toEqual(snapshot([note("a")]));
   });
 
   it("is null when there is none", () => {
-    expect(unpackSnapshot(null)).toBeNull();
+    expect(unpackSnapshot(null, null)).toBeNull();
   });
 
   it("is an error when it is broken or from an unknown format, so it is not taken for empty", () => {
-    expect(() => unpackSnapshot("{")).toThrow();
-    expect(() => unpackSnapshot('{"format":99}')).toThrow("unknown format");
+    expect(() => unpackSnapshot("{", null)).toThrow();
+    expect(() => unpackSnapshot('{"format":99}', null)).toThrow("unknown format");
   });
 
   it("keeps what was sent of a note whose save had no answer", () => {
     const sent = { title: "t", text: "x", known: ["b"] };
     expect(roundTrip([note(null, { local: "failed", sent })])?.[0]?.sent).toEqual(sent);
+  });
+});
+
+describe("the changes beside the kept snapshot", () => {
+  const [a, b] = [note("a"), note("b")];
+  const before = snapshot([a, b]);
+  const whole = packSnapshot(before, "1");
+  const after = (notes: Note[]): Snapshot => ({ ...before, contents: { s: { folders: [], notes } } });
+  const opened = (changes: string) => unpackSnapshot(whole, changes)!.snapshot;
+
+  it("hold only the note that changed", () => {
+    const changes = packChanges(after([{ ...a, text: "new words" }, b]), before.contents, "1");
+    expect(changes).toContain("new words");
+    expect(changes).not.toContain('"id":"b"');
+    expect(opened(changes).contents.s!.notes.map(({ id, text }) => [id, text])).toEqual([["a", "new words"], ["b", "x"]]);
+  });
+
+  it("add a new note and take away one that is gone", () => {
+    const changes = packChanges(after([note(null), b]), before.contents, "1");
+    expect(opened(changes).contents.s!.notes.map(({ id }) => id)).toEqual(["new-1", "b"]);
+  });
+
+  it("add a new vault and take away one that is gone", () => {
+    const changes = packChanges({ ...before, contents: { t: { folders: [], notes: [a] } } }, before.contents, "1");
+    expect(Object.keys(opened(changes).contents)).toEqual(["t"]);
+  });
+
+  it("are left out when they belong to an earlier writing of everything", () => {
+    const changes = packChanges(after([{ ...a, text: "old words" }, b]), before.contents, "0");
+    expect(opened(changes).contents.s!.notes[0]?.text).toBe("x");
+  });
+
+  it("never hold hidden values", () => {
+    const changes = packChanges(after([{ ...a, fields: [{ name: "h", kind: "hidden", value: "SECRET" }] }, b]), before.contents, "1");
+    expect(changes).not.toContain("SECRET");
+  });
+
+  it("do not bring back when something was saved, which says nothing after a new start", () => {
+    const changes = packChanges(after([{ ...a, savedAt: 9e15, movedAt: 9e15 }, b]), before.contents, "1");
+    expect(opened(changes).contents.s!.notes[0]?.savedAt).toBeUndefined();
+    expect(opened(changes).contents.s!.notes[0]?.movedAt).toBeUndefined();
   });
 });

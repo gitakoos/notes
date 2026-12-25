@@ -7,6 +7,8 @@ import { inApp, windowControls } from "./window";
 
 const LOOK_EVERY_MS = 5_000;
 const MINUTE_MS = 60_000;
+/** A window that is not seen draws nothing, so nothing waits longer than this for it. */
+const DRAWN_WITHIN_MS = { computer: 300, phone: 2_000 };
 
 /** How long the app was not used. The computer's clock can be set back and the other one stops while it sleeps, so the longer time counts. */
 export class Idle {
@@ -56,12 +58,21 @@ function open(): void {
 export async function askOwner(password?: string): Promise<LockAnswer> {
   if (isAsking) return "refused";
   isAsking = true;
+  let answer: LockAnswer = "refused";
   try {
-    return await (password === undefined ? lockHost.verify(TEXT.unlockReason) : lockHost.checkPassword(password));
+    answer = await (password === undefined ? lockHost.verify(TEXT.unlockReason) : lockHost.checkPassword(password));
   } finally {
     isAsking = false;
-    idle.used();
+    if (answer === "refused") lockIfDue();
+    else idle.used();
   }
+  return answer;
+}
+
+/** Locks an app that was not used for too long. A computer that locks when it is minimized has no such time. */
+function lockIfDue(): void {
+  const { lockAfter } = settings();
+  if ((lockAfter > 0 || isPhone) && idle.isOver(lockAfter)) lockNow();
 }
 
 /** Opens the app when the owner is here. Without anything set up to ask for there is nothing to wait for. */
@@ -73,6 +84,14 @@ export async function unlock(password?: string): Promise<boolean> {
   if (answer === "unavailable") notify("error", TEXT.lockGone);
   return true;
 }
+
+const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+/** Waits until what the page shows now is on the screen: under the system's question stands the last picture that was drawn. */
+export const drawn = (): Promise<void> => {
+  const [seen, within] = isPhone && inApp() ? [lockHost.showPage().catch(nextFrame), DRAWN_WITHIN_MS.phone] : [nextFrame(), DRAWN_WITHIN_MS.computer];
+  return Promise.race([seen, new Promise<void>((resolve) => setTimeout(resolve, within))]);
+};
 
 /** Turns the lock on or off. */
 export function setLock(on: boolean): void {
@@ -115,9 +134,6 @@ export function watchLock(over: Curtain): void {
   curtain = over;
   /** It was left by the user, not covered by the system's own question. */
   let isAway = false;
-  const lockIfDue = (): void => {
-    if (idle.isOver(settings().lockAfter)) lockNow();
-  };
   const left = (): void => {
     if (!settings().lock || isAsking) return;
     isAway = true;
@@ -127,13 +143,16 @@ export function watchLock(over: Curtain): void {
   const back = (): void => {
     if (!isAway) return;
     isAway = false;
-    if (settings().lockAfter > 0) lockIfDue();
+    lockIfDue();
     over.cover(false);
     if (store.current.locked) over.ask();
   };
   if (isPhone) {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState !== "hidden") return back();
+      if (document.visibilityState !== "hidden") {
+        back();
+        return void drawn();
+      }
       if (!isAsking) idle.used();
       left();
     });
@@ -141,10 +160,10 @@ export function watchLock(over: Curtain): void {
   }
   // (what wakes an app left alone for too long finds the lock, not the note)
   const use = (): void => {
-    if (settings().lockAfter > 0) lockIfDue();
+    lockIfDue();
     if (!store.current.locked) idle.used();
   };
   for (const kind of ["pointerdown", "pointermove", "wheel", "keydown"]) document.addEventListener(kind, use, { capture: true, passive: true });
-  setInterval(() => settings().lockAfter > 0 && lockIfDue(), LOOK_EVERY_MS);
+  setInterval(lockIfDue, LOOK_EVERY_MS);
   if (inApp()) windowControls.onResized(() => void windowControls.isMinimized().then((isMinimized) => (isMinimized ? left() : back())));
 }

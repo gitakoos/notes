@@ -1,5 +1,5 @@
 import type { PickedFile } from "../pass/api";
-import type { Attachment, FieldKind, Note } from "../pass/model";
+import type { Attachment, ExtraField, FieldKind, Note } from "../pass/model";
 import type { Language } from "../settings";
 
 /** What the window can ask for; `src/main.ts` does it. The ones that give a promise fail with a message for the screen. */
@@ -50,6 +50,8 @@ export interface Actions {
   /** Moves notes to the trash; `lossy` when changes that cannot be saved may be lost. */
   trash(ids: readonly string[], lossy?: boolean): void;
   setField(id: string, kind: FieldKind, name: string, value: string): Promise<void>;
+  /** Gives a field another name or value; null deletes it. */
+  changeField(id: string, field: ExtraField, to: ExtraField | null): Promise<void>;
   /** Asks for a file to attach; null when nothing was chosen. */
   pickFile(): Promise<PickedFile | null>;
   /** Attaches the file chosen last, under this name. */

@@ -1,3 +1,4 @@
+import { message } from "../app-store";
 import { newestVersion } from "../pass/api";
 import { isNewer } from "../pass/version";
 import { TEXT } from "../text";
@@ -7,18 +8,19 @@ import { group, linkRow, showPage, wayRow } from "./setting-rows";
 
 /** Asks GitHub for the newest version, only when it is pressed; the new one is downloaded in the browser. */
 function updateRow(): HTMLElement {
-  const words = el("span", "", [`${TEXT.app} ${version}`]);
-  words.setAttribute("role", "status");
-  const row = el("div", "setting", [words]);
+  const status = el("span", "setting-status");
+  status.setAttribute("role", "status");
+  const row = el("div", "setting", [el("div", "", [el("span", "", [`${TEXT.app} ${version}`]), status])]);
   const check = button("pill", TEXT.checkUpdates, () => {
     check.disabled = true;
+    status.textContent = TEXT.checking;
     void newestVersion()
       .then((newest) => {
         const isOld = isNewer(newest, version);
-        words.textContent = isOld ? `${TEXT.newVersion} ${newest}` : TEXT.upToDate;
+        status.textContent = isOld ? `${TEXT.newVersion} ${newest}` : TEXT.upToDate;
         if (isOld) check.replaceWith(button("pill", TEXT.download, () => showPage("releases")));
       })
-      .catch(() => (words.textContent = TEXT.updateFailed))
+      .catch((error) => (status.textContent = message(error) === TEXT.noRelease ? TEXT.noRelease : TEXT.updateFailed))
       .finally(() => (check.disabled = false));
   });
   row.append(check);

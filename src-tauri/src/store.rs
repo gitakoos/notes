@@ -128,19 +128,30 @@ pub fn read(file: &Path) -> Result<Option<String>, String> {
     String::from_utf8(bytes).map(Some).map_err(|e| e.to_string())
 }
 
-fn aside(file: &Path, n: usize) -> PathBuf {
-    file.with_extension(format!("unreadable-{n}"))
+/// The file beside an account's one with what changed since that was written.
+pub fn changes(file: &Path) -> PathBuf {
+    file.with_extension("changes")
 }
 
-/// Renames a file that cannot be used, so that nothing overwrites it or an earlier one set aside.
+fn aside(file: &Path, n: usize) -> [PathBuf; 2] {
+    [file.with_extension(format!("unreadable-{n}")), file.with_extension(format!("unreadable-{n}-changes"))]
+}
+
+/// Renames a file that cannot be used, and its changes, so that nothing overwrites them or earlier ones set aside.
 pub fn set_aside(file: &Path) -> Result<(), String> {
-    let free = (1..).map(|n| aside(file, n)).find(|path| !path.exists());
-    free.map_or(Ok(()), |path| fs::rename(file, path).map_err(|e| e.to_string()))
+    let Some(places) = (1..).map(|n| aside(file, n)).find(|places| !places.iter().any(|path| path.exists())) else {
+        return Ok(());
+    };
+    for (from, to) in [file.to_path_buf(), changes(file)].into_iter().zip(places).filter(|(from, _)| from.exists()) {
+        fs::rename(from, to).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
-/// Deletes a file, the ones of it that were set aside, and one that a crash left half written.
+/// Deletes a file, its changes, the ones that were set aside, and one that a crash left half written.
 pub fn clear(file: &Path) -> Result<(), String> {
-    let all = [file.to_path_buf(), file.with_extension("new")].into_iter().chain((1..).map(|n| aside(file, n)).take_while(|path| path.exists()));
+    let set_aside = (1..).map(|n| aside(file, n)).take_while(|places| places.iter().any(|path| path.exists())).flatten();
+    let all = [file.to_path_buf(), changes(file), file.with_extension("new")].into_iter().chain(set_aside);
     for path in all.filter(|path| path.exists()) {
         fs::remove_file(path).map_err(|e| e.to_string())?;
     }
@@ -201,12 +212,25 @@ mod tests {
         let file = file("clear");
         for _ in 0..2 {
             fs::write(&file, b"old").unwrap();
+            fs::write(changes(&file), b"old").unwrap();
             set_aside(&file).unwrap();
         }
         write(&file, "new").unwrap();
+        write(&changes(&file), "newer").unwrap();
         fs::write(file.with_extension("new"), b"half").unwrap();
         clear(&file).unwrap();
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 0);
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn changes_go_aside_with_their_file() {
+        let file = file("together");
+        fs::write(&file, b"all").unwrap();
+        fs::write(changes(&file), b"some").unwrap();
+        set_aside(&file).unwrap();
+        assert!(!changes(&file).exists());
+        assert_eq!(fs::read(file.with_extension("unreadable-1-changes")).unwrap(), b"some");
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 

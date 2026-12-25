@@ -35,13 +35,14 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `set_look`, `hide_app` | no CLI, only on a phone: the colours of the system's bars; puts the app in the background |
 | `pass_vaults`, `pass_create_vault` | `vault list`, `vault create` |
 | `pass_notes` | `item list` with only active notes, with their hidden values and the folders |
-| `pass_item` | `item view` (the attached files) |
+| `pass_item` | `item view` (one note before it is saved and after a field or a file of it was changed, and its attached files) |
 | `pass_create_note` | `item create note --from-template -`, the JSON `{title, note}` through the standard input |
 | `pass_update_note` | `item update --field=title=… --field=note=…` |
 | `pass_trash_note`, `pass_move_note` | `item trash`, `item move` |
 | `pass_create_folder`, `pass_rename_folder`, `pass_move_folder` | `folder create`, `folder update`, `folder move` |
-| `pass_delete_folder` | `item list` first, then `folder delete` only when nothing is in the folder: it deletes for good |
+| `pass_delete_folder` | `item list` first, then `folder delete` only when nothing is in the folder: it deletes for good. When the CLI complained beside the list, something was left out of it, and nothing is deleted |
 | `pass_set_field` | `item update --field-type=… --field=name=value` |
+| `pass_remake_note` | `item view`, then `item create note --from-template -` with one field changed or left out, and `item attachment download` before and `upload` after it for each attached file; the page then trashes the old note |
 | `pass_pick_file`, `pass_attach` | the system's dialog for a file; then `item attachment upload` with the name typed in the app |
 | `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
 | `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
@@ -50,6 +51,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `newest_version` | no CLI, asks GitHub for the number of the latest release; nothing is downloaded |
 | `lock_kind`, `lock_verify` | no CLI, how the owner can be asked here, and the question of Windows Hello or of the phone |
 | `lock_check_password`, `lock_set_password` | no CLI, only on Linux: the password of the app |
+| `lock_show_page` | no CLI, shows the page again that is hidden on Android while the app is left with the lock on, and waits until it is drawn |
 | `lock_hide_preview` | no CLI, keeps the picture of the window out of the taskbar, and of the recent apps of a phone |
 | `stay_awake` | no CLI, only on a phone: starts and stops the service that keeps the app awake while it saves |
 | `take_errand`, `set_widget_place` | no CLI, only on a phone: what a widget on the home screen asked for; the vault and folder where it puts today's notes, with the name it shows |
@@ -60,21 +62,37 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `read_picked_file` | no CLI, the bytes of a file the user chose or dropped, up to 40 MB, for a question |
 | `assistant_has_key`, `assistant_set_key` | no CLI, whether a Lumo key is kept; keeps or deletes it |
 | `assistant_models`, `assistant_ask`, `assistant_stop` | no CLI, `GET /models` and `POST /chat/completions` of the chosen service |
-| `store_read`, `store_write`, `store_set_aside`, `store_clear` | no CLI, the encrypted copy |
+| `store_read`, `store_write`, `store_set_aside`, `store_clear` | no CLI, the encrypted copy and the changes since it was written |
 
 Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then beside the app, where the installer puts it, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
 
-A changed text and a field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer.
+A changed text and a field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer. A computer that logs every started program, as a company's may, keeps it in that log.
+
+## How often `pass-cli` runs
+
+Every call starts a program that talks to Proton, so there are few of them.
+
+- At the start one call names the account, one lists the vaults, and each vault that was not read in the last hour is read with one call, whatever number of notes it has: the open one first, the others three at a time, on a phone one after the other.
+- A vault that is opened is read again when its last reading is older than a minute. So is the vault of a note opened from the search. On a phone, coming back to the app after five minutes reads the open one. Nothing is asked while the app only stands there; "Refresh" (F5) reads everything again.
+- A save takes two: the note is read again, then changed. A new note takes one. At most four run at the same time. After a changed field or file only that note is read.
+- Without a connection nothing is tried but the one call a minute that looks whether Proton can be reached.
+- A refused save goes again after 30 seconds, then after twice as long each time, up to half an hour. What another try cannot change waits for the user: a text that is too long, a vault that can only be read, a full plan. When Proton says that it got too many requests, no note is saved for five minutes.
+
+On Proton's plans for companies, reading a vault can count there as use of the items in it.
+
+## A list that is not whole
+
+`pass-cli` leaves out of a list what it cannot open, and still ends without an error. It only complains beside the list, so the app reads that too (`unopenedIn`). A note, a folder or a vault named there stays here as it was. When the folders could not be listed at all, the known ones stay. An answer without its list is an error, not an empty vault.
 
 ## What is stored and where
 
-- `%LOCALAPPDATA%\eu.akoos.notes\kept\<SHA-256 of the account id>.bin`: the vaults, folders, notes and notes not saved yet. The whole file is encrypted, names and ids too: with Windows DPAPI, so only the same Windows user can read it, on Android and Linux with AES-256-GCM. There is no database beside it. Hidden values and one-time code secrets are left out. The last 200 changes that reached Proton from here are in it too, with the name and the place of each. A file that cannot be read is set aside under another name, still encrypted, and never overwritten. Signing out deletes the copy and what was set aside.
-- A second file there, written the same way: the ids of the account and of the vaults used last (`src/last.ts`).
+- `%LOCALAPPDATA%\eu.akoos.notes\kept\<SHA-256 of the account id>.bin`: the vaults, folders, notes and notes not saved yet. The whole file is encrypted, names and ids too: with Windows DPAPI, so only the same Windows user can read it, on Android and Linux with AES-256-GCM. There is no database beside it. Hidden values and one-time code secrets are left out. What changed since it was written goes into a small file beside it (`<…>.changes`), encrypted the same way and tied to it by a random mark, so with thousands of notes a changed word does not write everything again; when the changes grow, the whole one is written anew. The last 200 changes that reached Proton from here are in it too, with the name and the place of each. A file that cannot be read is set aside under another name, still encrypted, and never overwritten. Signing out deletes the copy and what was set aside.
+- Another file there, written the same way: the ids of the account and of the vaults used last (`src/last.ts`).
 - `%LOCALAPPDATA%\eu.akoos.notes\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
 - `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, whether the app is locked and after how long. The page needs these before it can draw anything, so they are not encrypted; nothing of the account or a note is in them.
-- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
-- A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, at sign-out and, not on Android, when the app closes, unless something else was copied since.
-- The Proton session lives in `pass-cli`'s own store in `%APPDATA%\proton-pass-cli`, encrypted by it. The app never sees a password or a token.
+- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, or while a note with files is made again, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
+- A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, on Android within two minutes when the app was closed until then (`SecretClip.kt`), at sign-out and, on a computer, when the app closes, unless something else was copied since. Android does not tell an app in the background what is on the clipboard, so there anything is taken off then.
+- The Proton session lives in `pass-cli`'s own store in `%APPDATA%\proton-pass-cli`, encrypted by it. The app never sees a password. The host sets no token and takes one set for scripts (`PROTON_PASS_PERSONAL_ACCESS_TOKEN`) away from the calls of the app.
 - The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
 
 ## Which addresses are used
@@ -96,9 +114,9 @@ The host starts `pass-cli` with `PROTON_PASS_DISABLE_TELEMETRY` and `PROTON_PASS
 It is off until it is turned on in the settings. Then the app starts locked, and locks itself after it was not used for 1, 5, 15 or 60 minutes, or as soon as it is minimized. On a phone the time counts from when the app is left, and it locks when it comes back.
 
 - On Windows it asks for Windows Hello, on Android for the screen lock of the phone. The app gets a yes or a no, never the PIN or the fingerprint. On Linux it is a password of the app. Only what PBKDF2-HMAC-SHA256 makes of it, with 600 000 rounds and a random salt, is kept, encrypted with the key from the keyring (`lock.bin`).
-- While it is locked a page stands over everything: no key, no dropped file, no message and no widget reaches what is under it. A window or a list that was still on its way opens after the lock. What waits goes on being saved. The content is hidden at once when the window is minimized, before the lock is due. The taskbar shows the icon in place of a picture of the window, and an Android older than 13 keeps no picture in the recent apps.
-- Turning it off, or making it wait longer, asks first. When the question fails, the app stays locked. When Windows Hello or the screen lock was removed, there is nothing left to ask for: the app opens, turns the lock off and says so.
-- It keeps away someone who sits down at an open computer or picks up an open phone. It is not what encrypts the copy; that is DPAPI, the keyring or the Android Keystore, with or without the lock.
+- While it is locked a page stands over everything: no key, no dropped file, no message and no widget reaches what is under it. A window or a list that was still on its way opens after the lock. What waits goes on being saved. The content is hidden at once when the window is minimized, before the lock is due. The taskbar shows the icon in place of a picture of the window, and an Android older than 13 keeps no picture in the recent apps. Android keeps the last picture of the page while the app is away and shows it first when the app comes back, so with the lock on the page is hidden (`MainActivity.kt`) from when the app is left until it has drawn itself again. The question for the owner waits for that too.
+- Turning it off, or making it wait longer or only lock when minimized, asks first. When the question fails, the app stays locked, and a refused one does not count as using the app. When Windows Hello or the screen lock was removed, there is nothing left to ask for: the app opens, turns the lock off and says so.
+- It keeps away someone who sits down at an open computer or picks up an open phone. It is not what encrypts the copy; that is DPAPI, the keyring or the Android Keystore, with or without the lock. On Windows `pass-cli` in a terminal reads the same session, and the lock does not stop that.
 
 ## The assistant
 
@@ -115,9 +133,9 @@ Files dropped on the window reach the host, which gives the page a number, a nam
 
 ## Saving a note
 
-A note has the app's own `id`, which never changes, and Proton's `itemId`, which is null until Proton has the note, so typing can go on while a new note is being created. A change is shown at once and marked `dirty`, and written to the encrypted copy within a second. `SaveQueue` saves it to Proton later (`pending`). Without a connection it stays `dirty`, a refused save leaves it `failed`, and both go again by themselves. Saves, moves and new fields of one note never overlap.
+A note has the app's own `id`, which never changes, and Proton's `itemId`, which is null until Proton has the note, so typing can go on while a new note is being created. A change is shown at once and marked `dirty`, and written to the encrypted copy within a second. `SaveQueue` saves it to Proton later (`pending`). Without a connection it stays `dirty` and goes when Proton can be reached again; a refused save leaves it `failed`. Saves, moves and new fields of one note never overlap.
 
-After a create the id comes from the CLI's output. What was sent is kept with the note until the answer comes, also over a restart. When the answer was lost, the vault is read first and the note with the same title and text is taken, so a note is not made twice. A reading never undoes a note that is not saved or was saved after the reading started (`mergeNotes`); a note changed here and gone from Proton becomes a new one.
+After a create the id comes from the CLI's output. What was sent is kept with the note until the answer comes, also over a restart. When the answer was lost, the vault is read first and the note with the same title and text is taken, so a note is not made twice. A reading never undoes a note that is not saved or was saved after the reading started (`mergeNotes`); a note changed here and gone from Proton becomes a new one. What is the same after a reading stays the same object, so nothing is drawn or written for it. The times that decide this come from a clock that only goes forward (`src/moment.ts`), not from the one of the computer.
 
 A note can be changed here and on another device at the same time. From its first change here a note keeps, as `known`, the title and text Proton had, and what was sent since. Before every save the note is read again (`readNote`). When that or a reading of the vault brings a text that is none of these, it was written somewhere else (`changedElsewhere`): it becomes a note of its own beside this one, with "from another device" in its title, and then the change made here is saved. `pass-cli` cannot say which version a save replaces, so a change made elsewhere in the second or two between that reading and the save is not noticed; Proton Pass has it among the earlier versions of the note.
 
@@ -126,6 +144,8 @@ A note can be changed here and on another device at the same time. From its firs
 A call that cannot reach Proton, and the system's own word that the network is gone, turn on `offline`. The title bar then says it, on a phone a line above the bottom bar, with the number of notes that wait. It is tried again every minute and when the system says that the network is back. Reading, writing, new notes, vaults and folders work from the encrypted copy. Attached files, hidden values, one-time codes, the assistant's Lumo and the sign-in need a connection.
 
 ## Vaults and folders made here
+
+A field that is renamed or deleted makes the note again (`remake` in `src/saving.ts`). Before the CLI is called the note keeps `remaking` in the encrypted copy: its old id, title and text and the ids known then. When the answer is lost or the app is closed in between, the next saving looks for the new note by these, goes on with it and trashes the old one, so there are not two. A new one with fewer attached files than the old one goes to the trash instead, and the old one stays.
 
 A new vault or folder is shown at once under an id of the app (`new-…`) with the mark `pending`, and notes can be written in it. `placeReady` makes it in Proton, after the vault and the folders it is in, and then puts Proton's id in its place everywhere. A note waits for its folder. The name that was sent and the ids known before are kept with it, also over a restart, so after a lost answer it is looked for first and not made twice. A menu or a name field opened before the answer may still have the old id: `realId` gives the one in force. Without a connection it is tried again by itself; a refused one stays with its mark and can be tried again from its menu.
 

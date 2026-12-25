@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isChangeable, isFreeName, parseAttachments, parseCreatedId, parseFolders, parseNotes, parseVaults } from "../src/pass/model";
+import { isChangeable, isFreeName, isRemakeable, parseAttachments, parseCreatedId, parseReading, parseVaults, unopenedIn } from "../src/pass/model";
+
+const parseNotes = (json: string) => parseReading(json, "").notes;
+const parseFolders = (json: string) => parseReading(json, "").folders;
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: "i1",
@@ -25,12 +28,12 @@ describe("parseVaults", () => {
     expect(parseVaults(JSON.stringify({ vaults: [{ name: "x" }] }))).toEqual([]);
   });
 
-  it("gives an empty list when the output has no vaults key", () => {
-    expect(parseVaults("{}")).toEqual([]);
+  it("does not take an output without a list for an account without vaults", () => {
+    expect(() => parseVaults("{}")).toThrow("unexpected answer");
   });
 });
 
-describe("parseNotes", () => {
+describe("the notes of a reading", () => {
   it("reads the title, text and dates", () => {
     const [note] = parseNotes(JSON.stringify({ items: [item()] }));
     expect(note).toEqual({ id: "i1", itemId: "i1", shareId: "s1", folderId: null, title: "Cím", text: "szöveg", fields: [], hasFiles: false, created: "2026-12-01 10:00:00", modified: "2026-12-02 10:00:00" });
@@ -100,7 +103,7 @@ describe("a note's files flag", () => {
   });
 });
 
-describe("parseFolders", () => {
+describe("the folders of a reading", () => {
   it("reads the folders of a vault by name, with the folder they are in", () => {
     const folders = [
       { folder_id: "f2", folder_name: "Systemd", parent_id: "f1" },
@@ -112,8 +115,29 @@ describe("parseFolders", () => {
     ]);
   });
 
-  it("gives no folders for the output of an older CLI", () => {
-    expect(parseFolders(JSON.stringify({ items: [] }))).toEqual([]);
+  it("tells folders that could not be listed from no folders", () => {
+    expect(parseFolders(JSON.stringify({ items: [] }))).toBeNull();
+    expect(parseFolders(JSON.stringify({ items: [], folders: [] }))).toEqual([]);
+  });
+});
+
+describe("what the CLI left out of a list", () => {
+  it("is found in its complaints, whether a note, a folder or a vault", () => {
+    const complaints = [
+      "2026-12-25T10:00:00Z ERROR pass/src/item/open.rs:259: Error getting item key for item abcDEF_123-x==: no key",
+      "2026-12-25T10:00:00Z  WARN pass/src/folder/list.rs:355: Error opening folder folder-12345: no key. Skipping.",
+      "2026-12-25T10:00:00Z  WARN pass/src/folder/list.rs:95: Found dangling folder [folder_id=dangling-1] [missing_parent_id=x]",
+      "2026-12-25T10:00:00Z ERROR pass/src/vault/list.rs:84: Error opening share share-12345: no key",
+    ];
+    expect([...unopenedIn(complaints.join("\n"))]).toEqual(["abcDEF_123-x==", "folder-12345", "dangling-1", "share-12345"]);
+  });
+
+  it("is nothing without complaints", () => {
+    expect(unopenedIn("").size).toBe(0);
+  });
+
+  it("makes an answer without its items an error, not an empty vault", () => {
+    expect(() => parseReading("{}", "")).toThrow("unexpected answer");
   });
 });
 
@@ -145,5 +169,19 @@ describe("extra fields", () => {
     expect(isChangeable(door, [door, { ...door }])).toBe(false);
     expect(isChangeable({ ...door, name: "note" }, [])).toBe(false);
     expect(isChangeable({ ...door, name: "Door " }, [])).toBe(false);
+  });
+});
+
+describe("isRemakeable", () => {
+  it("is not when the note has files or a date, which a new note cannot get", () => {
+    expect(isRemakeable({ fields: [{ name: "Code", kind: "totp", value: "x" }] })).toBe(true);
+    expect(isRemakeable({ fields: [{ name: "Born", kind: "timestamp", value: "5" }] })).toBe(false);
+  });
+});
+
+describe("the name of an attached file", () => {
+  it("loses the marks that would show its ending backwards", () => {
+    const json = JSON.stringify({ attachments: [{ id: "f", size: 1, content: { name: "bill\u202efdp.exe" } }] });
+    expect(parseAttachments(json)[0]?.name).toBe("billfdp.exe");
   });
 });

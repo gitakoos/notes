@@ -2,21 +2,38 @@ import { message, notify, store } from "./app-store";
 import { last } from "./last";
 import { localStore } from "./pass/api";
 import type { Account } from "./pass/model";
-import { packSnapshot, unpackSnapshot } from "./pass/snapshot";
+import { packChanges, packSnapshot, unpackSnapshot, type Snapshot, type Unpacked } from "./pass/snapshot";
 import type { AppState } from "./state";
 import { TEXT } from "./text";
 
 /** What changed is written to the encrypted copy this soon, so a crash loses at most the last words. */
 const WRITE_PAUSE_MS = 700;
+/** The changes are written beside the whole copy until they are this long, or this part of it: then all of it is written again. */
+const MAX_CHANGES = { length: 200_000, part: 0.25 };
 /** What the host says when the disk did not give the file: nothing is wrong with the copy itself. */
 const NOT_OPENED = "the kept file did not open";
 
 let keeping: Account | null = null;
 let written: AppState | null = null;
+/** What the whole copy on the disk has, and how long it is. */
+let whole: (NonNullable<Unpacked["whole"]> & { length: number }) | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let writing: Promise<unknown> = Promise.resolve();
 
-const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent || a.uploads !== b.uploads;
+const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent || a.uploads !== b.uploads || a.readAt !== b.readAt;
+
+async function write(account: Account, { vaults, contents, recent, uploads, readAt }: AppState): Promise<void> {
+  const now: Snapshot = { account, vaults, contents, recent: [...recent], uploads: [...uploads], readAt };
+  if (whole) {
+    const changes = packChanges(now, whole.contents, whole.stamp);
+    if (changes.length <= Math.max(MAX_CHANGES.length, whole.length * MAX_CHANGES.part)) return localStore.write(account.id, "changes", changes);
+  }
+  const stamp = crypto.randomUUID();
+  const all = packSnapshot(now, stamp);
+  whole = null;
+  await localStore.write(account.id, "whole", all);
+  whole = { contents, stamp, length: all.length };
+}
 
 /** Writes the encrypted copy now if something changed; false when it cannot be written. */
 export function keepNow(): Promise<boolean> {
@@ -26,7 +43,7 @@ export function keepNow(): Promise<boolean> {
     const state = store.current;
     if (!keeping || !changed(state, written)) return keeping !== null && !state.keepError;
     try {
-      await localStore.write(keeping.id, packSnapshot({ account: keeping, vaults: state.vaults, contents: state.contents, recent: [...state.recent], uploads: [...state.uploads] }));
+      await write(keeping, state);
       written = state;
       if (state.keepError) store.set({ keepError: "" });
       return true;
@@ -49,9 +66,13 @@ export async function openKept(account: Account): Promise<void> {
   await keepNow();
   keeping = null;
   let keepError = "";
-  let kept = null;
+  let kept: Snapshot | null = null;
+  whole = null;
   try {
-    kept = unpackSnapshot(await localStore.read(account.id));
+    const files = await localStore.read(account.id);
+    const unpacked = unpackSnapshot(files.whole, files.changes);
+    kept = unpacked?.snapshot ?? null;
+    whole = unpacked?.whole ? { ...unpacked.whole, length: files.whole!.length } : null;
   } catch (unreadable) {
     if (message(unreadable) === TEXT.noKeyring || String(unreadable).startsWith(NOT_OPENED)) throw unreadable;
     try {
@@ -69,6 +90,7 @@ export async function openKept(account: Account): Promise<void> {
     contents: kept?.contents ?? {},
     recent: kept?.recent ?? [],
     uploads: kept?.uploads ?? [],
+    readAt: kept?.readAt ?? {},
     keepError,
     vaultId: open,
     folderId: null,

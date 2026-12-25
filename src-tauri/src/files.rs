@@ -18,9 +18,14 @@ fn shortened(name: &str) -> String {
     stem.chars().take(MAX_NAME_CHARS - extension.chars().count()).chain(extension.chars()).collect()
 }
 
-/// A file name with nothing in it that means something to Windows.
+/// The marks that turn the direction of a text: with one of them "exe.pdf" can be the look of a program.
+fn turns_text(c: char) -> bool {
+    matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// A file name with nothing in it that means something to Windows, and that shows its real ending.
 pub fn safe_name(name: &str) -> String {
-    let clean: String = name.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
+    let clean: String = name.chars().filter(|c| !turns_text(*c)).map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
     let clean = shortened(&clean);
     let clean = clean.trim_matches(|c: char| c == '.' || c.is_whitespace()).to_string();
     let stem = clean.split('.').next().unwrap_or("").to_ascii_uppercase();
@@ -133,6 +138,11 @@ mod tests {
     fn a_name_cannot_leave_its_folder() {
         assert_eq!(safe_name(r"..\..\a/b.pdf"), "_.._a_b.pdf");
         assert_eq!(safe_name(".."), "file_");
+    }
+
+    #[test]
+    fn a_name_cannot_hide_its_ending() {
+        assert_eq!(safe_name("bill\u{202e}fdp.exe"), "billfdp.exe");
     }
 
     #[test]

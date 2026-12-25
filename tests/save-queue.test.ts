@@ -91,4 +91,17 @@ describe("SaveQueue", () => {
     await queue.flush("a");
     expect(save).toHaveBeenCalledTimes(1);
   });
+
+  it("tries a refused note again later and later, and soon after the next change", async () => {
+    const save = vi.fn(async (id: string) => queue.retry(id));
+    const queue: SaveQueue = new SaveQueue(save, 1000);
+    queue.touch("a");
+    await vi.advanceTimersByTimeAsync(1000 + 1000 + 2000 + 4000);
+    expect(save).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(7900);
+    expect(save).toHaveBeenCalledTimes(4);
+    queue.touch("a");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(save).toHaveBeenCalledTimes(5);
+  });
 });

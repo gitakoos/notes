@@ -57,7 +57,9 @@ export function lockSettings(menu: ContextMenu): HTMLElement {
       changeSettings({ lockAfter: after });
       draw();
     };
-    if (after <= settings().lockAfter) change();
+    // (a computer that locks when minimized does not lock when it is left alone, so that is not stricter than a time)
+    const isStricter = after <= settings().lockAfter && (after > 0 || isPhone);
+    if (isStricter) change();
     else void asOwner(change);
   };
 

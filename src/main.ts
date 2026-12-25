@@ -11,12 +11,12 @@ import { ICONS } from "./icons";
 import { changeLast, forgetLast, last, rememberVault } from "./last";
 import { forgetLock, startLock, watchLock, whenUnlocked } from "./lock";
 import { stemLength } from "./pass/files";
-import type { Attachment, Folder, Note } from "./pass/model";
+import { isChangeable, type Attachment, type Folder, type Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
-import { catchUp, connectSignedIn, isReading, readAgain, readAll, readVault, start, watchConnection } from "./reading";
-import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
+import { catchUp, connect, connectSignedIn, isReading, readAll, readIfOld, readNoteAgain, readVault, start, watchConnection } from "./reading";
+import { putInFolder, rehome, remake, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
 import { applyTheme, changeSettings, settings } from "./settings";
 import { countUnsaved, findNote, homelessNotes, isRead, lastNotes, openContent, openNote, openPath } from "./state";
@@ -54,7 +54,7 @@ function leaveNote(): void {
 async function showVault(shareId: string): Promise<void> {
   rememberVault(shareId);
   store.set({ vaultId: shareId, folderId: null, noteId: null, selected: NOTHING_SELECTED, error: "", refreshedAt: null, refreshing: isReading(shareId) });
-  await readVault(shareId);
+  await readIfOld(shareId);
 }
 
 const expandedTo = (folders: readonly Folder[], folderId: string | null): ReadonlySet<string> => new Set([...store.current.expanded, ...folderPath(folders, folderId).map((folder) => folder.id)]);
@@ -66,7 +66,8 @@ function showFolder(target: string | null): void {
 
 function showNote(note: Note, editing: boolean): void {
   const { contents, recent } = store.current;
-  if (store.current.vaultId !== note.shareId) rememberVault(note.shareId);
+  const isOtherVault = store.current.vaultId !== note.shareId;
+  if (isOtherVault) rememberVault(note.shareId);
   store.set({
     vaultId: note.shareId,
     noteId: note.id,
@@ -74,10 +75,12 @@ function showNote(note: Note, editing: boolean): void {
     editing,
     selected: NOTHING_SELECTED,
     refreshing: isReading(note.shareId),
+    ...(isOtherVault && { refreshedAt: null }),
     expanded: expandedTo(contents[note.shareId]?.folders ?? [], note.folderId),
     recent: [note.id, ...recent.filter((id) => id !== note.id)].slice(0, MAX_RECENT),
   });
   if (store.current.files[note.id] === "failed") forgetFiles(note.id);
+  if (isOtherVault) void readIfOld(note.shareId);
 }
 
 function forgetFiles(id: string): void {
@@ -230,6 +233,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   async signOut(mayLose) {
     app.stopAsking();
     app.commit();
+    if (store.current.offline) await connect();
     await saveAll();
     await backgroundDone();
     const homeless = homelessNotes(store.current).length;
@@ -301,12 +305,16 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (store.current.folderId === id) store.set({ folderId: findFolder(id)?.folder.parentId ?? null });
     dropFolder(id);
   },
-  saveNow: () => void saveAll(),
+  saveNow: () => void (store.current.offline ? connect() : saveAll()),
   retryNote(id) {
+    if (store.current.offline) return void connect();
     saves.touch(id);
     void saves.flush(id);
   },
-  rehome,
+  rehome(id, vault) {
+    app.commit();
+    rehome(id, vault);
+  },
   clearUploads: () => store.set({ uploads: [] }),
   retryPlace: (id) => void retryPlace(realId(id)).then((isMade) => (isMade ? saveNotes() : undefined)),
   select: (ids) => store.set({ selected: new Set(ids) }),
@@ -378,7 +386,21 @@ const actions: ConstructorParameters<typeof App>[1] = {
       const { shareId, itemId } = await savedNote(id);
       await saves.after(id, () => setField(shareId, itemId, kind, name, value));
       noteDown(id, "field");
-      await readAgain(shareId);
+      await readNoteAgain(id);
+    };
+    return track(send(), true);
+  },
+  changeField(id, field, to) {
+    const send = async (): Promise<void> => {
+      const { shareId, itemId, fields } = await savedNote(id);
+      const isInPlace = to !== null && to.name === field.name && isChangeable(field, fields);
+      try {
+        await (isInPlace ? saves.after(id, () => setField(shareId, itemId, to.kind, to.name, to.value)) : remake(id, field, to));
+        noteDown(id, "field");
+      } finally {
+        forgetFiles(id);
+        await readNoteAgain(id);
+      }
     };
     return track(send(), true);
   },
@@ -389,7 +411,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
       await busy(TEXT.attaching, () => saves.after(id, () => attachFile(shareId, itemId, fileId, name)));
       noteDown(id, "file");
       forgetFiles(id);
-      await readAgain(shareId);
+      await readNoteAgain(id);
     };
     try {
       await track(send(), true);

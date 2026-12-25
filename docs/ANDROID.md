@@ -19,7 +19,7 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 - A file that was picked, saved or opened from another app lies in the app's cache until it is done, at the latest until the next start.
 - For each widget the ids of its vault and folder and their names, sealed with the same key of the Android Keystore (`Sealing.kt`). The launcher gets the names, because they stand on the home screen.
 - The ids of the account and of the vaults used last, encrypted the same way. Only the settings of the page, such as the theme and the language, are not encrypted.
-- A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. Android may pause the app in the background: then it goes when the app is back.
+- A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. When Android has closed the app by then, an alarm does it, within two minutes.
 
 ## What is different
 

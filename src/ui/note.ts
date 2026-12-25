@@ -303,7 +303,7 @@ export class NoteView implements Searched {
   }
 
   private fieldCard(field: ExtraField): HTMLElement {
-    const card = fieldCard(field, this.note.fields, this.actions, () => {
+    const card = fieldCard(field, this.note, this.actions, () => {
       const form = changeForm(this.actions, this.note, field, () => {
         form.replaceWith(this.fieldCard(this.note.fields.find((now) => now.name === field.name) ?? field));
         this.drawExtra(this.files);

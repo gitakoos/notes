@@ -83,7 +83,9 @@ export class SyncPage {
         "end",
       ),
     );
-    const tools = isLost ? [move, iconButton(TEXT.trash, ICONS.trash, () => deleteHomeless(this.actions, note))] : [isFailed && this.again(() => this.actions.retryNote(note.id))];
+    const tools = isLost
+      ? [move, iconButton(TEXT.trash, ICONS.trash, () => deleteHomeless(this.actions, note))]
+      : [isFailed && note.problem === TEXT.noPermission && move, isFailed && this.again(() => this.actions.retryNote(note.id))];
     return this.row(ICONS.note, isLost ? words : button("sync-open", words, () => this.openNote(note.id)), ...tools);
   }
 

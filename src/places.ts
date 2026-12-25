@@ -2,14 +2,13 @@ import { findFolder, message, notify, patchFolder, patchVault, setFolders, store
 import { inBackground, track } from "./background";
 import { keepNow } from "./keeping";
 import { changeLast, last } from "./last";
+import { moment } from "./moment";
 import { createFolder, createVault, deleteFolder, listVaults, moveFolder as sendMove, OfflineError, readContent, renameFolder } from "./pass/api";
 import { byName, type Folder, type Vault, type VaultContent } from "./pass/model";
 import { canMoveFolder, folderPath } from "./pass/tree";
 import { localPlaces } from "./state";
 import { TEXT } from "./text";
 
-/** A vault or folder that could not be made is tried again this much later. */
-const RETRY_MS = 30_000;
 
 type Sent = NonNullable<Vault["sent"]>;
 type FolderChange = Pick<Folder, "name" | "parentId">;
@@ -23,7 +22,6 @@ export const goneFolders = new Set<string>();
 const changing = new Map<string, { known: FolderChange; count: number }>();
 /** Changes of folders go one after the other: a move can depend on the one before it. */
 let lastChange: Promise<unknown> = Promise.resolve();
-let retry: ReturnType<typeof setTimeout> | undefined;
 /** Proton's ids of the places made here, by the ids they had until then. */
 const realIds = new Map<string, string>();
 
@@ -32,13 +30,6 @@ export const realId = <T extends string | null>(id: T): T => (id === null ? id :
 
 /** The id of a place until Proton gives it one. */
 const newPlaceId = (): string => `new-${crypto.randomUUID()}`;
-
-function retrySoon(): void {
-  retry ??= setTimeout(() => {
-    retry = undefined;
-    void retryPlaces();
-  }, RETRY_MS);
-}
 
 /** Makes one place at a time under an id, marks it when that fails, and tries again later when Proton could not be reached. */
 function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed", problem?: string) => void, work: () => Promise<string>): Promise<string> {
@@ -49,10 +40,7 @@ function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed", 
       .catch((error) => {
         mark("failed", message(error));
         if (isFirst) notify("error", `${TEXT.placeFailed} ${message(error)}`);
-        if (error instanceof OfflineError) {
-          store.set({ offline: true });
-          retrySoon();
-        }
+        if (error instanceof OfflineError) store.set({ offline: true });
         throw error;
       })
       .finally(() => running.delete(id)),
@@ -76,7 +64,7 @@ function vaultReady(id: string): Promise<string> {
 
 /** Makes a vault in Proton, unless it is there already from an earlier try. */
 async function makeVault({ shareId: id, name, sent: earlier }: Vault): Promise<Vault> {
-  const find = async (sent: Sent): Promise<Vault | undefined> => (await listVaults()).find((v) => v.name === sent.name && !sent.known.includes(v.shareId));
+  const find = async (sent: Sent): Promise<Vault | undefined> => (await listVaults()).vaults.find((v) => v.name === sent.name && !sent.known.includes(v.shareId));
   const there = earlier && (await find(earlier));
   if (there) return there;
   const sent = { name, known: earlier?.known ?? store.current.vaults.map((v) => v.shareId) };
@@ -96,7 +84,7 @@ function moveVault(id: string, { name, shareId }: Vault): void {
   const { vault, recentVaults } = last();
   changeLast({ vault: vault === id ? shareId : vault, recentVaults: recentVaults.map((v) => (v === id ? shareId : v)) });
   store.set({
-    vaults: vaults.filter((v) => v.shareId !== shareId).map((v) => (v.shareId === id ? { name, shareId, savedAt: Date.now() } : v)).sort(byName),
+    vaults: vaults.filter((v) => v.shareId !== shareId).map((v) => (v.shareId === id ? { name, shareId, savedAt: moment() } : v)).sort(byName),
     contents: { ...others, [shareId]: { folders: [...content.folders, ...read.folders].sort(byName), notes: [...content.notes.map((note) => ({ ...note, shareId })), ...read.notes] } },
     vaultId: vaultId === id ? shareId : vaultId,
     madeHere: new Set([...madeHere, shareId]),
@@ -123,7 +111,7 @@ export async function placeReady(vault: string, folderId: string | null): Promis
 
 /** Makes a folder in Proton, unless it is there already from an earlier try. */
 async function makeFolder(shareId: string, parentId: string | null, { id, name, sent: earlier }: Folder): Promise<Folder> {
-  const find = async (sent: Sent): Promise<Folder | undefined> => (await readContent(shareId)).folders.find((f) => f.name === sent.name && f.parentId === (sent.parentId === undefined ? parentId : sent.parentId) && !sent.known.includes(f.id));
+  const find = async (sent: Sent): Promise<Folder | undefined> => (await readContent(shareId)).folders?.find((f) => f.name === sent.name && f.parentId === (sent.parentId === undefined ? parentId : sent.parentId) && !sent.known.includes(f.id));
   const there = earlier && (await find(earlier));
   if (there) return there;
   const sent = { name, parentId, known: earlier?.known ?? (store.current.contents[shareId]?.folders ?? []).map((f) => f.id) };
@@ -150,7 +138,7 @@ async function settleFolder(shareId: string, localId: string, { id, name, parent
     contents: {
       ...contents,
       [shareId]: {
-        folders: content.folders.filter((f) => f.id !== id).map((f) => (f.id === localId ? { id, name: f.name, parentId: realId(f.parentId), savedAt: Date.now() } : { ...f, parentId: realId(f.parentId) })),
+        folders: content.folders.filter((f) => f.id !== id).map((f) => (f.id === localId ? { id, name: f.name, parentId: realId(f.parentId), savedAt: moment() } : { ...f, parentId: realId(f.parentId) })),
         notes: content.notes.map((note) => (note.folderId === localId ? { ...note, folderId: id } : note)),
       },
     },
@@ -198,7 +186,7 @@ function sendChange(shareId: string, id: string, known: FolderChange, change: Pa
       if (name !== undefined) await renameFolder(shareId, id, name);
       if (parentId !== undefined) await sendMove(shareId, id, (await placeReady(shareId, parentId)).folderId);
       Object.assign(state.known, change);
-      patchFolder(id, { savedAt: Date.now() });
+      patchFolder(id, { savedAt: moment() });
       uploadedFolder(name === undefined ? "moved" : "renamed", shareId, { id, ...state.known });
     } catch (error) {
       const now = findFolder(id)?.folder;

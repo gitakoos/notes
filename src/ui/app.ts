@@ -104,6 +104,8 @@ export class App {
   ) {
     const redraw = (): void => {
       const state = this.held ?? this.state;
+      this.sidebar.seen.forget();
+      this.place.seen.forget();
       if (state) this.render(state);
     };
     this.sidebar = new Sidebar(
@@ -262,7 +264,7 @@ export class App {
       if (!isShown || isArriving) play(this.vaultPage.node, way);
       return;
     }
-    this.sidebar.render(state);
+    if (!isPhone) this.sidebar.render(state); // (a phone does not show it)
     this.renderCrumbs(state);
     this.renderContent(state);
     if (!moved) return;
@@ -488,8 +490,13 @@ export class App {
     const items: MenuItem[] = [];
     if (end > start && field.type !== "password") {
       const picked = field.value.slice(start, end);
-      if (!field.readOnly) items.push({ label: TEXT.cut, icon: ICONS.cut, keys: "Ctrl+X", run: () => void navigator.clipboard.writeText(picked).then(() => type("")) });
-      items.push({ label: TEXT.copy, icon: ICONS.copy, keys: "Ctrl+C", run: () => this.actions.copy(picked) });
+      const copy = (): void => (field.dataset.secret === undefined ? this.actions.copy(picked) : this.actions.copySecret(picked));
+      const cut = (): void => {
+        copy();
+        type("");
+      };
+      if (!field.readOnly) items.push({ label: TEXT.cut, icon: ICONS.cut, keys: "Ctrl+X", run: cut });
+      items.push({ label: TEXT.copy, icon: ICONS.copy, keys: "Ctrl+C", run: copy });
     }
     if (!field.readOnly) items.push({ label: TEXT.paste, icon: ICONS.paste, keys: "Ctrl+V", run: () => void readClipboard().then((text) => text && type(text)) });
     items.push({

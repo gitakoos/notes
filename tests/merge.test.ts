@@ -69,6 +69,22 @@ describe("mergeNotes", () => {
     expect(mergeNotes([note("a")], [note("a", { id: "new-1", savedAt: 50 })], 100, untouched).map((n) => n.id)).toEqual(["new-1"]);
   });
 
+  it("gives back the same list when nothing changed, so nothing is drawn or written for it", () => {
+    const current = [note("a", { id: "new-1", savedAt: 50 }), note("b")];
+    expect(mergeNotes([note("a"), note("b")], current, 100, untouched)).toBe(current);
+  });
+
+  it("gives a note back from the trash another id when the one made of it goes on under its id", () => {
+    const [made, old] = mergeNotes([note("b"), note("a")], [note("b", { id: "a" })], 100, untouched);
+    expect([made?.id, made?.itemId, old?.itemId]).toEqual(["a", "b", "a"]);
+    expect(old?.id).not.toBe("a");
+  });
+
+  it("keeps the notes the CLI could not open, with their ids", () => {
+    const current = [note("a"), note("b", { local: "dirty" })];
+    expect(mergeNotes([], current, 100, untouched, new Set(["a", "b"]))).toEqual(current);
+  });
+
   it("drops a saved note Proton no longer has", () => {
     expect(mergeNotes([], [note("a", { savedAt: 50 })], 100, untouched)).toEqual([]);
   });
@@ -85,6 +101,11 @@ describe("mergeNotes", () => {
 
   it("shows a trashed note that was put back somewhere else", () => {
     expect(mergeNotes([note("a")], [], 100, new Map([["a", 50]])).map((n) => n.id)).toEqual(["a"]);
+  });
+
+  it("remembers that a note is being made again", () => {
+    const remaking = { from: "a", title: "a", text: "", known: [] };
+    expect(mergeNotes([note("a")], [note("a", { remaking })], 100, untouched)[0]?.remaking).toEqual(remaking);
   });
 
   it("does not bring back a note trashed while reading", () => {

@@ -83,7 +83,7 @@ describe("snippetOf", () => {
 
 describe("findInNote", () => {
   it("gives every place with its line", () => {
-    expect(findInNote("egy alma\nkét alma volt", "alma")).toEqual([
+    expect(findInNote("egy alma\nkét alma volt", "alma", 200)).toEqual([
       { from: 4, to: 8, snippet: { before: "egy ", hit: "alma", after: "" } },
       { from: 13, to: 17, snippet: { before: "két ", hit: "alma", after: " volt" } },
     ]);

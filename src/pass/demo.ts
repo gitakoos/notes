@@ -1,7 +1,7 @@
 import type { ChatMessage } from "../assistant/question";
 import type { FileDrag, LockKind } from "./api";
 import { demoFile } from "./demo-files";
-import type { Account, Attachment, FieldKind, Folder, Note, Vault, VaultContent } from "./model";
+import type { Account, Attachment, ExtraField, FieldKind, Folder, Note, Vault, VaultContent } from "./model";
 
 /** Sample data for the page outside the app (the browser while developing), kept in memory like a vault; the app never shows it. */
 const vaults: Vault[] = [
@@ -140,6 +140,15 @@ export const demo = {
     const old = fields.find((field) => field.name === name);
     if (old) old.value = value;
     else fields.push({ name, kind, value });
+  },
+  remakeNote(shareId: string, itemId: string, field: ExtraField, to: ExtraField | null): string | null {
+    const old = find(shareId, itemId);
+    if (!old) return null;
+    const id = nextId();
+    files[id] = [...(files[itemId] ?? [])];
+    const at = old.fields.findIndex(({ name, kind, value }) => name === field.name && kind === field.kind && value === field.value);
+    (notes[shareId] ??= []).unshift({ ...old, id, itemId: id, fields: old.fields.flatMap((one, index) => (index !== at ? [one] : to ? [to] : [])), modified: stamp() });
+    return id;
   },
   picked: { id: -1, name: "scan0042.pdf", size: 184_320 },
   readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("lease")),
