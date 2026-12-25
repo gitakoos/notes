@@ -105,7 +105,7 @@ export class Sidebar implements NamingList {
     const note = content?.notes.find((n) => n.id === id);
     const row = this.tree.querySelector(`[data-id="${id}"]`);
     if (folder) renameRow(row, folder.name, TEXT.folderName, (name) => this.actions.renameFolder(id, name), this.redraw);
-    else if (note) renameRow(row, note.title, TEXT.noteTitle, (title) => this.actions.changeNote(id, { title }), this.redraw);
+    else if (note) renameRow(row, note.title, TEXT.noteTitle, (title) => this.actions.renameNote(id, title), this.redraw);
   }
 
   newFolder(target: string | null): void {

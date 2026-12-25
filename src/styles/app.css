@@ -857,7 +857,7 @@ kbd {
   margin-right: 0;
 }
 
-.picker-head .page-head .pill {
+.picker-head .page-head .pill:last-child {
   margin-right: calc(-1 * var(--space-3));
 }
 
@@ -1144,6 +1144,167 @@ kbd {
   width: var(--space-5);
   margin-left: calc(-1 * var(--space-5));
   color: var(--fg-dim);
+}
+
+/* The box of a task: a thin square, filled with a check when it is done */
+.md-box {
+  position: relative;
+  height: var(--box);
+  vertical-align: -0.125em;
+  cursor: pointer;
+}
+
+.md-box::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--box);
+  border-radius: var(--radius-mark);
+  box-shadow: inset 0 0 0 1.5px var(--fg-mute);
+}
+
+.md-box:hover::before {
+  box-shadow: inset 0 0 0 1.5px var(--fg);
+}
+
+.md-box.is-done::before {
+  background: var(--fg-dim);
+  box-shadow: none;
+}
+
+.md-box.is-done::after {
+  content: "";
+  position: absolute;
+  top: 18%;
+  left: calc(var(--box) * 0.36);
+  width: calc(var(--box) * 0.28);
+  height: calc(var(--box) * 0.52);
+  border: solid var(--surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.md-done {
+  color: var(--fg-mute);
+  text-decoration: line-through;
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-heading {
+  padding-top: var(--space-3);
+  font-weight: var(--weight-strong);
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-heading:first-child {
+  padding-top: 0;
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-h1 {
+  font-size: var(--text-part);
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-h2 {
+  font-size: var(--text-head);
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-rule {
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+
+.md-link {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.md-link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.md-link.is-missing,
+.md-lost {
+  color: var(--fg-mute);
+}
+
+/* A picture on a line of its own under what is written before it */
+.md-picture {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--space-1) 0;
+}
+
+.md-picture img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--picture);
+  border-radius: var(--radius-small);
+}
+
+.md-picture.skeleton {
+  width: 100%;
+  height: var(--picture-wait);
+}
+
+[contenteditable="false"] .md-picture {
+  cursor: zoom-in;
+}
+
+/* A table: every row is a line of the text, its cells stand beside each other */
+:is(.note-body, .ask-answer) .cm-editor .md-row {
+  display: flex;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-row.is-head {
+  border-bottom-color: var(--line);
+  font-weight: var(--weight-strong);
+}
+
+.md-cell {
+  flex: none;
+  min-width: var(--cell);
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+:is(.note-body, .ask-answer) .cm-editor .md-columns {
+  height: 0;
+  overflow: hidden;
+  line-height: 0;
+}
+
+.note-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: var(--space-5);
+}
+
+.note-links:empty {
+  display: none;
+}
+
+.note-links .field-name {
+  padding: var(--space-3) 0 var(--space-1);
+}
+
+.link-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--row);
+  color: var(--fg-dim);
+}
+
+.link-row:hover {
+  color: var(--fg);
+}
+
+.link-row .row-title {
+  flex: 0 1 auto;
+  max-width: none;
 }
 
 .note-extra {
@@ -2438,6 +2599,83 @@ textarea.field-input {
 
 .dialog-file .viewer > .hint {
   padding: var(--space-4);
+}
+
+.graph {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.graph:active {
+  cursor: grabbing;
+}
+
+.graph.is-over {
+  cursor: pointer;
+}
+
+.dialog .graph-hint {
+  position: absolute;
+  inset: auto 0 var(--space-5);
+  padding: 0 var(--space-5);
+  text-align: center;
+  pointer-events: none;
+}
+
+.dialog-versions {
+  background: var(--surface);
+}
+
+/* Which version is shown, and what can be done with it */
+.version-choice {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.version-choice:empty {
+  display: none;
+}
+
+.version-choice .pill {
+  margin-left: auto;
+  border-radius: var(--radius-pill);
+}
+
+.version-page {
+  width: min(var(--measure), 100%);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+.transfer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.transfer-bar {
+  position: relative;
+  height: var(--progress);
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+}
+
+.transfer-bar .progress {
+  inset: 0;
+}
+
+.transfer-failures {
+  display: grid;
+  gap: var(--space-1);
+  max-height: var(--picture-wait);
+  overflow: auto;
 }
 
 .viewer-loading {

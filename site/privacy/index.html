@@ -30,7 +30,7 @@
       <section aria-labelledby="summary">
         <h2 id="summary">Summary</h2>
         <ul>
-          <li>Your notes are in your Proton Pass account. The app reads and writes them through Proton's own command line tool, <code>pass-cli</code>, which encrypts them before they leave your device.</li>
+          <li>Your notes are in your Proton Pass account. The app reads and writes them through <code>pass-cli</code>, Proton's open source command line tool, with a few commands added by Notes. It encrypts them before they leave your device.</li>
           <li>You sign in on Proton's page in your browser. The app never sees your password.</li>
           <li>Notes has no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
           <li>The developer runs no server and gets none of your data.</li>
@@ -89,10 +89,10 @@
           <li>Your settings, such as the theme, the language and the order of the lists. Only these are not encrypted, and they say nothing of you or your notes.</li>
           <li>For each widget, the name and id of the vault and folder it writes to, encrypted. The names are also on your home screen.</li>
           <li>If you turn on the app lock on Linux, a value made from its password, encrypted. The password itself is not kept. Windows and Android check your PIN, face or fingerprint themselves and only tell the app whether it was right.</li>
-          <li>The Proton session, kept by <code>pass-cli</code>.</li>
-          <li>While a changed note or a field is saved on Windows or Linux, its text or value is on the command line of <code>pass-cli</code> for a moment. Other programs you run can see it then, on Linux also the other users of the computer.</li>
+          <li>The Proton session, encrypted, with its key in the Windows credential store, your Linux keyring or your phone's key store.</li>
         </ul>
         <p>Signing out saves what is waiting, then deletes the copy, the list, the last vaults, the Lumo key, the lock's password, the places of the widgets and the session.</p>
+        <p>The earlier versions of a note come from Proton when you open them and are not kept. If you export notes, the files you get are not encrypted; hidden values and one-time code secrets are left out.</p>
         <p>An attached file is on the disk only while it is downloaded or saved. On Android a file you choose is copied to the app's cache, and the copy is deleted at the next start at the latest. A hidden value you copy is taken off the clipboard after about a minute, unless you copied something else. Android does not tell an app in the background what is there, so on a phone that is cleared too.</p>
       </section>
 

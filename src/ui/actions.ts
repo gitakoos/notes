@@ -1,5 +1,5 @@
 import type { PickedFile } from "../pass/api";
-import type { Attachment, ExtraField, FieldKind, Note } from "../pass/model";
+import type { Attachment, ExtraField, History, Note, NoteVersion } from "../pass/model";
 import type { Language } from "../settings";
 
 /** What the window can ask for; `src/main.ts` does it. The ones that give a promise fail with a message for the screen. */
@@ -46,16 +46,36 @@ export interface Actions {
   setEditing(on: boolean): void;
   /** `before` is the text the change was made on, when a newer one may have arrived while it was typed. */
   changeNote(id: string, change: { title?: string; text?: string }, before?: string): void;
+  /** Gives a note another title, and the links to it too. */
+  renameNote(id: string, title: string): void;
+  /** Changes the links to a note that had another title. */
+  relink(id: string, old: string): void;
+  /** Opens the note a link of the open note means; one that is not there yet is started. */
+  openLink(target: string): void;
   moveNotes(ids: readonly string[], folderId: string | null): void;
   /** Moves notes to the trash; `lossy` when changes that cannot be saved may be lost. */
   trash(ids: readonly string[], lossy?: boolean): void;
-  setField(id: string, kind: FieldKind, name: string, value: string): Promise<void>;
-  /** Gives a field another name or value; null deletes it. */
-  changeField(id: string, field: ExtraField, to: ExtraField | null): Promise<void>;
+  /** Adds a field without `from`, deletes one without `to`, or gives it another name or value. */
+  changeField(id: string, from: ExtraField | null, to: ExtraField | null): Promise<void>;
   /** Asks for a file to attach; null when nothing was chosen. */
   pickFile(): Promise<PickedFile | null>;
   /** Attaches the file chosen last, under this name. */
   attach(id: string, fileId: number, name: string): Promise<void>;
+  /** Attaches pictures from the clipboard in the background; the names they get come at once. */
+  addPictures(id: string, pictures: readonly File[]): Promise<string[]>;
+  /** Deletes an attached file, for good. */
+  detach(id: string, file: Attachment): Promise<void>;
+  /** The older versions of a note. */
+  versions(id: string): Promise<History>;
+  openVersions(id: string): void;
+  /** Puts an older version in the place of what the note is now; that stays among the versions. */
+  restore(id: string, version: NoteVersion): void;
+  /** Shows the notes of the open vault and the links between them. */
+  openGraph(): void;
+  /** Takes the notes of a folder on this computer over into a vault. */
+  importNotes(): void;
+  /** Writes the notes of the open vault to a folder on this computer. */
+  exportNotes(): void;
   readFile(note: Note, file: Attachment): Promise<Uint8Array<ArrayBuffer>>;
   saveFile(note: Note, file: Attachment): void;
   /** Asks for a file from outside and shows it; nothing of it goes anywhere. */

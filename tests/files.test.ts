@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeText, isProtected, renamedFile, shownAs, stemLength } from "../src/pass/files";
+import { decodeText, fileIn, freeName, isProtected, pastedName, renamedFile, shownAs, stemLength } from "../src/pass/files";
 
 describe("shownAs", () => {
   it("knows a picture, a document and a text by the end of the name", () => {
@@ -72,5 +72,31 @@ describe("isProtected", () => {
 
   it("lets an open PDF be", () => {
     expect(isProtected(pdf("%PDF-1.7 trailer << /Root 1 0 R >>"))).toBe(false);
+  });
+});
+
+describe("the names of pasted pictures", () => {
+  it("are the time they were pasted", () => {
+    expect(pastedName("image/png", new Date(2026, 0, 5, 7, 8, 9))).toBe("2026-01-05 07.08.09.png");
+    expect(pastedName("text/html", new Date(2026, 0, 5))).toBeNull();
+  });
+
+  it("are each taken once", () => {
+    expect(freeName("a.png", [])).toBe("a.png");
+    expect(freeName("a.png", ["A.png", "a 2.png"])).toBe("a 3.png");
+  });
+
+  it("have no sign that ends a link", () => {
+    expect(freeName("a[1]|b.png", [])).toBe("a 1 b.png");
+  });
+});
+
+describe("fileIn", () => {
+  const files = [{ name: "Bed.png" }];
+
+  it("finds a file by its name or by a path that ends in it", () => {
+    expect(fileIn(files, "bed.png")).toBe(files[0]);
+    expect(fileIn(files, "images/Bed.png")).toBe(files[0]);
+    expect(fileIn(files, "ed.png")).toBeUndefined();
   });
 });

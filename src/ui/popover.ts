@@ -1,10 +1,9 @@
-import type { Format } from "../pass/markdown";
 import { ICONS } from "../icons";
 import { whenUnlocked } from "../lock";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { button, el, icon, iconButton } from "./dom";
-import { FORMATS } from "./formats";
+import { FORMATS, toolsFor, type Tool } from "./formats";
 
 export interface MenuItem {
   label: string;
@@ -181,7 +180,7 @@ export class ContextMenu {
 
 /** What the format bar does with the text it is shown for. */
 export interface TextTools {
-  apply(format: Format): void;
+  apply(format: Tool): void;
   copy(): void;
   /** Takes the last change back; null when there is none. */
   undo: (() => void) | null;
@@ -190,7 +189,7 @@ export interface TextTools {
 }
 
 /** The order of the marks on a phone, where the end of the bar is off the screen: what a list or a quick note needs comes first. */
-const PHONE_ORDER: readonly Format[] = ["list", "mark", "bold", "quote", "italic", "underline", "strike", "code", "codeblock"];
+const PHONE_ORDER: readonly Tool[] = ["task", "list", "mark", "bold", "heading", "link", "quote", "italic", "underline", "strike", "table", "code", "codeblock"];
 
 /** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while a note is written, with undo in the place of copy. */
 export class FormatBar {
@@ -205,7 +204,7 @@ export class FormatBar {
   constructor() {
     this.node.hidden = true;
     this.node.addEventListener("mousedown", (event) => event.preventDefault());
-    const marks = FORMATS.map(({ format, label, icon: glyph }) => {
+    const marks = (isPhone ? FORMATS : toolsFor(true)).map(({ format, label, icon: glyph }) => {
       const b = iconButton(label, glyph, () => {
         if (!isPhone) this.hide();
         this.tools?.apply(format);
@@ -218,7 +217,7 @@ export class FormatBar {
       document.body.append(this.node);
       return;
     }
-    for (const { format, b } of marks) this.node.append(...(format === "list" ? [el("span", "fmt-sep")] : []), b);
+    for (const { format, b } of marks) this.node.append(...(format === "heading" ? [el("span", "fmt-sep")] : []), b);
     this.node.append(
       el("span", "fmt-sep"),
       iconButton(TEXT.copy, ICONS.copy, () => {

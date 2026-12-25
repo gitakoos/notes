@@ -7,7 +7,7 @@ import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon } from "./dom";
 import { passwordLine } from "./password-line";
-import { signingOut, signOutText } from "./prompts";
+import { signingOut } from "./prompts";
 import { titlebar } from "./titlebar";
 
 /** The page over everything while the app is locked. It is a dialog, so nothing under it can be reached. */
@@ -79,6 +79,6 @@ export class LockPage {
         problem.textContent = message(error);
       });
     });
-    this.show([el("h1", "place-title", [TEXT.signOut]), el("p", "hint", [signOutText()]), problem, el("div", "dialog-actions", [button("pill", TEXT.cancel, () => this.draw()), signOut])]);
+    this.show([el("h1", "place-title", [TEXT.signOut]), el("p", "hint", [TEXT.signOutAsk]), problem, el("div", "dialog-actions", [button("pill", TEXT.cancel, () => this.draw()), signOut])]);
   }
 }

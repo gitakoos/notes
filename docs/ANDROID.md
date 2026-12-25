@@ -1,6 +1,6 @@
 # The Android app
 
-The same page and Rust host as on Windows, with the official `pass-cli` packed inside, because there is no `pass-cli` to install on a phone. Android 8 or newer, 64-bit.
+The same page and Rust host as on Windows, with the changed `pass-cli` of the app packed inside ([PASS-CLI.md](PASS-CLI.md)). Android 8 or newer, 64-bit.
 
 ## How it runs `pass-cli`
 
@@ -25,6 +25,8 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 - The app lock asks with Android's own page for the screen lock, which also takes a fingerprint or a face.
 - A model on the same device is not offered, only Lumo.
+- Notes cannot be imported or exported here: that needs a whole folder of files.
+- The table button opens a sheet with the rows and columns, because there is no right click.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
 - Notes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
 - The widget (`NoteWidget.kt`) only opens the app and says what for; it reads no notes. `WidgetSetupActivity.kt` answers the launcher when the widget's settings are opened, and the app then asks for the place.
@@ -34,8 +36,8 @@ The same page and Rust host as on Windows, with the official `pass-cli` packed i
 
 You need the Android SDK with NDK 28, a JDK 21, and the Rust target `aarch64-linux-android` (`x86_64-linux-android` for an emulator).
 
-1. Get [pass-cli](https://github.com/protonpass/pass-cli) 2.8.1 (commit `cf3395e8`). Its workspace names a member that is not in the repository, `pass-uniffi-bindgen`: take those lines out of `Cargo.toml`. Nothing else is changed.
-2. Build it with the NDK's clang for API 26: `cargo build --release --target aarch64-linux-android -p pass-cli`. It needs OpenSSL for the same target. The build makes its own where Perl and make work; on Windows a static OpenSSL 3.6 was built first and given with `OPENSSL_NO_VENDOR=1`, `OPENSSL_STATIC=1` and `OPENSSL_DIR`. Configure OpenSSL with `--prefix=/usr/local`, or the folder of the build gets into the program.
+1. Get the source of `pass-cli` and the changes to it, as [PASS-CLI.md](PASS-CLI.md) says.
+2. Build it with the NDK's clang for API 26: `cargo build --release --locked --target aarch64-linux-android -p pass-cli`. OpenSSL is needed for the same target. On Windows a static OpenSSL 3.6 was built first and given with `OPENSSL_NO_VENDOR=1`, `OPENSSL_STATIC=1` and `OPENSSL_DIR`. Configure OpenSSL with `--prefix=/usr/local`, or the folder of the build gets into the program.
 3. Copy it, stripped, to `src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libpasscli.so` (`x86_64/` for an emulator). It is not in the repository.
 4. For a signed APK put `keystore.properties` in `src-tauri/gen/android` with `storeFile`, `keyAlias` and `password`. An app can only be updated by an APK signed with the same key.
 5. After a new version of `pass-cli` run `npm run licences -- <folder of its source>`, so that the list in the settings has its parts too.

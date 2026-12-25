@@ -1,6 +1,6 @@
 # The Windows app
 
-`npm run tauri build -- --no-bundle` makes one file, `src-tauri\target\release\notes.exe`. It runs from any folder and needs `pass-cli` on the computer.
+`npm run tauri build -- --no-bundle` makes one file, `src-tauri\target\release\notes.exe`. It looks for `pass-cli\notes-pass.exe` beside it.
 
 ## The installer
 
@@ -10,14 +10,15 @@ Its window is `src-tauri\installer\pages.nsh`, with a file of texts for each lan
 
 It puts `pass-cli` beside the app. These files are not in the repository, so put them in `src-tauri\pass-cli` first:
 
-1. `pass-cli.exe` and `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.1/pass-cli-windows-x86_64.zip) of version 2.8.1, SHA-256 `69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67`. The exe is signed by Proton AG.
-2. `vcruntime140.dll` from `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools: `pass-cli.exe` needs it, and a new Windows does not have it.
-3. `LICENSE.txt`, a copy of `LICENSE`: `pass-cli` is under the GPL-3.0 too, with its source at [protonpass/pass-cli](https://github.com/protonpass/pass-cli).
+1. `notes-pass.exe`, the `pass-cli.exe` built as [PASS-CLI.md](PASS-CLI.md) says, against the OpenSSL library in the next line.
+2. `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.1/pass-cli-windows-x86_64.zip) of version 2.8.1, SHA-256 `69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67`. It is signed by Proton AG.
+3. `vcruntime140.dll` from `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools: `notes-pass.exe` needs it, and a new Windows does not have it.
+4. `LICENSE.txt`, a copy of `LICENSE`: `pass-cli` is under the GPL-3.0 too.
 
-`npm run installer` first checks the SHA-256 of the three programs (`scripts/check-cli.ts`) and stops at another one. With a new `pass-cli` change them there.
+`npm run installer` first checks the SHA-256 of the three programs (`scripts/check-cli.ts`) and stops at another one. After a new build of `notes-pass.exe` change its sum there.
 
 For a release set `RUSTFLAGS` with `--remap-path-prefix` for `CARGO_HOME` and `RUSTUP_HOME`, so that no local path gets into the exe.
 
-## Which `pass-cli` runs
+## Your own `pass-cli`
 
-`PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then the one of the installer, then the PATH. All of them use the same session in `%APPDATA%\proton-pass-cli`, so signing out in Notes signs out the command line too.
+Notes does not use one that is installed on the computer, because that one does not know the `note` commands. The two are apart: the session of Notes is in `%LOCALAPPDATA%\eu.akoos.notes\session`, its key in the Windows credential store under `eu.akoos.notes`. Signing out in Notes leaves your `pass-cli` signed in.

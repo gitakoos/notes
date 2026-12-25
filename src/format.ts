@@ -34,7 +34,7 @@ export function counted(count: number, one: string, more: string, plural = plura
 export const inSentence = (words: string): string => (LOCALE === "de-DE" ? words : words.toLocaleLowerCase(LOCALE));
 
 /** A date from the CLI, "2026-12-08 09:30:00" or ISO; null when it cannot be read. */
-function readDate(value: string): Date | null {
+export function readDate(value: string): Date | null {
   const date = new Date(value.includes("T") ? value : value.replace(" ", "T"));
   return Number.isNaN(date.getTime()) ? null : date;
 }

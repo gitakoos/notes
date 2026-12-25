@@ -59,3 +59,32 @@ export function decodeText(bytes: Uint8Array): string {
     return new TextDecoder("windows-1250").decode(bytes);
   }
 }
+
+export const isPicture = (name: string): boolean => shownAs(name)?.kind === "image";
+
+/** The last part of a path in a link. */
+const lastPart = (path: string): string => path.split(/[\\/]/).at(-1)!;
+
+/** The file of a note that a mark in its text means, with or without the folders another app wrote before its name. */
+export function fileIn<T extends { name: string }>(files: readonly T[], target: string): T | undefined {
+  const same = (name: string) => (file: T): boolean => file.name.normalize("NFC").toLowerCase() === name.normalize("NFC").toLowerCase();
+  return files.find(same(target)) ?? files.find(same(lastPart(target)));
+}
+
+/** A name no other file has: "plan.png", then "plan 2.png". It has nothing in it that a mark in a text cannot have. */
+export function freeName(wanted: string, taken: readonly string[]): string {
+  const { stem, extension } = splitName(wanted.replace(/[[\]|#^\\/]+/g, " ").replace(/\s+/g, " ").trim() || "file");
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let name = stem + extension;
+  for (let count = 2; used.has(name.toLowerCase()); count++) name = `${stem} ${count}${extension}`;
+  return name;
+}
+
+const PASTED: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/bmp": "bmp", "image/avif": "avif", "image/svg+xml": "svg" };
+
+/** The name of a picture from the clipboard, from the time it was pasted; null when it is no picture the app can show. */
+export function pastedName(mime: string, now: Date): string | null {
+  const two = (value: number): string => String(value).padStart(2, "0");
+  const extension = PASTED[mime];
+  return extension ? `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.${extension}` : null;
+}

@@ -25,10 +25,7 @@ export function signingOut(actions: Actions): () => Promise<void> {
     });
 }
 
-/** On Windows the CLI has one session for everybody who runs it. */
-export const signOutText = (): string => (/Windows/.test(navigator.userAgent) ? `${TEXT.signOutAsk} ${TEXT.signOutCli}` : TEXT.signOutAsk);
-
-export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: signOutText(), action: TEXT.signOut, isDanger: true, run: signingOut(actions) });
+export const askSignOut = (actions: Actions): void => ask({ title: TEXT.signOut, text: TEXT.signOutAsk, action: TEXT.signOut, isDanger: true, run: signingOut(actions) });
 
 /** Whether trashing the note loses it: Proton does not have it yet. */
 export const isLostByTrash = (note: Note): boolean => !note.itemId && Boolean(note.title.trim() || note.text.trim());
@@ -82,6 +79,7 @@ export const noteItems = (actions: Actions, note: Note, content: VaultContent, m
   { label: TEXT.rename, icon: ICONS.rename, run: rename },
   ...(content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(noteChoices(actions, [note.id], content, note.folderId)) }] : []),
   { label: TEXT.copyText, icon: ICONS.copy, run: () => actions.copy(note.text) },
+  ...(note.itemId ? [{ label: TEXT.versions, icon: ICONS.versions, run: () => actions.openVersions(note.id) }] : []),
   { label: TEXT.trash, icon: ICONS.trash, run: () => trashNote(actions, note), divider: true },
 ];
 

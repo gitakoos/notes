@@ -398,6 +398,8 @@ Var H
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; The first builds had Proton's own there
+  Delete "$INSTDIR\pass-cli\pass-cli.exe"
   ; A silent installation does not keep it, and the uninstaller would then ask for a language
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   ${If} $WantsShortcut = 1

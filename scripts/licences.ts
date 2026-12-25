@@ -100,9 +100,9 @@ function addCrates(system: string, project = "src-tauri", within?: string): void
   walk(root);
 }
 
-/** Only the one for Android is built for this app, the others are Proton's own files. */
+/** The parts of `pass-cli` on every system the app has it for. */
 function addPassCli(source: string | undefined): void {
-  if (source) return addCrates("aarch64-linux-android", source, "pass-cli");
+  if (source) return SYSTEMS.forEach((system) => addCrates(system, source, "pass-cli"));
   const old = JSON.parse(readFileSync("src/licences.json", "utf8")) as Licences;
   for (const { name, version, licence, texts: places, within } of old.parts) if (within) add(name, version, licence, places.map((at) => old.texts[at]!), "", within);
 }

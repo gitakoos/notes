@@ -1,7 +1,7 @@
 import type { ChatMessage } from "../assistant/question";
-import type { FileDrag, LockKind } from "./api";
-import { demoFile } from "./demo-files";
-import type { Account, Attachment, ExtraField, FieldKind, Folder, Note, Vault, VaultContent } from "./model";
+import type { FileDrag, ImportedNote, LockKind, PickedFolder } from "./api";
+import { demoFile, keepDemoFile } from "./demo-files";
+import type { Account, Attachment, ExtraField, Folder, History, Note, PastVersion, Vault, VaultContent } from "./model";
 
 /** Sample data for the page outside the app (the browser while developing), kept in memory like a vault; the app never shows it. */
 const vaults: Vault[] = [
@@ -50,10 +50,10 @@ const notes: Record<string, Note[]> = {
       ],
       hasFiles: true,
     }),
-    note("demo-home", "h2", "f-flat", "Lease", "Rent is due on the ==5th==.\n\n> Notice period: 60 days, in writing.\n\nThe signed copy and the floor plan are attached.", "2026-12-14 09:30:00", { hasFiles: true, fields: [{ name: "Door code", kind: "hidden", value: "4471#" }] }),
-    note("demo-home", "h3", "f-renovation", "Paint colours", "- living room: warm white\n- study: sage\n- hall: *still open*", "2026-12-10 20:15:00"),
-    note("demo-home", "h4", null, "Shopping list", "- light bulbs (E27)\n- dishwasher salt\n- ~~batteries~~", "2026-12-20 08:00:00"),
-    note("demo-home", "h5", null, "2026-12-22", "Call the plumber about the kitchen tap.\nParcel arrives between 14 and 16.", "2026-12-22 07:40:00"),
+    note("demo-home", "h2", "f-flat", "Lease", "Rent is due on the ==5th==.\n\n> Notice period: 60 days, in writing.\n\nThe signed copy and the floor plan are attached. The router stays, see [[Wi-Fi and router]].", "2026-12-14 09:30:00", { hasFiles: true, fields: [{ name: "Door code", kind: "hidden", value: "4471#" }] }),
+    note("demo-home", "h3", "f-renovation", "Paint colours", "## Rooms\n\n| Room | Colour | Litres |\n| --- | --- | --- |\n| Living room | warm white | 10 |\n| Study | ==sage== | 5 |\n| Hall | *still open* |  |\n\n## To do\n\n- [x] order the samples\n- [ ] ask the landlord, see [[Lease]]\n- [ ] buy tape and rollers\n\n![[Floor plan.svg|480]]", "2026-12-10 20:15:00", { hasFiles: true }),
+    note("demo-home", "h4", null, "Shopping list", "- [ ] light bulbs (E27)\n- [ ] dishwasher salt\n- [ ] rollers for the [[Paint colours]]\n- [x] batteries", "2026-12-20 08:00:00"),
+    note("demo-home", "h5", null, "2026-12-22", "Call the plumber about the kitchen tap, the number is in [[Lease]].\nParcel arrives between 14 and 16.", "2026-12-22 07:40:00"),
   ],
   "demo-personal": [
     note("demo-personal", "p1", null, "Books to read", "- The Left Hand of Darkness\n- Piranesi\n- A Psalm for the Wild-Built", "2026-12-18 21:10:00"),
@@ -65,8 +65,19 @@ const notes: Record<string, Note[]> = {
   ],
   "demo-travel": [note("demo-travel", "t1", "f-lisbon", "Packing", "- passport\n- charger\n- rain jacket", "2026-12-16 17:25:00"), note("demo-travel", "t2", "f-lisbon", "Places", "Tram 28 early in the morning.", "2026-12-15 11:45:00")],
   "demo-work": [
-    note("demo-work", "w1", "f-servers", "Deploy checklist", "1. tag the release\n2. back up the database\n3. watch the logs for ten minutes\n\n```\nsystemctl status app\n```", "2026-12-19 15:30:00"),
+    note("demo-work", "w1", "f-servers", "Deploy checklist", "- [x] tag the release\n- [ ] back up the database\n- [ ] watch the logs for ten minutes\n\n```\nsystemctl status app\n```", "2026-12-19 15:30:00"),
     note("demo-work", "w2", "f-meetings", "Monday sync", "Decision: ==ship on Thursday==.", "2026-12-21 10:00:00"),
+  ],
+};
+
+const at = (day: number, hour: number): number => Date.UTC(2026, 11, day, hour) / 1000;
+
+/** The older versions of the sample notes, the newest first. */
+const past: Record<string, PastVersion[]> = {
+  h2: [
+    { revision: 3, time: at(14, 9), title: "Lease", text: notes["demo-home"]!.find(({ id }) => id === "h2")!.text },
+    { revision: 2, time: at(6, 18), title: "Lease", text: "Rent is due on the 5th.\n\n> Notice period: 30 days, in writing." },
+    { revision: 1, time: at(2, 20), title: "Flat papers", text: "Ask the landlord for the signed copy." },
   ],
 };
 
@@ -74,6 +85,7 @@ const file = (id: string, name: string, mime: string, size: number): Attachment 
 
 const files: Record<string, Attachment[]> = {
   h1: [file("router", "router-config.txt", "text/plain", 4_120)],
+  h3: [file("plan3", "Floor plan.svg", "image/svg+xml", 184_320)],
   h2: [file("lease", "Lease 2026.pdf", "application/pdf", 2_411_008), file("plan", "Floor plan.svg", "image/svg+xml", 184_320)],
 };
 
@@ -127,7 +139,11 @@ export const demo = {
     return id;
   },
   updateNote(shareId: string, itemId: string, title: string, text: string): void {
-    Object.assign(find(shareId, itemId) ?? {}, { title, text, modified: stamp() });
+    const found = find(shareId, itemId);
+    if (!found) return;
+    const versions = (past[itemId] ??= []);
+    versions.unshift({ revision: versions.length + 1, time: Math.floor(Date.now() / 1000), title, text });
+    Object.assign(found, { title, text, modified: stamp() });
   },
   trashNote(shareId: string, itemId: string): void {
     notes[shareId] = (notes[shareId] ?? []).filter((n) => n.id !== itemId);
@@ -135,20 +151,54 @@ export const demo = {
   moveNote(shareId: string, itemId: string, folderId: string | null): void {
     Object.assign(find(shareId, itemId) ?? {}, { folderId });
   },
-  setField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): void {
-    const fields = find(shareId, itemId)?.fields ?? [];
-    const old = fields.find((field) => field.name === name);
-    if (old) old.value = value;
-    else fields.push({ name, kind, value });
+  changeField(shareId: string, itemId: string, from: ExtraField | null, to: ExtraField | null): void {
+    const found = find(shareId, itemId);
+    if (!found) return;
+    const at = found.fields.findIndex(({ name, kind, value }) => name === from?.name && kind === from.kind && value === from.value);
+    if (!from) found.fields = [...found.fields, ...(to ? [to] : [])];
+    else if (at < 0) throw new Error("the field is not there any more");
+    else found.fields = found.fields.flatMap((one, index) => (index !== at ? [one] : to ? [to] : []));
+    found.modified = stamp();
   },
-  remakeNote(shareId: string, itemId: string, field: ExtraField, to: ExtraField | null): string | null {
-    const old = find(shareId, itemId);
-    if (!old) return null;
-    const id = nextId();
-    files[id] = [...(files[itemId] ?? [])];
-    const at = old.fields.findIndex(({ name, kind, value }) => name === field.name && kind === field.kind && value === field.value);
-    (notes[shareId] ??= []).unshift({ ...old, id, itemId: id, fields: old.fields.flatMap((one, index) => (index !== at ? [one] : to ? [to] : [])), modified: stamp() });
-    return id;
+  history: (_shareId: string, itemId: string): History => ({ versions: [...(past[itemId] ?? [])], unopened: 0 }),
+  importNotes(shareId: string, imported: readonly ImportedNote[]): string[] {
+    return imported.map(({ title, note: text, folderId, created, modified }) => {
+      const id = nextId();
+      const at = (seconds: number | null): string => (seconds ? new Date(seconds * 1000).toISOString().slice(0, 19).replace("T", " ") : stamp());
+      (notes[shareId] ??= []).unshift(note(shareId, id, folderId, title, text, at(modified), { created: at(created) }));
+      return id;
+    });
+  },
+  detach(shareId: string, itemId: string, attachmentId: string): void {
+    files[itemId] = (files[itemId] ?? []).filter((one) => one.id !== attachmentId);
+    Object.assign(find(shareId, itemId) ?? {}, { hasFiles: files[itemId].length > 0 });
+  },
+  /** A small folder as another notes app keeps it. */
+  folder(): PickedFolder {
+    const seconds = Date.UTC(2025, 4, 2) / 1000;
+    const texts: Record<string, string> = {
+      "Garden/Tomatoes.md": "# Tomatoes\n\nSee [[Watering]] and ![[Garden/bed.svg]]\n\n- [x] seeds\n- [ ] stakes",
+      "Garden/Watering.md": "---\ntags: [garden]\n---\nEvery second day. Back to [Tomatoes](Tomatoes.md).",
+      "Garden/bed.svg": new TextDecoder().decode(demoFile("plan")),
+      "Welcome.md": "Start with [[Tomatoes]].",
+    };
+    const files = Object.entries(texts).map(([place, text]) => {
+      const file = new File([text], place.split("/").at(-1)!);
+      return { id: dropped.push(file) - 1, place, size: file.size, created: seconds, modified: seconds };
+    });
+    return { name: "Garden vault", files };
+  },
+  keepPasted: (bytes: Uint8Array<ArrayBuffer>): number => dropped.push(new File([bytes], "pasted.png")) - 1,
+  exports: {
+    written: new Map<string, string>(),
+    open(name: string): number {
+      this.written.clear();
+      this.written.set(name, "");
+      return 0;
+    },
+    note(names: readonly string[], text: string): void {
+      this.written.set(names.join("/"), text);
+    },
   },
   picked: { id: -1, name: "scan0042.pdf", size: 184_320 },
   readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("lease")),
@@ -177,8 +227,10 @@ export const demo = {
     },
   },
   read: demoFile,
-  attach(shareId: string, itemId: string, name: string): void {
-    (files[itemId] ??= []).push({ id: nextId(), name, mime: "", size: 184_320 });
+  async attach(shareId: string, itemId: string, fileId: number, name: string): Promise<void> {
+    const id = nextId();
+    if (dropped[fileId]) keepDemoFile(id, new Uint8Array(await dropped[fileId].arrayBuffer()));
+    files[itemId] = [...(files[itemId] ?? []), { id, name, mime: "", size: dropped[fileId]?.size ?? 184_320 }];
     Object.assign(find(shareId, itemId) ?? {}, { hasFiles: true });
   },
 };

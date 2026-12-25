@@ -4,12 +4,14 @@ import { ICONS } from "../icons";
 import { askLabel, isReady, shortName, writeHereLabel } from "../assistant/ask";
 import { HERE } from "../assistant/question";
 import { readClipboard } from "../pass/api";
-import { stemLength } from "../pass/files";
+import { fileIn, isPicture, stemLength } from "../pass/files";
+import { NoteIndex } from "../pass/links";
 import type { PickedFile } from "../pass/api";
-import type { Format } from "../pass/markdown";
-import type { ExtraField, Note } from "../pass/model";
+import type { Attachment, ExtraField, Note } from "../pass/model";
 import { findRanges, type Range } from "../pass/search";
+import { columnRight, dropColumn, dropRow, rowBelow } from "../pass/table";
 import { isPhone } from "../phone";
+import { openPictures, pictureOf, whenPictured } from "../pictures";
 import type { Files } from "../state";
 import { settings } from "../settings";
 import { TEXT } from "../text";
@@ -20,9 +22,10 @@ import { Editor, type Picked } from "./editor";
 import { addItems, changeForm, fieldForm, fileForm } from "./field-form";
 import { fieldCard, filesCard } from "./fields";
 import { openFile } from "./viewer";
+import { ask } from "./dialog";
 import { takeFiles } from "./file-drop";
 import type { Searched } from "./find-bar";
-import { formatItems } from "./formats";
+import { formatItems, type Tool } from "./formats";
 import type { ContextMenu, FormatBar, MenuItem } from "./popover";
 
 /** What is typed is taken over (not yet saved) this long after the last key. */
@@ -38,6 +41,8 @@ export class NoteView implements Searched {
   /** When the note was changed last, under the title on a phone. */
   private readonly moment = el("p", "note-moment");
   private readonly extra = el("div", "note-extra");
+  /** The notes with a link to this one. */
+  private readonly linked = el("section", "note-links");
   private typing: ReturnType<typeof setTimeout> | undefined;
   /** The title and the text in the fields as last agreed with the state: only what differs from them was typed. */
   private agreedTitle: string;
@@ -45,11 +50,16 @@ export class NoteView implements Searched {
   private pill: AskPill | null = null;
   private files: Files | undefined;
   private shown: { fields: string; files: Files | undefined } | null = null;
+  private index = new NoteIndex([]);
+  /** The title links to this note have, until they are changed with it. */
+  private linkedTitle: string;
 
   constructor(
     private note: Note,
     files: Files | undefined,
     isEditing: boolean,
+    /** The notes of its vault. */
+    private notes: readonly Note[],
     private readonly actions: Actions,
     private readonly menu: ContextMenu,
     private readonly bar: FormatBar,
@@ -57,6 +67,11 @@ export class NoteView implements Searched {
   ) {
     this.agreedTitle = this.title.value = note.title;
     this.agreedText = note.text;
+    this.linkedTitle = note.title;
+    this.files = files;
+    this.index = new NoteIndex(notes);
+    openPictures(note.id);
+    whenPictured(() => this.editor.drawAgain());
     this.editor = new Editor(note.text, {
       changed: () => this.takeOverSoon(),
       edit: () => actions.setEditing(true),
@@ -64,6 +79,18 @@ export class NoteView implements Searched {
       selected: (x, y) => this.showBar(x, y),
       unselected: () => bar.hide(),
       call: (at) => this.openPill(at, CALL),
+      pasted: (pictures) => void actions.addPictures(this.note.id, pictures).then((names) => this.showInText(names)),
+      titles: () => this.notes.filter(({ id }) => id !== this.note.id).map(({ title }) => title),
+    }, {
+      hasNote: (target) => target.startsWith("#") || this.index.find(target, this.note.folderId) !== undefined,
+      openNote: (target) => (target.startsWith("#") ? this.showHeading(target.slice(1)) : actions.openLink(target)),
+      picture: (name) => pictureOf(this.note, this.files, name),
+      hasFile: (name) => (Array.isArray(this.files) ? fileIn(this.files, name) !== undefined : this.note.hasFiles),
+      openFile: (name) => {
+        const file = Array.isArray(this.files) && fileIn(this.files, name);
+        if (file) this.openFile(file);
+      },
+      copyAddress: (address) => actions.copy(address),
     });
     this.listenTitle();
     const body = el("div", "note-body", [this.editor.view.dom]);
@@ -98,13 +125,14 @@ export class NoteView implements Searched {
         addItems((kind) => openForm(fieldForm(this.actions, this.note, kind, closeForm)), askFile),
       ),
     );
-    this.node = el("article", "note-view", [this.title, isPhone && this.moment, body, this.extra, form, add]);
+    this.node = el("article", "note-view", [this.title, isPhone && this.moment, body, this.extra, form, add, this.linked]);
     takeFiles(this.node, (files) => void this.attachAll(files));
     this.listenEmptySpace(body);
-    this.update(note, files, isEditing);
+    this.update(note, files, isEditing, notes);
+    this.drawLinked();
   }
 
-  update(note: Note, files: Files | undefined, isEditing: boolean): void {
+  update(note: Note, files: Files | undefined, isEditing: boolean, notes: readonly Note[]): void {
     this.note = note;
     this.title.readOnly = !isEditing;
     this.editor.setEditing(isEditing);
@@ -113,6 +141,14 @@ export class NoteView implements Searched {
       this.agreedText = note.text;
       this.editor.setText(note.text);
     }
+    const isOther = notes !== this.notes || files !== this.files;
+    if (notes !== this.notes) {
+      this.notes = notes;
+      this.index = new NoteIndex(notes);
+      this.drawLinked();
+    }
+    this.files = files;
+    if (isOther) this.editor.drawAgain();
     this.moment.textContent = note.local === "draft" ? "" : `${TEXT.changed} ${formatMoment(note.modified)}`;
     this.pill?.update();
     this.drawExtra(files);
@@ -166,6 +202,60 @@ export class NoteView implements Searched {
   leave(): void {
     this.bar.hide();
     this.pill?.stop();
+    queueMicrotask(() => this.relink()); // (it changes other notes, and this one is left while the window is drawn)
+  }
+
+  destroy(): void {
+    clearTimeout(this.typing);
+    this.editor.view.destroy();
+  }
+
+  showHeading(words: string): void {
+    this.editor.showHeading(words);
+  }
+
+  /** The links to this note follow its new title, once it is finished. */
+  relink(): void {
+    const { id } = this.note;
+    const title = this.agreedTitle.trim();
+    const old = this.linkedTitle;
+    this.linkedTitle = title;
+    if (old && title && old !== title) this.actions.relink(id, old);
+  }
+
+  /** Shows pictures of the note in its text. */
+  private showInText(names: readonly string[]): void {
+    if (!names.length || !this.node.isConnected) return;
+    this.editor.insertLine(names.map((name) => `![[${name}]]`).join("\n"));
+    this.takeOver();
+  }
+
+  private openFile(file: Attachment): void {
+    openFile(this.menu, this.actions, {
+      name: file.name,
+      size: file.size,
+      read: () => this.actions.readFile(this.note, file),
+      items: (close) => [
+        { label: TEXT.saveAs, icon: ICONS.download, run: () => this.actions.saveFile(this.note, file) },
+        ...this.fileItems(file, close),
+      ],
+    });
+  }
+
+  /** What can be done with an attached file besides saving it. */
+  private fileItems(file: Attachment, close: () => void = () => undefined): MenuItem[] {
+    const run = (): Promise<void> => this.actions.detach(this.note.id, file).then(close);
+    return [
+      ...(isPicture(file.name) ? [{ label: TEXT.showInText, icon: ICONS.picture, run: () => (close(), this.showInText([file.name])) }] : []),
+      { label: TEXT.trash, icon: ICONS.trash, divider: true, run: () => ask({ title: `${TEXT.trash}: ${file.name}`, text: TEXT.dropFileAsk, action: TEXT.trash, isDanger: true, run }) },
+    ];
+  }
+
+  /** The list of the notes with a link here. */
+  private drawLinked(): void {
+    const from = this.index.linkingTo(this.note);
+    const row = (note: Note): HTMLElement => button("link-row", [icon(ICONS.note), el("span", "row-title", [note.title || TEXT.untitled])], () => this.actions.openNote(note.id));
+    this.linked.replaceChildren(...(from.length ? [el("h2", "field-name", [TEXT.linkedFrom]), ...from.map(row)] : []));
   }
 
   /** Hands over what is typed but not taken over yet. */
@@ -223,7 +313,9 @@ export class NoteView implements Searched {
   /** Attaches files one after the other; what goes wrong with one is shown and the rest still go. */
   private async attachAll(files: readonly PickedFile[]): Promise<void> {
     const { id } = this.note;
-    for (const file of files) await this.actions.attach(id, file.id, file.name).catch(() => undefined);
+    const names: string[] = [];
+    for (const file of files) await this.actions.attach(id, file.id, file.name).then(() => names.push(file.name), () => undefined);
+    if (this.note.id === id) this.showInText(names.filter(isPicture));
   }
 
   private takeOverSoon(): void {
@@ -256,7 +348,8 @@ export class NoteView implements Searched {
     title.addEventListener("input", () => this.takeOverSoon());
     title.addEventListener("blur", () => {
       this.takeOver();
-      title.value = this.agreedTitle = this.note.title;
+      title.value = this.agreedTitle = this.agreedTitle.trim();
+      this.relink();
     });
     title.addEventListener("dblclick", () => {
       if (title.readOnly) this.actions.setEditing(true);
@@ -269,7 +362,8 @@ export class NoteView implements Searched {
     });
   }
 
-  private readonly format = (format: Format): void => {
+  private readonly format = (format: Tool): void => {
+    if (isPhone && format === "table" && this.editor.isInTable) return this.menu.show(0, 0, this.tableItems());
     this.editor.format(format);
     this.takeOver();
   };
@@ -297,9 +391,21 @@ export class NoteView implements Searched {
       if (picked) items.push({ label: askLabel(), icon: ICONS.ask, keys: "Ctrl+J", run: this.askAbout, divider: true });
       else if (isEditing && !this.pill) items.push({ label: writeHereLabel(), icon: ICONS.ask, keys: CALL, run: () => (isReady() ? this.openPill(editor.cursor) : notify("error", TEXT.noKey)), divider: true });
     }
-    if (picked) items.push(...formatItems(this.format));
-    else items.push({ label: TEXT.copyAll, icon: ICONS.copy, run: () => actions.copy(note.text), divider: true });
+    if (isEditing && editor.isInTable && !picked) items.push(...this.tableItems());
+    if (picked || isEditing) items.push(...formatItems(this.format, picked !== ""));
+    if (picked) return items;
+    items.push({ label: TEXT.copyAll, icon: ICONS.copy, run: () => actions.copy(note.text), divider: true });
     return items;
+  }
+
+  private tableItems(): MenuItem[] {
+    const { editor } = this;
+    return [
+      { label: TEXT.addRow, icon: ICONS.add, divider: !isPhone, run: () => editor.changeTable((_, place) => rowBelow(place)) },
+      { label: TEXT.addColumn, icon: ICONS.add, run: () => editor.changeTable(columnRight) },
+      { label: TEXT.dropRow, icon: ICONS.trash, run: () => editor.changeTable((_, place) => dropRow(place)) },
+      { label: TEXT.dropColumn, icon: ICONS.trash, run: () => editor.changeTable(dropColumn) },
+    ];
   }
 
   private fieldCard(field: ExtraField): HTMLElement {
@@ -321,6 +427,6 @@ export class NoteView implements Searched {
     const fields = JSON.stringify([this.note.fields, this.note.hasFiles, this.note.itemId]);
     if (this.shown?.fields === fields && this.shown.files === files) return;
     this.shown = { fields, files };
-    this.extra.replaceChildren(...this.note.fields.map((field) => this.fieldCard(field)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions, (file) => openFile(this.menu, this.actions, file))] : []));
+    this.extra.replaceChildren(...this.note.fields.map((field) => this.fieldCard(field)), ...(this.note.hasFiles ? [filesCard(this.note, files, this.actions, this.menu, (file) => this.openFile(file), (file) => this.fileItems(file))] : []));
   }
 }

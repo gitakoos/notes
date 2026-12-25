@@ -4,7 +4,7 @@ import { version } from "../../package.json";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import { demo } from "./demo";
-import { parseAccount, parseAttachments, parseCreatedId, parseNote, parseReading, parseVaults, unopenedIn, type Account, type Attachment, type ExtraField, type FieldKind, type Note, type Vault, type VaultReading } from "./model";
+import { parseAccount, parseAttachments, parseCreatedId, parseHistory, parseImported, parseNote, parseReading, parseVaults, unopenedIn, type Account, type Attachment, type ExtraField, type History, type Note, type Vault, type VaultReading } from "./model";
 
 interface CliResult {
   ok: boolean;
@@ -19,7 +19,7 @@ export class OfflineError extends Error {}
 export class SignedOutError extends Error {}
 
 const OFFLINE = /error sending request|failed to connect|dns|timed? ?out|connection (?:closed|refused|reset)|network/i;
-const SIGNED_OUT = /requires an authenticated client|session has been invalidated/i;
+const SIGNED_OUT = /requires an authenticated client|session has been invalidated|local encryption key not found/i;
 const ANSI = /\u001b\[[0-9;]*m/g;
 
 /** The CLI's complaint as an error with one line for the screen (it prints no note texts there); its `cause` has all of it. */
@@ -126,15 +126,33 @@ export async function moveNote(shareId: string, itemId: string, folderId: string
   else demo.moveNote(shareId, itemId, folderId);
 }
 
-/** Adds an extra field, or changes the value of the one with this name. */
-export async function setField(shareId: string, itemId: string, kind: FieldKind, name: string, value: string): Promise<void> {
-  if (inApp()) await run("pass_set_field", { shareId, itemId, kind, name, value });
-  else demo.setField(shareId, itemId, kind, name, value);
+/** Adds a field without `from`, deletes one without `to`, or puts `to` in the place of `from`. The rest of the note stays, with its files and versions. */
+export async function changeField(shareId: string, itemId: string, from: ExtraField | null, to: ExtraField | null): Promise<void> {
+  if (inApp()) await run("pass_change_field", { shareId, itemId, from, to }).catch(orFailure);
+  else demo.changeField(shareId, itemId, from, to);
 }
 
-/** Makes a note again with one field changed, or left out without `to`; gives the id of the new one. The old one stays. */
-export async function remakeNote(shareId: string, itemId: string, field: ExtraField, to: ExtraField | null): Promise<string | null> {
-  return inApp() ? parseCreatedId(await run("pass_remake_note", { shareId, itemId, field, to }).catch(orFailure)) : demo.remakeNote(shareId, itemId, field, to);
+/** The older versions of a note, the newest first. */
+export const noteHistory = async (shareId: string, itemId: string): Promise<History> => (inApp() ? parseHistory(await run("pass_note_history", { shareId, itemId })) : demo.history(shareId, itemId));
+
+/** A note that comes from a file, with the dates it had (Unix seconds). */
+export interface ImportedNote {
+  title: string;
+  note: string;
+  folderId: string | null;
+  created: number | null;
+  modified: number | null;
+}
+
+/** Makes many notes with one call; the ids come in the order of the notes. */
+export async function importNotes(shareId: string, notes: readonly ImportedNote[]): Promise<string[]> {
+  return inApp() ? parseImported(await run("pass_import_notes", { shareId, notes }).catch(orFailure), notes.length) : demo.importNotes(shareId, notes);
+}
+
+/** Takes an attached file off a note, for good. */
+export async function detachFile(shareId: string, itemId: string, attachmentId: string): Promise<void> {
+  if (inApp()) await run("pass_detach", { shareId, itemId, attachmentId });
+  else demo.detach(shareId, itemId, attachmentId);
 }
 
 /** One note as Proton has it now; null when it is in the trash. */
@@ -163,10 +181,39 @@ export const pickFile = async (): Promise<PickedFile | null> => (inApp() ? invok
 /** Attaches a chosen file under a name of its own. */
 export async function attachFile(shareId: string, itemId: string, fileId: number, name: string): Promise<void> {
   if (inApp()) await run("pass_attach", { shareId, itemId, fileId, name });
-  else demo.attach(shareId, itemId, name);
+  else await demo.attach(shareId, itemId, fileId, name);
 }
 
-/** The bytes of a file the user chose or dropped, for a question. */
+/** A file in a folder the user chose. */
+export interface FolderFile {
+  id: number;
+  /** Its place in the folder, with `/` between the names. */
+  place: string;
+  size: number;
+  created: number | null;
+  modified: number | null;
+}
+
+export interface PickedFolder {
+  name: string;
+  files: FolderFile[];
+}
+
+/** Lets the user choose a folder and lists what is in it; null when nothing was chosen. */
+export const pickFolder = async (): Promise<PickedFolder | null> => (inApp() ? invoke<PickedFolder | null>("pick_folder").catch(orFailure) : demo.folder());
+
+/** Hands a picture from the clipboard to the host, which can then attach it like a chosen file. `closeOpened` lets go of it. */
+export const keepPasted = async (bytes: Uint8Array<ArrayBuffer>): Promise<number> => (inApp() ? invoke<number>("keep_pasted", bytes).catch(orFailure) : demo.keepPasted(bytes));
+
+/** The new folder notes are exported to, somewhere the user says; nothing of it is encrypted. */
+export const exportHost = {
+  /** Its number, or null when nothing was chosen. */
+  open: async (name: string): Promise<number | null> => (inApp() ? invoke<number | null>("export_open", { name }).catch(orFailure) : demo.exports.open(name)),
+  note: async (folder: number, names: readonly string[], text: string, modified: number | null): Promise<void> => (inApp() ? invoke<void>("export_note", { folder, names, text, modified }).catch(orFailure) : demo.exports.note(names, text)),
+  file: async (folder: number, names: readonly string[], shareId: string, itemId: string, attachmentId: string): Promise<void> => (inApp() ? invoke<void>("export_file", { folder, names, shareId, itemId, attachmentId }).catch(orFailure) : undefined),
+};
+
+/** The bytes of a file the user chose or dropped, for a question or an import. */
 export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? new Uint8Array(await invoke<ArrayBuffer>("read_picked_file", { fileId })) : demo.readPicked(fileId));
 
 /** A file another app asked the app to open, once. */

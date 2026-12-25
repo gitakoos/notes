@@ -16,7 +16,7 @@
   </developer>
   <description>
     <p>Write in the vaults and folders of your Proton Pass account and search all of them. Your notes stay in Proton Pass. Without a connection you can go on writing: the notes wait on your computer, encrypted.</p>
-    <p>This is an independent project, not affiliated with, endorsed by, or supported by Proton AG. It works through Proton's official command line tool, which is in the package.</p>
+    <p>This is an independent project, not affiliated with, endorsed by, or supported by Proton AG. It works through pass-cli, Proton's open source command line tool, with a few commands added.</p>
   </description>
   <launchable type="desktop-id">eu.akoos.notes.desktop</launchable>
   <url type="homepage">https://notes.akoos.eu</url>

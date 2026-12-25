@@ -43,6 +43,7 @@
   --text-base: 1rem;
   --text-body: 1.0625rem;
   --text-head: 1.25rem;
+  --text-part: 1.375rem;
   --text-title: 1.625rem;
   --weight-regular: 450;
   --weight-medium: 550;
@@ -102,6 +103,11 @@
   --win-btn: 2.875rem;
   --sidebar: 19rem;
   --totp-bar: 6rem;
+  /* The box of a task, the narrowest a cell gets, and the tallest a picture in a text */
+  --box: 1rem;
+  --cell: 3rem;
+  --picture: 32rem;
+  --picture-wait: 12rem;
   /* The widest a note gets, and the list of vaults */
   --measure: 46rem;
   --measure-list: 30rem;

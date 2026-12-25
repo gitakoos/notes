@@ -10,7 +10,7 @@
 
 Notes is an app for the notes in your Proton Pass account. They stay in Proton Pass, so you also see them in Proton's own apps.
 
-It is not made by Proton. It works through `pass-cli`, Proton's official command line tool.
+It is not made by Proton. It works through `pass-cli`, Proton's open source command line tool, with [a few commands added](docs/PASS-CLI.md).
 
 ## Install
 
@@ -20,13 +20,15 @@ You need a Proton account. Take the file for your system from the [latest releas
 - **Linux:** `flatpak install --user Notes-*-x86_64.flatpak`. You need a keyring, such as GNOME Keyring or KWallet.
 - **Android 8 and newer:** open `Notes-*-arm64.apk`.
 
-`pass-cli` is in every package. On Windows, Notes uses your own `pass-cli` when you have one. A new version is installed over the old one.
+A new version is installed over the old one.
 
 ## What it does
 
 - Vaults, folders inside folders, and one search over all of them.
 - Today's note with one key, or from the widget on Android.
-- Highlight, bold, lists, quotes and code.
+- Plain Markdown: headings, tasks, tables, code, pictures and `[[links]]`, with a graph and the notes that link back.
+- The earlier versions of a note, to look at or restore.
+- Import from an Obsidian vault or any folder of `.md` files, and export to one.
 - Hidden values, one-time codes and attached files.
 - A lock with Windows Hello, the screen lock of your phone, or a password on Linux.
 - A page that shows what was saved to Proton and when, and what still waits.

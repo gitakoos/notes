@@ -39,7 +39,13 @@ const MAX_ASKED_BYTES: u64 = 40_000_000;
 
 /// The files the user chose or dropped on the window; the page only knows their number here and their name.
 #[derive(Default)]
-struct Picked(Mutex<Vec<PathBuf>>);
+struct Picked(Mutex<Vec<Given>>);
+
+/// A file of the user, or one the window gave, which goes away with this.
+struct Given {
+    path: PathBuf,
+    own: Option<files::Fetched>,
+}
 
 impl Picked {
     fn add(&self, path: PathBuf) -> Result<PickedFile, String> {
@@ -48,15 +54,29 @@ impl Picked {
             return Err("not a file".into());
         }
         let name = path.file_name().and_then(|name| name.to_str()).ok_or("invalid path")?.to_string();
+        let id = self.keep(Given { path, own: None })?;
+        Ok(PickedFile { id, name, size: about.len() })
+    }
+
+    fn keep(&self, file: Given) -> Result<usize, String> {
         let mut files = self.0.lock().map_err(|e| e.to_string())?;
-        files.push(path);
-        Ok(PickedFile { id: files.len() - 1, name, size: about.len() })
+        files.push(file);
+        Ok(files.len() - 1)
+    }
+
+    /// Lets go of a file the window gave; false for one of the user.
+    fn drop_own(&self, id: usize) -> Result<bool, String> {
+        Ok(self.0.lock().map_err(|e| e.to_string())?.get_mut(id).and_then(|file| file.own.take()).is_some())
     }
 
     fn path(&self, id: usize) -> Result<PathBuf, String> {
-        self.0.lock().map_err(|e| e.to_string())?.get(id).cloned().ok_or_else(|| "no file was chosen".into())
+        self.0.lock().map_err(|e| e.to_string())?.get(id).map(|file| file.path.clone()).ok_or_else(|| "no file was chosen".into())
     }
 }
+
+/// The folders notes are exported to; the page only knows their number.
+#[derive(Default)]
+struct Exports(Mutex<Vec<PathBuf>>);
 
 /// The questions on their way, with what stops each.
 #[derive(Default)]
@@ -69,6 +89,23 @@ struct PickedFile {
     size: u64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FolderFile {
+    id: usize,
+    place: String,
+    size: u64,
+    created: Option<u64>,
+    modified: Option<u64>,
+}
+
+/// A folder the user chose, with the files in it.
+#[derive(Serialize)]
+struct PickedFolder {
+    name: String,
+    files: Vec<FolderFile>,
+}
+
 /// The system's own windows for choosing a file, and a place for one.
 #[cfg(not(target_os = "android"))]
 mod dialogs {
@@ -77,6 +114,10 @@ mod dialogs {
 
     pub fn pick_file(window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
         Ok(rfd::FileDialog::new().set_parent(window).pick_file())
+    }
+
+    pub fn pick_folder(window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+        Ok(rfd::FileDialog::new().set_parent(window).pick_folder())
     }
 
     pub fn choose_place(window: &WebviewWindow, name: &str) -> Result<Option<PathBuf>, String> {
@@ -92,6 +133,10 @@ mod dialogs {
 
     pub fn pick_file(_window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
         phone::pick_file()
+    }
+
+    pub fn pick_folder(_window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
+        Err("not on a phone".into())
     }
 
     pub fn choose_place(_window: &WebviewWindow, name: &str) -> Result<Option<String>, String> {
@@ -133,7 +178,11 @@ async fn pass_logout() -> Result<CliResult, String> {
         Ok(())
     })
     .await?;
-    call(strings(&["logout"])).await
+    let result = call(strings(&["logout"])).await?;
+    if result.ok {
+        blocking(cli::forget_session).await?;
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -193,18 +242,44 @@ async fn pass_item(share_id: String, item_id: String) -> Result<CliResult, Strin
     call(args).await
 }
 
-/// A new note: the template goes in through the standard input, so the text never meets a command line.
-#[tauri::command]
-async fn pass_create_note(share_id: String, folder_id: Option<String>, title: String, note: String) -> Result<CliResult, String> {
-    let template = cli::note_template(&title, &note)?;
-    let args = cli::create_args(&share_id, folder_id.as_deref())?;
-    blocking(move || cli::run(args, Some(template), CALL_LIMIT)).await
+async fn call_with(args: Vec<String>, words: String) -> Result<CliResult, String> {
+    blocking(move || cli::run(args, Some(words), CALL_LIMIT)).await
 }
 
-/// Changes the title and the text of a note. The CLI takes them as `--field` options.
+/// A new note. Every text goes in through the standard input, so it never meets a command line.
+#[tauri::command]
+async fn pass_create_note(share_id: String, folder_id: Option<String>, title: String, note: String) -> Result<CliResult, String> {
+    call_with(cli::create_args(&share_id, folder_id.as_deref())?, cli::note_words(&title, &note)?).await
+}
+
+/// Changes the title and the text of a note.
 #[tauri::command]
 async fn pass_update_note(share_id: String, item_id: String, title: String, note: String) -> Result<CliResult, String> {
-    call(cli::update_args(&share_id, &item_id, &title, &note)?).await
+    call_with(cli::item_args(&["note", "edit"], &share_id, &item_id)?, cli::note_words(&title, &note)?).await
+}
+
+/// Adds a field without `from`, deletes one without `to`, or puts `to` in the place of `from`.
+#[tauri::command]
+async fn pass_change_field(share_id: String, item_id: String, from: Option<cli::Field>, to: Option<cli::Field>) -> Result<CliResult, String> {
+    call_with(cli::item_args(&["note", "edit"], &share_id, &item_id)?, cli::field_words(from.as_ref(), to.as_ref())?).await
+}
+
+/// The versions of a note Proton still has, with their titles and texts. Fields are not in it.
+#[tauri::command]
+async fn pass_note_history(share_id: String, item_id: String) -> Result<CliResult, String> {
+    call(cli::item_args(&["note", "history"], &share_id, &item_id)?).await
+}
+
+/// Makes many notes with one call; the answer has their ids in the same order.
+#[tauri::command]
+async fn pass_import_notes(share_id: String, notes: Vec<cli::ImportedNote>) -> Result<CliResult, String> {
+    call_with(cli::vault_args(&["note", "import"], &share_id)?, cli::import_words(&notes)?).await
+}
+
+/// Takes an attached file off a note.
+#[tauri::command]
+async fn pass_detach(share_id: String, item_id: String, attachment_id: String) -> Result<CliResult, String> {
+    call(cli::detach_args(&share_id, &item_id, &attachment_id)?).await
 }
 
 /// Moves a note to the trash; nothing is deleted for good.
@@ -218,56 +293,93 @@ async fn pass_move_note(share_id: String, item_id: String, folder_id: Option<Str
     call(cli::move_args(&share_id, &item_id, folder_id.as_deref())?).await
 }
 
-#[tauri::command]
-async fn pass_set_field(share_id: String, item_id: String, kind: String, name: String, value: String) -> Result<CliResult, String> {
-    call(cli::field_args(&share_id, &item_id, &kind, &name, &value)?).await
-}
-
-/// Attaches files that are here already to a note; the answer is the first refusal, if there is one.
-fn attach_all(share_id: &str, item_id: &str, files: &[(files::Fetched, String)]) -> Result<Option<CliResult>, String> {
-    for (file, name) in files {
-        let result = cli::run(cli::upload_args(share_id, item_id, &file.path(), name)?, None, FILE_LIMIT)?;
-        if !result.ok {
-            return Ok(Some(result));
-        }
-    }
-    Ok(None)
-}
-
-/// Makes a note with the attached files of another one. All files are here before it is made, and it goes to the trash when it cannot have them all.
-fn make_again(share_id: &str, item_id: &str, note: cli::Remade) -> Result<CliResult, String> {
-    let create = cli::create_args(share_id, note.folder.as_deref())?;
-    let files = note.files.into_iter().map(|(id, name)| Ok((fetch(share_id, item_id, &id)?, name))).collect::<Result<Vec<_>, String>>()?;
-    let made = cli::run(create, Some(note.template), CALL_LIMIT)?;
-    if !made.ok || files.is_empty() {
-        return Ok(made);
-    }
-    let new_id = made.stdout.trim();
-    let attached = attach_all(share_id, new_id, &files);
-    if !matches!(attached, Ok(None)) {
-        let _ = cli::run(cli::item_args(&["item", "trash"], share_id, new_id)?, None, CALL_LIMIT);
-    }
-    Ok(attached?.unwrap_or(made))
-}
-
-/// Makes a note again with one field changed or, without `to`, left out. The page trashes the old one when it has the id of the new one.
-#[tauri::command]
-async fn pass_remake_note(share_id: String, item_id: String, field: cli::Field, to: Option<cli::Field>) -> Result<CliResult, String> {
-    let mut view = cli::item_args(&["item", "view"], &share_id, &item_id)?;
-    view.extend(strings(&["--output", "json"]));
-    let now = call(view).await?;
-    if !now.ok {
-        return Ok(now);
-    }
-    let note = cli::remade_note(&now.stdout, &field, to.as_ref())?;
-    blocking(move || make_again(&share_id, &item_id, note)).await
-}
-
 /// Asks for a file in the system's own dialog; `None` when nothing was chosen. The page gets its name, never its path.
 #[tauri::command]
 async fn pass_pick_file(window: WebviewWindow, picked: State<'_, Picked>) -> Result<Option<PickedFile>, String> {
     let chosen = blocking(move || dialogs::pick_file(&window)).await?;
     chosen.map(|path| picked.add(path)).transpose()
+}
+
+/// Asks for a folder and lists the files in it. The page gets their places in the folder, never where that is.
+#[tauri::command]
+async fn pick_folder(window: WebviewWindow, picked: State<'_, Picked>) -> Result<Option<PickedFolder>, String> {
+    let chosen = blocking(move || {
+        let Some(folder) = dialogs::pick_folder(&window)? else { return Ok(None) };
+        let name = folder.file_name().and_then(|name| name.to_str()).unwrap_or_default().to_string();
+        Ok(Some((name, files::files_in(&folder)?)))
+    })
+    .await?;
+    let Some((name, found)) = chosen else { return Ok(None) };
+    let known = |file: files::Found| Ok(FolderFile { id: picked.keep(Given { path: file.path, own: None })?, place: file.place, size: file.size, created: file.created, modified: file.modified });
+    Ok(Some(PickedFolder { name, files: found.into_iter().map(known).collect::<Result<_, String>>()? }))
+}
+
+/// Takes the bytes of a picture from the clipboard, so that it can be attached like a chosen file.
+#[tauri::command]
+fn keep_pasted(request: tauri::ipc::Request<'_>, picked: State<'_, Picked>) -> Result<usize, String> {
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
+        // (Android's web view cannot send bytes as they are)
+        tauri::ipc::InvokeBody::Json(value) => serde_json::from_value(value.clone()).map_err(|_| "not a file")?,
+    };
+    if bytes.is_empty() || bytes.len() as u64 > MAX_ASKED_BYTES {
+        return Err("the file is too big".into());
+    }
+    let own = files::Fetched::with(&bytes)?;
+    picked.keep(Given { path: own.path(), own: Some(own) })
+}
+
+/// Asks where to export notes and makes a new folder there; its number, or `None` when nothing was chosen.
+#[tauri::command]
+async fn export_open(window: WebviewWindow, exports: State<'_, Exports>, name: String) -> Result<Option<usize>, String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let made = blocking(move || dialogs::pick_folder(&window)?.map(|parent| files::new_folder(&parent, &name)).transpose()).await?;
+        let Some(folder) = made else { return Ok(None) };
+        let mut folders = exports.0.lock().map_err(|e| e.to_string())?;
+        folders.push(folder);
+        Ok(Some(folders.len() - 1))
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (window, exports, name);
+        Err("not on a phone".into())
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn export_folder(exports: &State<'_, Exports>, folder: usize) -> Result<PathBuf, String> {
+    exports.0.lock().map_err(|e| e.to_string())?.get(folder).cloned().ok_or_else(|| "no folder was chosen".into())
+}
+
+/// Writes a note as a text file into an exported folder.
+#[tauri::command]
+async fn export_note(exports: State<'_, Exports>, folder: usize, names: Vec<String>, text: String, modified: Option<u64>) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let folder = export_folder(&exports, folder)?;
+        blocking(move || files::write_note(&files::export_place(&folder, &names)?, &text, modified)).await
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (exports, folder, names, text, modified);
+        Err("not on a phone".into())
+    }
+}
+
+/// Saves an attached file into an exported folder.
+#[tauri::command]
+async fn export_file(exports: State<'_, Exports>, folder: usize, names: Vec<String>, share_id: String, item_id: String, attachment_id: String) -> Result<(), String> {
+    #[cfg(not(target_os = "android"))]
+    {
+        let folder = export_folder(&exports, folder)?;
+        blocking(move || fetch(&share_id, &item_id, &attachment_id)?.save_as(&files::export_place(&folder, &names)?)).await
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = (exports, folder, names, share_id, item_id, attachment_id);
+        Err("not on a phone".into())
+    }
 }
 
 /// Attaches a file chosen before, under the given name.
@@ -598,6 +710,9 @@ async fn save_opened_file(window: WebviewWindow, picked: State<'_, Picked>, file
 /// A shown file is closed: its copy goes, where the system gave one instead of the file itself.
 #[tauri::command]
 async fn close_opened_file(picked: State<'_, Picked>, file_id: usize) -> Result<(), String> {
+    if picked.drop_own(file_id)? {
+        return Ok(());
+    }
     let path = picked.path(file_id)?;
     #[cfg(target_os = "android")]
     return blocking(move || phone::drop_copy(&path)).await;
@@ -712,6 +827,7 @@ pub fn run() {
     builder
         .manage(Picked::default())
         .manage(Asking::default())
+        .manage(Exports::default())
         .on_window_event(|window, event| {
             if let WindowEvent::DragDrop(event) = event {
                 pass_on_files(window, event);
@@ -747,10 +863,17 @@ pub fn run() {
             pass_update_note,
             pass_trash_note,
             pass_move_note,
-            pass_set_field,
-            pass_remake_note,
+            pass_change_field,
+            pass_note_history,
+            pass_import_notes,
+            pass_detach,
             pass_pick_file,
             pass_attach,
+            pick_folder,
+            keep_pasted,
+            export_open,
+            export_note,
+            export_file,
             pass_read_file,
             pass_save_file,
             read_picked_file,

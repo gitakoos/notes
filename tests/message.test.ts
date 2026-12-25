@@ -25,10 +25,11 @@ describe("message", () => {
   it("knows what the host refuses", () => {
     expect(message("the note is too long")).toBe(TEXT.tooLong);
     expect(message("the file is too big to show")).toBe(TEXT.tooBigToShow);
+    expect(message(failure("Error: The field is not there any more"))).toBe(TEXT.fieldGone);
+    expect(message("too many files")).toBe(TEXT.tooManyFiles);
   });
 
-  it("has words for a CLI that is locked or still signs in", () => {
-    expect(message(failure("Error: Error listing vaults\n\nCaused by:\n    SessionLocked"))).toBe(TEXT.cliLocked);
+  it("has words for a CLI that still signs in", () => {
     expect(message("signing in")).toBe(TEXT.signingInNow);
     expect(message("the folder could not be checked")).toBe(TEXT.folderNotChecked);
   });

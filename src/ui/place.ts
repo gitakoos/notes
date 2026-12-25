@@ -10,7 +10,7 @@ import { changeSettings, settings } from "../settings";
 import { isRead, openContent, openPath, openVault, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
-import { button, el, emptyPlace, icon, rowGroup } from "./dom";
+import { button, el, emptyPlace, icon, iconButton, rowGroup } from "./dom";
 import { dragRow, takeDragged } from "./drag";
 import { FIELD_ICONS } from "./fields";
 import { Limits, Seen } from "./limits";
@@ -62,6 +62,7 @@ export class PlaceView implements NamingList {
   private readonly limits: Limits;
   readonly seen = new Seen();
   private readonly sort: HTMLElement;
+  private readonly more: HTMLElement;
   private state: AppState | null = null;
 
   constructor(
@@ -71,6 +72,8 @@ export class PlaceView implements NamingList {
   ) {
     this.limits = new Limits(NOTES_STEP, redraw);
     this.sort = noteSortTool(menu, redraw);
+    const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, this.vaultTools(), "end"));
+    this.more = more;
   }
 
   /** What the bar above the list offers on a phone. */
@@ -85,6 +88,21 @@ export class PlaceView implements NamingList {
       { label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) },
       noteSortItem(this.menu, this.redraw),
       { label: previews ? TEXT.hidePreviews : TEXT.showPreviews, icon: ICONS.text, run: showPreviews },
+      ...this.vaultTools(),
+    ];
+  }
+
+  /** What is done with the whole vault. A phone has no folder to take notes from. */
+  private vaultTools(): MenuItem[] {
+    const { actions } = this;
+    return [
+      { label: TEXT.graph, icon: ICONS.graph, run: () => actions.openGraph() },
+      ...(isPhone
+        ? []
+        : [
+            { label: TEXT.importNotes, icon: ICONS.importNotes, divider: true, run: () => actions.importNotes() },
+            { label: TEXT.exportNotes, icon: ICONS.exportNotes, run: () => actions.exportNotes() },
+          ]),
     ];
   }
 
@@ -117,7 +135,7 @@ export class PlaceView implements NamingList {
     const rows = [...folderRows, ...noteRows];
     this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [TEXT.noNotes])]));
     this.node.replaceChildren(
-      el("div", "page-head", [el("div", "page-name", [title, el("p", "page-count", [count])]), this.sort]),
+      el("div", "page-head", [el("div", "page-name", [title, el("p", "page-count", [count])]), this.sort, this.more]),
       el("div", "place-actions", [
         button("pill", [icon(ICONS.noteAdd), TEXT.newNote], () => this.actions.newNote()),
         button("pill", [icon(ICONS.folderAdd), state.folderId ? TEXT.newSubfolder : TEXT.newFolder], () => this.newFolder(state.folderId)),
@@ -133,7 +151,7 @@ export class PlaceView implements NamingList {
     const note = content?.notes.find((n) => n.id === id);
     const row = this.list.querySelector(`[data-id="${id}"]`);
     if (folder) renameRow(row, folder.name, TEXT.folderName, (name) => this.actions.renameFolder(id, name), this.redraw);
-    else if (note) renameRow(row, note.title, TEXT.noteTitle, (title) => this.actions.changeNote(id, { title }), this.redraw);
+    else if (note) renameRow(row, note.title, TEXT.noteTitle, (title) => this.actions.renameNote(id, title), this.redraw);
   }
 
   newFolder(target: string | null): void {

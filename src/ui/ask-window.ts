@@ -9,7 +9,7 @@ import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { AskBox, chip, type Chosen } from "./ask-box";
 import { button, el, icon, iconButton } from "./dom";
-import { Editor, type Picked } from "./editor";
+import { Editor, SILENT, type Picked } from "./editor";
 import type { NoteView } from "./note";
 import type { ContextMenu } from "./popover";
 
@@ -25,7 +25,6 @@ type Subject = { kind: "note"; id: string; title: string } | { kind: "selection"
 /** The narrowest and lowest the window can be pulled. */
 const MIN_PX = { width: 288, height: 240 };
 
-const NO_EVENTS = { changed: () => undefined, edit: () => undefined, done: () => undefined, selected: () => undefined, unselected: () => undefined, call: () => undefined };
 
 /** The small window over the panel in which the assistant is asked. Closing it forgets the talk. */
 export class AskWindow {
@@ -161,7 +160,7 @@ export class AskWindow {
       const show = (text: string): void => {
         if (!text) return;
         if (!shown) {
-          shown = new Editor("", NO_EVENTS);
+          shown = new Editor("", SILENT);
           answer.replaceChildren(shown.view.dom);
         }
         const isAtEnd = this.talk.scrollHeight - this.talk.scrollTop - this.talk.clientHeight < MIN_PX.height / 4;

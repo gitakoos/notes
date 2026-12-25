@@ -5,7 +5,7 @@ const NONE: ReadonlySet<string> = new Set();
 /** The list from before when the new one has the very same things in it. */
 const sameList = <T>(next: T[], before: T[]): T[] => (next.length === before.length && next.every((item, at) => item === before[at]) ? before : next);
 
-const PARTS = ["itemId", "folderId", "title", "text", "hasFiles", "local", "moving", "known", "remaking", "created", "modified"] as const;
+const PARTS = ["itemId", "folderId", "title", "text", "hasFiles", "local", "moving", "known", "created", "modified"] as const;
 
 const isUnchanged = (one: Note, other: Note): boolean => PARTS.every((part) => one[part] === other[part]) && JSON.stringify(one.fields) === JSON.stringify(other.fields);
 
@@ -49,11 +49,11 @@ export function mergeNotes(fresh: readonly Note[], current: Note[], readStartedA
     .filter((note) => (trashed.get(note.itemId ?? "") ?? 0) < readStartedAt)
     .map((note) => {
       const here = byItem.get(note.itemId);
-      // (the old one of a note made again is back from the trash, while the new one goes on under its id)
+      // (one that came back from the trash, while what was written here goes on under its id)
       if (!here) return taken.has(note.id) ? { ...note, id: crypto.randomUUID() } : note;
       const place = movedHere(here) ? { folderId: here.folderId, moving: here.moving, movedAt: here.movedAt } : { folderId: note.folderId, moving: undefined };
       const known = here.known && !savedSince(here) ? { known: [...here.known.filter((version) => !isSame(version, note)), versionOf(note)] } : {};
-      const merged = mine(here) ? { ...here, ...place, ...known, fields: note.fields, hasFiles: note.hasFiles } : { ...note, ...place, id: here.id, ...(here.remaking && { remaking: here.remaking }) };
+      const merged = mine(here) ? { ...here, ...place, ...known, fields: note.fields, hasFiles: note.hasFiles } : { ...note, ...place, id: here.id };
       return isUnchanged(here, merged) ? here : merged;
     });
   return sameList([...own, ...rest], current);

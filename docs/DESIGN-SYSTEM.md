@@ -47,14 +47,15 @@ Segoe UI Variable Text, then the system font; code and codes in Cascadia Mono.
 | `--text-sm` | 15 | sidebar, path, lists, menus, buttons |
 | `--text-base` | 16 | the open vault, fields to type in |
 | `--text-body` | 17 | the note's text |
-| `--text-head` | 20 | one-time codes, dialog titles |
+| `--text-head` | 20 | one-time codes, dialog titles, second headings of a note |
+| `--text-part` | 22 | first headings of a note |
 | `--text-title` | 26 | titles |
 
 Weights: 450 text, 550 buttons and names, 650 titles and bold. Lighter than 450 looks thin on the dark grey.
 
 ## Space and sizes
 
-Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px (the widest a shown file gets), `--welcome` 320 px, `--welcome-mark` 80 px and `--welcome-words` 176 px (the page before the vaults, its mark, and the room its words keep so the mark stands still), `--progress` 2 px, `--pdf-enlarged` 250 % of the width (a tapped PDF), `--pdf-lock` 288 px and `--pdf-lock-icon` 36 px (the question for its password). The smallest window is 720 × 480.
+Space `--space-1` to `-7`: 4, 8, 12, 16, 24, 32, 48 px. Radius: 4 px marks in a text, 6 px keys, tiles and quick icons, 10 px rows, tools and fields (8 px inside a menu), 12 px menus and toasts, 16 px the panel and dialogs, round for the choices of the settings and the buttons of a dialog. `--icon` 18 px, `--icon-small` 14 px, `--dot` 6 px, `--button` 34 px, `--tool` 36 px, `--row` 38 px, `--control` 44 px, `--row-tall` 48 px, `--row-two` 52 px, `--account` 44 px, `--sidebar` 304 px, `--measure` 736 px (the widest a note gets), `--ask` 400 px wide and up to `--ask-height` 512 px (the window of the assistant), enlarged `--ask-large` 672 × `--ask-large-height` 608 px, `--ask-input` 160 px (the tallest its question gets), `--dialog-file` 960 px (the widest a shown file gets), `--welcome` 320 px, `--welcome-mark` 80 px and `--welcome-words` 176 px (the page before the vaults, its mark, and the room its words keep so the mark stands still), `--progress` 2 px, `--pdf-enlarged` 250 % of the width (a tapped PDF), `--pdf-lock` 288 px and `--pdf-lock-icon` 36 px (the question for its password). `--box` 16 px (the square of a task), `--cell` 48 px (the narrowest a cell gets), `--picture` 512 px (the tallest a picture in a text gets) and `--picture-wait` 192 px (its place until it is there). The smallest window is 720 × 480.
 
 ## Layout
 
@@ -96,6 +97,12 @@ Without an open vault the whole window is the vault page: title and number with 
 | Read / write | `.note-tools` | one button with the icon of the mode that is on |
 | Folder content | `.place-row` | folder with its number of notes; note with its date, and with its start when the setting is on |
 | Note | `.note-title`, `.note-body` | a double click starts writing, Escape stops it |
+| Headings and lines in a note | `.md-heading`, `.md-rule` | `#` is 22 px, `##` 20 px, the rest the size of the text; all strong, with room above. `---` is a thin line |
+| Task | `.md-box`, `.md-done` | a thin square before the words; a click ticks it in reading too. Done: filled with a check, the words faint and struck through |
+| Table | `.md-row`, `.md-cell` | rows with a faint line under them, a stronger one under the head, no lines between columns. Tab and Enter go from cell to cell, after the last one comes a new row; rows and columns are added and deleted in the right-click menu |
+| Link in a note | `.md-link`, `.link-picker` | the colour of the text with a faint underline; faint letters when the note is not there yet, a click then writes it. While writing Ctrl with the click. After `[[` a menu offers the notes |
+| Picture in a note | `.md-picture` | on a line of its own, at most as wide as the text and 512 px high, small corners, no frame; a click opens it large |
+| Linked from | `.note-links`, `.link-row` | at the end of the note a small name and the notes with a link here; nothing when there is none |
 | Extra field, files | `.field-card`, `.file-row` | a line above, then one row: the icon, a small name over the value, and the tools at the right, from show to change to copy |
 | Add | `.add-button`, `.field-form` | right under the text or the fields; its menu opens at its right, upwards when there is no room. The form has the shape of a field: the icon, what it is, then its fields under each other, full width, cancel and an outlined save at the right. A field is changed in the same form, in the place of its row, with a red "Delete" at the left of the buttons; a hidden value stays covered until its eye is pressed |
 | No connection | `.offline` | an empty dot and the words, with how many wait to be saved: beside the name in the title bar, on a phone a line at the bottom of every page. It is there only while Proton cannot be reached |
@@ -104,6 +111,9 @@ Without an open vault the whole window is the vault page: title and number with 
 | Search in a note, on a phone | `.find-bar`, `.is-found` | takes the place of the path, so the note stays in view: close, the word, which of the places is shown (`2/4`), the one before, the next. Every place is on `--mark`, the current one has an outline too |
 | Dialog | `dialog` | one question, its fields, cancel and one filled button; what deletes is red |
 | Shown file | `.dialog-file`, `.viewer-bar`, `.viewer` | one bar at the top: name and size, "…" with what can be done with it (save, attach, copy a text) and close; the picture, PDF, text, sound or video fills the rest up to the edges, without a frame; a kind it cannot show has an icon, the words and "save as" in the middle; on a phone it fills the screen and closes with an arrow at the left |
+| Earlier versions | `.dialog-versions`, `.version-choice` | the shape of a shown file: under the bar the time as a menu of all versions, one newer, one older, copy, and "Restore" at the right; below it the note as it was |
+| Graph | `.graph` | the shape of a shown file: a dot for each note, larger with more links, the open one in `--mark`; the pointer over a dot leaves only its neighbours, a click opens the note, the wheel or two fingers zoom |
+| Import, export | `.dialog-transfer` | one small dialog from the question to the result: what was found and where it goes, then a line that grows with "Stop", then the counts and what did not come over with its reason |
 | PDF on a phone, a protected one anywhere | `.pdf`, `.pdf-page`, `.pdf-lock` | pages under each other on `--paper`, white in both themes; a tap enlarges at that point; the password is asked in the middle: a lock, one line, and the field with an arrow in it |
 | Right-click menu | `.context-menu` | icon, words, key |
 | Format bar | `.format-bar` | over text selected with the mouse, wherever the button is let go; never over the sidebar |

@@ -18,25 +18,26 @@ finish-args:
   - --socket=pulseaudio
 
 modules:
-  # Proton's own program, as Proton publishes it. The sums are from https://proton.me/download/pass-cli/versions.json.
-  - name: pass-cli
+  # Proton's command line tool with the commands of Notes; docs/PASS-CLI.md says what they are.
+  - name: notes-pass
     buildsystem: simple
     build-options:
-      strip: false
-      no-debuginfo: true
+      append-path: /usr/lib/sdk/rust-stable/bin
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/notes-pass/cargo-home
+        OPENSSL_NO_VENDOR: "1"
+        CARGO_PROFILE_RELEASE_LTO: thin
     build-commands:
-      - install -Dm755 pass-cli /app/bin/pass-cli
+      - cargo build --release --locked -p pass-cli
+      - install -Dm755 target/release/pass-cli /app/bin/notes-pass
     sources:
-      - type: file
-        only-arches: [x86_64]
-        url: https://proton.me/download/pass-cli/2.8.2/pass-cli-linux-x86_64
-        sha256: c23dd5acb5acbc66a6a19741c2e3f36080e949c2e753e23ecf4ced95b8cbe555
-        dest-filename: pass-cli
-      - type: file
-        only-arches: [aarch64]
-        url: https://proton.me/download/pass-cli/2.8.2/pass-cli-linux-aarch64
-        sha256: ea1b91740b65e153b5bda44b1b30fab7a8a98af8be24c290cb2fcd688918e1b1
-        dest-filename: pass-cli
+      - type: git
+        url: https://github.com/protonpass/pass-cli.git
+        commit: cf3395e8b9acc7b865d1477d97dd752029a30f8a
+      - type: patch
+        path: ../pass-cli/notes.patch
 
   - name: notes
     buildsystem: simple

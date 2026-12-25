@@ -5,26 +5,31 @@ import { busy, dropNote, findFolder, LossError, message, notify, patchNote, setN
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, track, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { attachFile, closeOpened, copySecret, giveUpSignIn, listAttachments, pickFile, readFile, readOpened, saveFile, saveOpened, setField, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { attachFile, changeField, closeOpened, copySecret, detachFile, giveUpSignIn, keepPasted, listAttachments, noteHistory, pickFile, readFile, readOpened, saveFile, saveOpened, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { ICONS } from "./icons";
 import { changeLast, forgetLast, last, rememberVault } from "./last";
 import { forgetLock, startLock, watchLock, whenUnlocked } from "./lock";
-import { stemLength } from "./pass/files";
-import { isChangeable, type Attachment, type Folder, type Note } from "./pass/model";
+import { freeName, pastedName, stemLength } from "./pass/files";
+import { NoteIndex, relinked, titleIn } from "./pass/links";
+import { type Attachment, type Folder, type Note } from "./pass/model";
 import { dailyTitle } from "./pass/title";
 import { folderPath } from "./pass/tree";
 import { addFolder, addVault, dropFolder, dropVault, moveFolder, nameFolder, nameVault, realId, retryPlace } from "./places";
 import { catchUp, connect, connectSignedIn, isReading, readAll, readIfOld, readNoteAgain, readVault, start, watchConnection } from "./reading";
-import { putInFolder, rehome, remake, saveAll, saveNotes, saves, trashNotes } from "./saving";
+import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
 import { followBack, followLook, isPhone } from "./phone";
+import { dropPicture, holdPicture } from "./pictures";
 import { applyTheme, changeSettings, settings } from "./settings";
-import { countUnsaved, findNote, homelessNotes, isRead, lastNotes, openContent, openNote, openPath } from "./state";
+import { countUnsaved, findNote, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault } from "./state";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
+import { openGraph } from "./ui/graph";
 import { reopenSettings } from "./ui/settings-page";
 import type { MenuItem } from "./ui/popover";
 import { nameTile } from "./ui/dom";
+import { openExport, openImport } from "./ui/transfer-dialog";
+import { openVersions } from "./ui/versions";
 import { likelyVaults } from "./vaults";
 import { inApp, windowControls } from "./window";
 
@@ -125,6 +130,25 @@ async function savedNote(id: string): Promise<Note & { itemId: string }> {
 function noteDown(id: string, deed: "field" | "file"): void {
   const note = findNote(store.current, id);
   if (note) uploadedNote(deed, note);
+}
+
+/** Sends a pasted picture that already shows in the text; when Proton does not take it, its mark goes out of the text again. */
+async function sendPicture(id: string, name: string, picture: File): Promise<void> {
+  const bytes = new Uint8Array(await picture.arrayBuffer());
+  holdPicture(id, name, bytes);
+  let fileId: number | null = null;
+  try {
+    fileId = await keepPasted(bytes);
+    await actions.attach(id, fileId, name);
+  } catch (error) {
+    if (fileId === null) notify("error", `${TEXT.attachFailed} ${message(error)}`);
+    dropPicture(id, name);
+    app.commit();
+    const text = findNote(store.current, id)?.text;
+    if (text !== undefined) actions.changeNote(id, { text: text.replace(`![[${name}]]`, "") });
+  } finally {
+    if (fileId !== null) await closeOpened(fileId);
+  }
 }
 
 /** Shows a file from outside. It stays open in the host until what was started with it is done. */
@@ -364,6 +388,35 @@ const actions: ConstructorParameters<typeof App>[1] = {
     patchNote(id, { ...change, known, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
     saves.touch(id);
   },
+  renameNote(id, title) {
+    const old = findNote(store.current, id)?.title;
+    actions.changeNote(id, { title });
+    if (old) actions.relink(id, old);
+  },
+  relink(id, old) {
+    const note = findNote(store.current, id);
+    const { notes } = store.current.contents[note?.shareId ?? ""] ?? { notes: [] };
+    if (!note || notes.some((other) => other.id !== id && other.title === old)) return; // (another note has that title: the links may mean it)
+    app.commit();
+    const before = new NoteIndex(notes.map((one) => (one.id === id ? { ...one, title: old } : one)));
+    for (const other of store.current.contents[note.shareId]!.notes) {
+      const text = relinked(other.text, old, note.title, (target) => before.find(target, other.folderId)?.id === id);
+      if (text !== other.text) actions.changeNote(other.id, { text });
+    }
+  },
+  openLink(target) {
+    const from = openNote(store.current);
+    if (!from) return;
+    const [, heading] = target.split("#");
+    const note = new NoteIndex(openContent(store.current).notes).find(target, from.folderId);
+    if (note) {
+      actions.openNote(note.id);
+      if (heading) app.showHeading(heading);
+    } else if (titleIn(target)) {
+      leaveNote();
+      writeNote(titleIn(target), from.folderId);
+    }
+  },
   moveNotes(ids, target) {
     const folderId = realId(target);
     const moved = ids.filter((id) => (findNote(store.current, id) ?? { folderId }).folderId !== folderId);
@@ -381,24 +434,13 @@ const actions: ConstructorParameters<typeof App>[1] = {
     store.set({ selected: NOTHING_SELECTED });
     void trashNotes(ids, lossy);
   },
-  setField(id, kind, name, value) {
+  changeField(id, from, to) {
     const send = async (): Promise<void> => {
       const { shareId, itemId } = await savedNote(id);
-      await saves.after(id, () => setField(shareId, itemId, kind, name, value));
-      noteDown(id, "field");
-      await readNoteAgain(id);
-    };
-    return track(send(), true);
-  },
-  changeField(id, field, to) {
-    const send = async (): Promise<void> => {
-      const { shareId, itemId, fields } = await savedNote(id);
-      const isInPlace = to !== null && to.name === field.name && isChangeable(field, fields);
       try {
-        await (isInPlace ? saves.after(id, () => setField(shareId, itemId, to.kind, to.name, to.value)) : remake(id, field, to));
+        await saves.after(id, () => changeField(shareId, itemId, from, to));
         noteDown(id, "field");
       } finally {
-        forgetFiles(id);
         await readNoteAgain(id);
       }
     };
@@ -420,6 +462,53 @@ const actions: ConstructorParameters<typeof App>[1] = {
       notify("error", `${TEXT.attachFailed} ${message(error)}`);
       throw error;
     }
+  },
+  async addPictures(id, pictures) {
+    const { [id]: files } = store.current.files;
+    const taken = Array.isArray(files) ? files.map(({ name }) => name) : [];
+    const named = pictures.flatMap((picture) => {
+      const wanted = pastedName(picture.type, new Date());
+      if (!wanted) return [];
+      const name = freeName(wanted, taken);
+      taken.push(name);
+      return [{ name, picture }];
+    });
+    // (the mark is in the text before the note is sent, so the title and the text go once)
+    queueMicrotask(() => void named.reduce((before, { name, picture }) => before.then(() => sendPicture(id, name, picture)), Promise.resolve()));
+    return named.map(({ name }) => name);
+  },
+  async detach(id, file) {
+    const { shareId, itemId } = await savedNote(id);
+    await track(saves.after(id, () => detachFile(shareId, itemId, file.id)), true);
+    dropPicture(id, file.name);
+    forgetFiles(id);
+    await readNoteAgain(id);
+  },
+  async versions(id) {
+    const { shareId, itemId, local } = await savedNote(id);
+    // (a restored version takes the place of the text, which would then be nowhere)
+    if (local) throw new Error(TEXT.saveFailed);
+    return noteHistory(shareId, itemId);
+  },
+  openVersions(id) {
+    app.commit();
+    const note = findNote(store.current, id);
+    if (note) openVersions(app.menu, actions, note);
+  },
+  restore(id, { title, text }) {
+    actions.changeNote(id, { ...(title.trim() && { title }), text });
+    notify("ok", TEXT.restored);
+  },
+  openGraph() {
+    app.commit();
+    const { name = "" } = openVault(store.current) ?? {};
+    openGraph(name, openContent(store.current).notes, store.current.noteId, (id) => actions.openNote(id));
+  },
+  importNotes: () => void openImport(app.menu, store.current.vaults, (shareId) => actions.openVault(shareId), (error) => notify("error", message(error))),
+  exportNotes() {
+    app.commit();
+    const vault = openVault(store.current);
+    if (vault) openExport(app.menu, vault);
   },
   readFile: ({ shareId, itemId }, file) => (itemId ? readFile(shareId, itemId, file.id) : Promise.reject(new Error(TEXT.saveFailed))),
   saveFile({ shareId, itemId }, file: Attachment) {
@@ -477,7 +566,7 @@ document.addEventListener("visibilitychange", () => {
     }
     return;
   }
-  app.commit();
+  app.finishTitle();
   void saveAway();
 });
 
@@ -485,7 +574,7 @@ followLook();
 void followBack(() => app.stepBack());
 if (inApp() && !isPhone) {
   windowControls.beforeClose(async () => {
-    app.commit();
+    app.finishTitle();
     const isKept = await keepNow();
     if (performance.now() - refusedAt < CLOSE_AGAIN_MS) return true;
     const canStop = isKept && !wouldBeCutOff();

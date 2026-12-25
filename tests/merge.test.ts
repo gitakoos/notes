@@ -103,11 +103,6 @@ describe("mergeNotes", () => {
     expect(mergeNotes([note("a")], [], 100, new Map([["a", 50]])).map((n) => n.id)).toEqual(["a"]);
   });
 
-  it("remembers that a note is being made again", () => {
-    const remaking = { from: "a", title: "a", text: "", known: [] };
-    expect(mergeNotes([note("a")], [note("a", { remaking })], 100, untouched)[0]?.remaking).toEqual(remaking);
-  });
-
   it("does not bring back a note trashed while reading", () => {
     expect(mergeNotes([note("a"), note("b")], [note("b")], 100, new Map([["a", 150]])).map((n) => n.id)).toEqual(["b"]);
   });

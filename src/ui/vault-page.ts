@@ -54,7 +54,7 @@ export class VaultPage {
     const tools = el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]);
     this.node = el("div", "picker", [
       el("div", "picker-head", [
-        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [isPhone ? TEXT.notes : TEXT.vaults]), this.count]), isPhone ? more : button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())]),
+        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [isPhone ? TEXT.notes : TEXT.vaults]), this.count]), ...(isPhone ? [more] : [button("pill", [icon(ICONS.importNotes), TEXT.importNotes], () => this.actions.importNotes()), button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())])]),
         !isPhone && tools,
         this.progress,
       ]),

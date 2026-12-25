@@ -2,8 +2,6 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-#[cfg(not(target_os = "android"))]
-use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::Path;
 #[cfg(not(target_os = "android"))]
@@ -17,26 +15,23 @@ use std::time::{Duration, Instant};
 
 #[cfg(not(target_os = "android"))]
 use crate::pages::open_sign_in;
+#[cfg(target_os = "linux")]
+use crate::linux::cli_settings;
 #[cfg(target_os = "android")]
-use crate::phone::open_sign_in;
+use crate::phone::{cli_settings, open_sign_in};
 
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_NOTE_BYTES: usize = 1_000_000;
-/// An update puts the text on the command line, which Windows limits to 32 767 UTF-16 units with the program's path.
-#[cfg(windows)]
-const MAX_COMMAND_UNITS: usize = 32_000;
-/// Linux and Android limit one argument to 128 KiB.
-#[cfg(not(windows))]
-const MAX_ARGUMENT_BYTES: usize = 128 * 1024 - 1;
+const MAX_FIELD_BYTES: usize = 100_000;
+/// How many notes one import may make (`MAX_IMPORTED_NOTES` in the CLI).
+const MAX_IMPORTED_NOTES: usize = 100;
 const MAX_ID_CHARS: usize = 200;
 const POLL: Duration = Duration::from_millis(15);
-/// Names `item update` takes for the note itself, so an extra field cannot have them.
-const OWN_FIELDS: [&str; 4] = ["title", "note", "notes", "name"];
 
 /// The CLI asks for no newer version and sends no usage events. Its warnings tell what it left out of a list.
 const SETTINGS: [(&str, &str); 3] = [("PROTON_PASS_NO_UPDATE_CHECK", "1"), ("PROTON_PASS_DISABLE_TELEMETRY", "1"), ("PASS_LOG_LEVEL", "warn")];
-/// What the user may have set for scripts: a sign-in with a token instead of the browser, and the log of every request.
-const NOT_FOR_THE_APP: [&str; 2] = ["PROTON_PASS_PERSONAL_ACCESS_TOKEN", "MUON_LOG_LEVEL"];
+/// What the user may have set for scripts: a sign-in with a token instead of the browser, another place for the key of the session, and the log of every request.
+const NOT_FOR_THE_APP: [&str; 4] = ["PROTON_PASS_PERSONAL_ACCESS_TOKEN", "PROTON_PASS_KEY_PROVIDER", "PROTON_PASS_ENCRYPTION_KEY", "MUON_LOG_LEVEL"];
 
 fn prepare(command: &mut Command) {
     command.envs(SETTINGS);
@@ -54,30 +49,32 @@ pub struct CliResult {
     pub stderr: String,
 }
 
-/// `PASS_CLI_PATH`, then the user's own install on Windows, the one the installer put beside the app, and the PATH. The own one
-/// comes first: both work on the same session, and the user keeps that one up to date.
+/// `PASS_CLI_PATH`, or the one that comes with the app. It has commands Proton's own does not know, so no other one is looked for.
 #[cfg(not(target_os = "android"))]
-fn cli_path() -> OsString {
+fn cli_path() -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os("PASS_CLI_PATH") {
-        return path;
+        return Ok(path.into());
     }
-    let own = std::env::var_os("LOCALAPPDATA").map(|local| Path::new(&local).join("Programs").join("ProtonPass").join("pass-cli.exe"));
-    let packed = std::env::current_exe().ok().and_then(|app| Some(app.parent()?.join("pass-cli").join("pass-cli.exe")));
-    first_there([own, packed]).map_or_else(|| OsString::from("pass-cli"), PathBuf::into_os_string)
+    let app = std::env::current_exe().map_err(|e| e.to_string())?;
+    let folder = app.parent().ok_or("invalid path")?;
+    Ok(if cfg!(windows) { folder.join("pass-cli").join("notes-pass.exe") } else { folder.join("notes-pass") })
 }
 
-#[cfg(not(target_os = "android"))]
-fn first_there(places: [Option<PathBuf>; 2]) -> Option<PathBuf> {
-    places.into_iter().flatten().find(|place| place.is_file())
+/// A session of its own, so signing out here leaves the user's own `pass-cli` signed in. The CLI keeps the key of it in Windows' credential store.
+#[cfg(windows)]
+fn cli_settings() -> Result<Vec<(&'static str, String)>, String> {
+    let local = std::env::var_os("LOCALAPPDATA").ok_or("no local folder")?;
+    let session = Path::new(&local).join("eu.akoos.notes").join("session");
+    std::fs::create_dir_all(&session).map_err(|e| e.to_string())?;
+    Ok(vec![("PROTON_PASS_SESSION_DIR", session.to_str().ok_or("invalid path")?.to_string())])
 }
 
 /// The CLI, ready to be given its arguments.
 #[cfg(not(target_os = "android"))]
 fn program() -> Result<Command, String> {
-    let mut command = Command::new(cli_path());
+    let mut command = Command::new(cli_path()?);
     prepare(&mut command);
-    #[cfg(target_os = "linux")]
-    command.envs(crate::linux::cli_settings()?);
+    command.envs(cli_settings()?);
     Ok(command)
 }
 
@@ -86,8 +83,19 @@ fn program() -> Result<Command, String> {
 fn program() -> Result<Command, String> {
     let mut command = Command::new(crate::phone::cli_path()?);
     prepare(&mut command);
-    command.envs(crate::phone::cli_settings()?);
+    command.envs(cli_settings()?);
     Ok(command)
+}
+
+/// Deletes what is left of the session after a sign-out: on Windows the CLI cannot delete the database it has open itself.
+pub fn forget_session() -> Result<(), String> {
+    for (name, folder) in cli_settings()? {
+        if name == "PROTON_PASS_SESSION_DIR" {
+            // (the key of it is gone, so what cannot be deleted cannot be read either)
+            let _ = std::fs::remove_dir_all(folder);
+        }
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -307,80 +315,60 @@ fn name_arg(name: &str) -> Result<String, String> {
     Ok(format!("--name={}", check_title(name)?))
 }
 
-pub fn note_template(title: &str, note: &str) -> Result<String, String> {
-    let title = check_title(title)?;
-    if note.len() > MAX_NOTE_BYTES {
-        return Err("the note is too long".into());
-    }
-    serde_json::to_string(&serde_json::json!({ "title": title, "note": note })).map_err(|e| e.to_string())
+fn check_note(note: &str) -> Result<&str, String> {
+    if note.len() > MAX_NOTE_BYTES { Err("the note is too long".into()) } else { Ok(note) }
+}
+
+/// The title and the text of a note, as a new note and a changed one take them through the standard input.
+pub fn note_words(title: &str, note: &str) -> Result<String, String> {
+    Ok(json!({ "title": check_title(title)?, "note": check_note(note)? }).to_string())
 }
 
 /// One extra field of a note as the page knows it.
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 pub struct Field {
     kind: String,
     name: String,
     value: String,
 }
 
-/// The key of a kind of field in what the CLI prints; a template takes only these.
-fn field_key(kind: &str) -> Result<&'static str, String> {
-    match kind {
-        "text" => Ok("Text"),
-        "hidden" => Ok("Hidden"),
-        "totp" => Ok("Totp"),
-        _ => Err("invalid field type".into()),
+/// The change of one field: a new one without `from`, a deleted one without `to`.
+pub fn field_words(from: Option<&Field>, to: Option<&Field>) -> Result<String, String> {
+    if from.is_none() && to.is_none() {
+        return Err("no field".into());
     }
-}
-
-/// The name of an extra field, which `item update` must not take for the note itself.
-fn field_name(name: &str) -> Result<&str, String> {
-    let name = check_title(name)?;
-    if name.contains('=') || OWN_FIELDS.contains(&name.to_lowercase().as_str()) { Err("invalid field name".into()) } else { Ok(name) }
-}
-
-/// What it takes to make a note again: its template, the folder it is in, and the id and the name of each attached file.
-pub struct Remade {
-    pub template: String,
-    pub folder: Option<String>,
-    pub files: Vec<(String, String)>,
-}
-
-/// A note like the one in the output of `item view`, with one field changed or left out.
-/// The CLI has no other way to rename or delete a field. A note with something a template cannot hold is refused.
-pub fn remade_note(view: &str, field: &Field, to: Option<&Field>) -> Result<Remade, String> {
-    let data: Value = serde_json::from_str(view).map_err(|_| "unexpected answer")?;
-    let (item, content) = (&data["item"], &data["item"]["content"]);
-    if item["state"] != "Active" {
-        return Err("the note is in the trash".into());
-    }
-    let files = data["attachments"].as_array().ok_or("unexpected answer")?;
-    if ["custom_icon", "platform_specific"].iter().any(|key| !content[key].is_null()) {
-        return Err("the note cannot be made again".into());
-    }
-    let file = |file: &Value| Some((file["id"].as_str().filter(|id| valid_id(id))?.to_string(), check_title(file["content"]["name"].as_str()?).ok()?.to_string()));
-    let files = files.iter().map(file).collect::<Option<Vec<_>>>().ok_or("the note cannot be made again")?;
-    let (title, note) = (content["title"].as_str().ok_or("unexpected answer")?, content["note"].as_str().ok_or("unexpected answer")?);
-    let mut fields = Vec::new();
-    let mut is_found = false;
-    for entry in content["extra_fields"].as_array().ok_or("unexpected answer")? {
-        let name = entry["name"].as_str().ok_or("unexpected answer")?;
-        let has = |kind: &str| Some((kind.to_string(), entry["content"][field_key(kind).ok()?].as_str()?));
-        let (kind, value) = ["text", "hidden", "totp"].into_iter().find_map(has).ok_or("the note cannot be made again")?;
-        if is_found || name != field.name || kind != field.kind || value != field.value {
-            fields.push(json!({ "kind": kind, "title": name, "value": value }));
-            continue;
-        }
-        is_found = true;
-        if let Some(to) = to {
-            fields.push(json!({ "kind": kind, "title": field_name(&to.name)?, "value": to.value }));
+    if let Some(Field { kind, name, value }) = to {
+        check_title(name)?;
+        if !["text", "hidden", "totp"].contains(&kind.as_str()) || value.len() > MAX_FIELD_BYTES {
+            return Err("invalid field type".into());
         }
     }
-    if !is_found {
-        return Err("the field is not there any more".into());
+    Ok(json!({ "from": from, "to": to }).to_string())
+}
+
+/// A note that comes from a file, with the dates of the file in Unix seconds.
+#[derive(Deserialize, Serialize)]
+pub struct ImportedNote {
+    title: String,
+    note: String,
+    #[serde(rename(deserialize = "folderId"))]
+    folder_id: Option<String>,
+    created: Option<u64>,
+    modified: Option<u64>,
+}
+
+pub fn import_words(notes: &[ImportedNote]) -> Result<String, String> {
+    if notes.is_empty() || notes.len() > MAX_IMPORTED_NOTES {
+        return Err("invalid number of notes".into());
     }
-    let folder = item["folder_id"].as_str().map(str::to_string);
-    Ok(Remade { template: json!({ "title": title, "note": note, "extra_fields": fields }).to_string(), folder, files })
+    for note in notes {
+        check_title(&note.title)?;
+        check_note(&note.note)?;
+        if note.folder_id.as_deref().is_some_and(|id| !valid_id(id)) {
+            return Err("invalid folder-id".into());
+        }
+    }
+    serde_json::to_string(notes).map_err(|e| e.to_string())
 }
 
 /// A new note; the title and the text come through the standard input as a template.
@@ -391,45 +379,6 @@ pub fn create_args(share_id: &str, folder_id: Option<&str>) -> Args {
     }
     args.extend(strings(&["--from-template", "-"]));
     Ok(args)
-}
-
-/// Whether the system can start a program with these. On a Windows command line each is quoted, and quotes and backslashes in it may be doubled.
-#[cfg(windows)]
-fn is_startable(args: &[String]) -> bool {
-    args.iter().map(|arg| arg.encode_utf16().count() + arg.matches(['"', '\\']).count() + 3).sum::<usize>() <= MAX_COMMAND_UNITS
-}
-
-#[cfg(not(windows))]
-fn is_startable(args: &[String]) -> bool {
-    args.iter().all(|arg| arg.len() < MAX_ARGUMENT_BYTES)
-}
-
-fn within_limit(args: Vec<String>) -> Args {
-    if !is_startable(&args) {
-        return Err("the note is too long".into());
-    }
-    Ok(args)
-}
-
-/// The title and the text as two `--field=name=value` options (the first `=` after the name splits them).
-pub fn update_args(share_id: &str, item_id: &str, title: &str, note: &str) -> Args {
-    let title = check_title(title)?;
-    let mut args = item_args(&["item", "update"], share_id, item_id)?;
-    args.push(format!("--field=title={title}"));
-    args.push(format!("--field=note={note}"));
-    within_limit(args)
-}
-
-/// An extra field: "text", "hidden" or "totp". One with this name gets the value and keeps its type, otherwise it is made.
-pub fn field_args(share_id: &str, item_id: &str, kind: &str, name: &str, value: &str) -> Args {
-    if !["text", "hidden", "totp"].contains(&kind) {
-        return Err("invalid field type".into());
-    }
-    let name = field_name(name)?;
-    let mut args = item_args(&["item", "update"], share_id, item_id)?;
-    args.push(format!("--field-type={kind}"));
-    args.push(format!("--field={name}={value}"));
-    within_limit(args)
 }
 
 /// Moves a note to a folder of its vault, or to the top of the vault.
@@ -486,6 +435,12 @@ pub fn download_args(share_id: &str, item_id: &str, attachment_id: &str, output:
     let mut args = item_args(&["item", "attachment", "download"], share_id, item_id)?;
     args.push(id_arg("attachment-id", attachment_id)?);
     args.push(format!("--output={}", output.to_str().ok_or("invalid path")?));
+    Ok(args)
+}
+
+pub fn detach_args(share_id: &str, item_id: &str, attachment_id: &str) -> Args {
+    let mut args = item_args(&["note", "detach"], share_id, item_id)?;
+    args.push(id_arg("attachment-id", attachment_id)?);
     Ok(args)
 }
 
@@ -570,17 +525,16 @@ mod tests {
     }
 
     #[test]
-    fn a_note_template_holds_the_title_and_text_as_json() {
-        let json = note_template("  Cím ", "egy \"sor\"\nmásik").unwrap();
-        let value: serde_json::Value = serde_json::from_str(&json).unwrap();
-        assert_eq!(value["title"], "Cím");
-        assert_eq!(value["note"], "egy \"sor\"\nmásik");
+    fn a_note_goes_in_as_json_with_its_text_as_it_is() {
+        let value: Value = serde_json::from_str(&note_words("  Cím ", "egy \"sor\"\nmásik").unwrap()).unwrap();
+        assert_eq!(value, json!({ "title": "Cím", "note": "egy \"sor\"\nmásik" }));
     }
 
     #[test]
     fn a_note_needs_a_title_and_a_bearable_length() {
-        assert!(note_template("   ", "x").is_err());
-        assert!(note_template("t", &"x".repeat(MAX_NOTE_BYTES + 1)).is_err());
+        assert!(note_words("   ", "x").is_err());
+        assert!(note_words("t", &"x".repeat(MAX_NOTE_BYTES)).is_ok());
+        assert!(note_words("t", &"x".repeat(MAX_NOTE_BYTES + 1)).is_err());
     }
 
     #[test]
@@ -594,95 +548,47 @@ mod tests {
         assert!(create_args("s1", Some("a b")).is_err());
     }
 
-    #[test]
-    fn an_update_sets_the_title_and_the_text_as_fields() {
-        let args = update_args("s1", "i1", " Cím ", "két\nsor = x").unwrap();
-        assert_eq!(args, ["item", "update", "--share-id=s1", "--item-id=i1", "--field=title=Cím", "--field=note=két\nsor = x"]);
-    }
-
-    #[test]
-    fn an_update_needs_a_title_and_a_valid_item_id() {
-        assert!(update_args("s1", "i1", " ", "x").is_err());
-        assert!(update_args("s1", "bad id", "t", "x").is_err());
-    }
-
-    #[test]
-    fn an_update_text_over_the_limit_of_the_system_is_refused() {
-        assert!(update_args("s1", "i1", "t", &"x".repeat(if cfg!(windows) { 32_000 } else { 128 * 1024 })).is_err());
-    }
-
-    #[cfg(not(windows))]
-    #[test]
-    fn a_text_too_long_for_windows_is_accepted_elsewhere() {
-        assert!(update_args("s1", "i1", "t", &"x".repeat(120_000)).is_ok());
-    }
-
-    #[test]
-    fn an_update_of_a_long_accented_text_within_the_limit_is_accepted() {
-        assert!(update_args("s1", "i1", "t", &"á".repeat(30_000)).is_ok());
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn quotes_count_twice_on_the_command_line() {
-        assert!(update_args("s1", "i1", "t", &"\"".repeat(20_000)).is_err());
-    }
-
-    #[test]
-    fn a_new_field_has_its_type_and_its_name() {
-        let args = field_args("s1", "i1", "hidden", "Wifi jelszó", "a=b").unwrap();
-        assert_eq!(args, ["item", "update", "--share-id=s1", "--item-id=i1", "--field-type=hidden", "--field=Wifi jelszó=a=b"]);
-    }
-
-    #[test]
-    fn a_field_cannot_overwrite_the_note_itself() {
-        assert!(field_args("s1", "i1", "text", "Title", "x").is_err());
-        assert!(field_args("s1", "i1", "text", "note", "x").is_err());
-        assert!(field_args("s1", "i1", "text", "a=b", "x").is_err());
-    }
-
     fn field(kind: &str, name: &str, value: &str) -> Field {
         Field { kind: kind.into(), name: name.into(), value: value.into() }
     }
 
-    const VIEW: &str = r#"{"item":{"state":"Active","folder_id":"f1","content":{"title":"T","note":"n","custom_icon":null,"platform_specific":null,"extra_fields":[
-        {"name":"Pin","content":{"Hidden":"12"}},{"name":"Code","content":{"Totp":"ABC"}},{"name":"Empty","content":{"Text":""}}]}},"attachments":[]}"#;
-
     #[test]
-    fn a_note_made_again_without_a_field_keeps_the_rest() {
-        let Remade { template, folder, files } = remade_note(VIEW, &field("totp", "Code", "ABC"), None).unwrap();
-        let fields = json!([{ "kind": "hidden", "title": "Pin", "value": "12" }, { "kind": "text", "title": "Empty", "value": "" }]);
-        assert_eq!(serde_json::from_str::<Value>(&template).unwrap(), json!({ "title": "T", "note": "n", "extra_fields": fields }));
-        assert_eq!(folder.as_deref(), Some("f1"));
-        assert!(files.is_empty());
+    fn a_changed_field_goes_in_with_what_it_was() {
+        let words = field_words(Some(&field("hidden", "Pin", "12")), Some(&field("hidden", "Door", "34"))).unwrap();
+        let value: Value = serde_json::from_str(&words).unwrap();
+        assert_eq!(value, json!({ "from": { "kind": "hidden", "name": "Pin", "value": "12" }, "to": { "kind": "hidden", "name": "Door", "value": "34" } }));
     }
 
     #[test]
-    fn a_note_made_again_takes_its_files_with_it() {
-        let view = VIEW.replace(r#""attachments":[]"#, r#""attachments":[{"id":"a1","content":{"name":"Lease.pdf"}},{"id":"a2","content":{"name":"b.txt"}}]"#);
-        let files = remade_note(&view, &field("hidden", "Pin", "12"), None).unwrap().files;
-        assert_eq!(files, [("a1".to_string(), "Lease.pdf".to_string()), ("a2".to_string(), "b.txt".to_string())]);
+    fn a_field_of_any_kind_can_be_deleted() {
+        let value: Value = serde_json::from_str(&field_words(Some(&field("timestamp", "Day", "5")), None).unwrap()).unwrap();
+        assert_eq!(value["to"], Value::Null);
+        assert_eq!(value["from"]["kind"], "timestamp");
     }
 
     #[test]
-    fn a_changed_field_keeps_its_place_and_its_type() {
-        let Remade { template, .. } = remade_note(VIEW, &field("hidden", "Pin", "12"), Some(&field("text", " Door ", "34"))).unwrap();
-        assert_eq!(serde_json::from_str::<Value>(&template).unwrap()["extra_fields"][0], json!({ "kind": "hidden", "title": "Door", "value": "34" }));
+    fn a_new_field_needs_a_name_and_a_known_kind() {
+        assert!(field_words(None, Some(&field("text", " ", "x"))).is_err());
+        assert!(field_words(None, Some(&field("timestamp", "a", "x"))).is_err());
+        assert!(field_words(None, None).is_err());
+    }
+
+    fn imported(title: &str, folder_id: Option<&str>) -> ImportedNote {
+        ImportedNote { title: title.into(), note: "n".into(), folder_id: folder_id.map(Into::into), created: Some(1), modified: None }
     }
 
     #[test]
-    fn a_note_a_template_cannot_hold_is_not_made_again() {
-        let pin = field("hidden", "Pin", "12");
-        assert!(remade_note(&VIEW.replace(r#""attachments":[]"#, r#""attachments":[{"id":"a"}]"#), &pin, None).is_err());
-        assert!(remade_note(&VIEW.replace(r#"{"Totp":"ABC"}"#, r#"{"Timestamp":5}"#), &pin, None).is_err());
-        assert!(remade_note(&VIEW.replace("Active", "Trashed"), &pin, None).is_err());
-        assert!(remade_note(VIEW, &field("hidden", "Pin", "changed"), None).is_err());
-        assert!(remade_note(VIEW, &pin, Some(&field("hidden", "note", "x"))).is_err());
+    fn imported_notes_keep_their_dates_and_folders() {
+        let value: Value = serde_json::from_str(&import_words(&[imported("A", Some("f1"))]).unwrap()).unwrap();
+        assert_eq!(value, json!([{ "title": "A", "note": "n", "folder_id": "f1", "created": 1, "modified": null }]));
     }
 
     #[test]
-    fn an_unknown_field_type_is_refused() {
-        assert!(field_args("s1", "i1", "timestamp", "a", "x").is_err());
+    fn an_import_with_a_bad_note_or_too_many_is_refused() {
+        assert!(import_words(&[]).is_err());
+        assert!(import_words(&[imported("", None)]).is_err());
+        assert!(import_words(&[imported("A", Some("a b"))]).is_err());
+        assert!(import_words(&(0..=MAX_IMPORTED_NOTES).map(|_| imported("A", None)).collect::<Vec<_>>()).is_err());
     }
 
     #[test]
@@ -717,21 +623,13 @@ mod tests {
         assert!(upload_args("s1", "i1", Path::new("a.pdf"), " ").is_err());
     }
 
-    #[cfg(not(target_os = "android"))]
-    #[test]
-    fn the_own_cli_comes_before_the_packed_one() {
-        let here = std::env::current_exe().unwrap();
-        let missing = here.with_file_name("no-such-program");
-        assert_eq!(first_there([Some(here.clone()), Some(missing.clone())]), Some(here.clone()));
-        assert_eq!(first_there([Some(missing.clone()), Some(here.clone())]), Some(here));
-        assert_eq!(first_there([None, Some(missing)]), None);
-    }
-
     #[cfg(windows)]
     #[test]
-    fn the_cli_runs_without_telemetry() {
+    fn the_cli_runs_without_telemetry_and_on_a_session_of_its_own() {
         let command = program().unwrap();
-        assert!(command.get_envs().any(|(name, value)| name == "PROTON_PASS_DISABLE_TELEMETRY" && value.is_some()));
+        let is_set = |wanted: &str| command.get_envs().any(|(name, value)| name == wanted && value.is_some());
+        assert!(is_set("PROTON_PASS_DISABLE_TELEMETRY"));
+        assert!(is_set("PROTON_PASS_SESSION_DIR"));
     }
 
     #[test]

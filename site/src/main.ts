@@ -10,7 +10,7 @@ const WINDOW = { width: 1180, height: 760 };
 const PHONE = { width: 360, height: 764 };
 
 const shots: Shot[] = [
-  { name: "note", ...WINDOW, title: "Write", text: "Lists, quotes, code and a highlighter. Passwords, one-time codes and files stay with the note they belong to." },
+  { name: "note", ...WINDOW, title: "Write", text: "Tasks, tables, pictures, a highlighter and links between notes. Passwords, one-time codes and files stay with the note they belong to." },
   { name: "phone", ...PHONE, title: "On your phone", text: "The same notes on Android, on a layout made for a small screen." },
   { name: "search", ...WINDOW, title: "Search", text: "One field for every vault. You see the line that has the word." },
   { name: "widget", width: 1080, height: 500, title: "Widget", text: "Search, or open today's note, from the home screen. You choose the vault and folder it goes to." },
@@ -18,7 +18,11 @@ const shots: Shot[] = [
 ];
 
 const features: [name: string, detail: string][] = [
-  ["Notes", "Highlight, bold, italic, lists, quotes and code, kept as plain characters in the note"],
+  ["Notes", "Headings, tasks, tables, lists, quotes, code and a highlighter, kept as plain Markdown in the note"],
+  ["Links", "[[ links to another note. Each note shows what links to it, and a graph shows them all"],
+  ["Pictures", "Paste one into a note, or show an attached one in the text"],
+  ["Versions", "The earlier versions of a note, to look at, copy or restore"],
+  ["Import and export", "From an Obsidian vault or a folder of .md files, and back to one, on a computer"],
   ["Folders", "Folders inside folders, moved by dragging"],
   ["Today's note", "One key or one tap opens the note with today's date, or starts it"],
   ["Search", "Titles first, then the texts, over all vaults or in one note"],
@@ -67,7 +71,7 @@ function downloadRow({ system, name, size, sha256 }: Download): HTMLLIElement {
   ]);
 }
 
-mount("download-text", document.createTextNode(`Version ${version}, free and open source. You need a Proton account. Proton's pass-cli is in every file.`));
+mount("download-text", document.createTextNode(`Version ${version}, free and open source. You need a Proton account. Everything it needs is in the file.`));
 mount("download-list", ...(downloads as Download[]).map(downloadRow));
 
 mount("feature-table", element("tbody", {}, features.map(([name, detail]) => element("tr", {}, [element("th", { scope: "row", textContent: name }), element("td", { textContent: detail })]))));

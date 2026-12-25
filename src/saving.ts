@@ -2,10 +2,10 @@ import { dropNote, findFolder, message, notify, patchNote, setNotes, store, uplo
 import { keepNow } from "./keeping";
 import { inBackground, track } from "./background";
 import { moment } from "./moment";
-import { createNote, listAttachments, moveNote, OfflineError, readContent, readNote, remakeNote, SignedOutError, trashNote, updateNote } from "./pass/api";
+import { createNote, moveNote, OfflineError, readContent, readNote, SignedOutError, trashNote, updateNote } from "./pass/api";
 import { plainText } from "./pass/markdown";
 import { changedElsewhere, findSaved, versionOf } from "./pass/merge";
-import type { ExtraField, Note, NoteVersion } from "./pass/model";
+import type { Note } from "./pass/model";
 import { cleanTitle, titleFrom } from "./pass/title";
 import { placeReady, realId, retryPlaces } from "./places";
 import { SaveQueue } from "./save-queue";
@@ -154,83 +154,8 @@ async function sendToTrash(note: Note, itemId: string): Promise<boolean> {
   }
 }
 
-/** Lets a note go on as the one Proton made again of it. What was written here since then still has to be saved there. */
-function adopt(id: string, { title, text }: NoteVersion, shareId: string, itemId: string): void {
-  setNotes(shareId, (notes) =>
-    withoutCopies(notes, id, itemId).map((n) => {
-      if (n.id !== id) return n;
-      const isSame = n.title.trim() === title.trim() && n.text.trimEnd() === text.trimEnd();
-      return { ...n, itemId, savedAt: moment(), ...(isSame ? {} : { local: "dirty" as const, known: [{ title, text }] }) };
-    }),
-  );
-  if (findNote(store.current, id)?.local) saves.touch(id);
-}
-
-/** Moves the old one of a note made again to the trash. Without a connection it waits for the next saving. */
-async function trashOld(id: string, shareId: string, from: string): Promise<void> {
-  trashed.set(from, Infinity);
-  try {
-    await trashNote(shareId, from);
-    trashed.set(from, moment());
-  } catch (error) {
-    if (error instanceof OfflineError) return;
-    trashed.delete(from);
-    patchNote(id, { remaking: undefined });
-    throw new Error(`${TEXT.oldStays} ${message(error)}`);
-  }
-  patchNote(id, { remaking: undefined });
-}
-
-const hasAllFiles = async (shareId: string, from: string, itemId: string): Promise<boolean> =>
-  (await listAttachments(shareId, itemId)).length >= (await listAttachments(shareId, from)).length;
-
-/** Moves a new note that did not get all the files to the trash; the old one is still whole. */
-async function dropHalfMade(id: string, shareId: string, itemId: string): Promise<void> {
-  await trashNote(shareId, itemId);
-  trashed.set(itemId, moment());
-  setNotes(shareId, (notes) => notes.filter((note) => note.itemId !== itemId));
-  patchNote(id, { remaking: undefined });
-}
-
-/** Ends a making again that was cut off: Proton may have the new note although its answer never came. */
-async function settleRemake(id: string): Promise<void> {
-  const note = findNote(store.current, id);
-  if (!note?.remaking) return;
-  const { shareId, remaking } = note;
-  if (note.itemId === remaking.from) {
-    const itemId = findSaved((await readContent(shareId)).notes, remaking, remaking.known)?.itemId;
-    if (!itemId) return patchNote(id, { remaking: undefined });
-    if (note.hasFiles && !(await hasAllFiles(shareId, remaking.from, itemId))) return dropHalfMade(id, shareId, itemId);
-    adopt(id, remaking, shareId, itemId);
-  }
-  await trashOld(id, shareId, remaking.from);
-}
-
-/** Changes a field in a way the CLI cannot do in place, or drops it: the note is made again, and the old one goes to the trash. The note stays the same one here. */
-export const remake = (id: string, field: ExtraField, to: ExtraField | null): Promise<void> =>
-  saves.after(id, async () => {
-    await settleRemake(id);
-    const note = findNote(store.current, id);
-    const from = note?.itemId;
-    if (!note || !from) throw new Error(TEXT.saveFailed);
-    const { shareId, title, text } = note;
-    patchNote(id, { remaking: { from, title, text, known: knownItems() } });
-    await keepNow();
-    try {
-      const itemId = await remakeNote(shareId, from, field, to);
-      if (!itemId) throw new Error(TEXT.saveFailed);
-      adopt(id, { title, text }, shareId, itemId);
-    } catch (error) {
-      await settleRemake(id).catch(() => undefined);
-      if (findNote(store.current, id)?.itemId === from) throw error;
-      return;
-    }
-    await trashOld(id, shareId, from);
-  });
-
 /** Trashes a note after its last changes are saved, so the trash has them too. When they cannot be, it stays, or goes without them if `lossy`. */
 async function trashOne(picked: Note, lossy: boolean): Promise<boolean> {
-  if (picked.remaking) await saves.after(picked.id, () => settleRemake(picked.id)).catch(() => undefined);
   const note = findNote(store.current, picked.id);
   if (!note) return false;
   if (isHomeless(store.current, note)) {
@@ -331,8 +256,6 @@ export async function saveAll(): Promise<void> {
 
 /** Sends the moves and the notes Proton does not have yet. */
 export async function saveNotes(): Promise<void> {
-  const remakes = allNotes(store.current).filter((note) => note.remaking);
-  await Promise.all(remakes.map(({ id }) => saves.after(id, () => settleRemake(id)).catch((error) => (error instanceof OfflineError ? undefined : notify("error", message(error))))));
   const moves = movingNotes(store.current).map((note) => move(note.id));
   for (const note of unsavedNotes(store.current)) if (note.local !== "pending") saves.touch(note.id);
   await Promise.all([...moves, saves.flushAll()]);

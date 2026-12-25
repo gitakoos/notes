@@ -29,9 +29,15 @@ function pdf(lines: readonly string[]): string {
 
 const CONTENT: Record<string, string> = {
   plan: FLOOR_PLAN,
+  plan3: FLOOR_PLAN,
   lease: pdf(["Lease agreement", "Flat: 14 Willow Lane, 2nd floor", "Term: 1 March 2026 to 28 February 2028", "Rent: 940 a month, due on the 5th", "Deposit: two months, returned within 30 days", "Notice: 60 days, in writing"]),
   router: "# Home router, exported 2026-12-02\nhostname willow\nlan 192.168.10.0/24\ndhcp 192.168.10.100 - 192.168.10.199\nguest-network on\nupnp off\nwps off\n",
 };
 
+const attached = new Map<string, Uint8Array<ArrayBuffer>>();
+
+/** Keeps what was attached while trying the page, until it is loaded again. */
+export const keepDemoFile = (id: string, content: Uint8Array<ArrayBuffer>): void => void attached.set(id, content);
+
 /** What is in a sample file; one attached while trying the page is a line of text. */
-export const demoFile = (id: string): Uint8Array<ArrayBuffer> => bytes(CONTENT[id] ?? "Sample file\n");
+export const demoFile = (id: string): Uint8Array<ArrayBuffer> => attached.get(id) ?? bytes(CONTENT[id] ?? "Sample file\n");

@@ -1,6 +1,6 @@
 # Architecture
 
-Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to the official `pass-cli`. This page describes Windows, with the installer in [WINDOWS.md](WINDOWS.md); what is different is in [LINUX.md](LINUX.md) and [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
+Notes is a Tauri 2 app (static Vite + TypeScript page, small Rust host) that shows and writes the notes of a Proton Pass account. It has no backend of its own: every operation on the notes is a call to `pass-cli`, Proton's command line tool, with a few commands added ([PASS-CLI.md](PASS-CLI.md)). This page describes Windows, with the installer in [WINDOWS.md](WINDOWS.md); what is different is in [LINUX.md](LINUX.md) and [ANDROID.md](ANDROID.md). The assistant, off at first, talks to Lumo's API or to a model on the same computer.
 
 ```
 page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli  --> Proton
@@ -9,17 +9,17 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 
 ## Modules
 
-- `src/pass/` the notes themselves, pure and tested: `model.ts` (the CLI's JSON as `Vault`, `Folder`, `Note`, `Attachment`), `tree.ts`, `search.ts`, `sort.ts`, `title.ts`, `markdown.ts` (finds the marks and lines, toggles and strips them), `merge.ts` (a fresh reading joined with what is not saved), `files.ts` (what kind of file can be shown, its name), `snapshot.ts` (what is kept on this computer), `totp.ts` (RFC 6238 with WebCrypto).
+- `src/pass/` the notes themselves, pure and tested: `model.ts` (the CLI's JSON as `Vault`, `Folder`, `Note`, `Attachment`), `tree.ts`, `search.ts`, `sort.ts`, `title.ts`, `markdown.ts` (finds the marks and lines, toggles and strips them), `merge.ts` (a fresh reading joined with what is not saved), `files.ts` (what kind of file can be shown, its name), `table.ts` (rows and columns), `links.ts` (`[[links]]`, who links where, a new title in the links), `graph.ts` (where the dots stand), `history.ts` (which versions are worth showing), `import.ts` and `export.ts` (notes from and to Markdown files), `snapshot.ts` (what is kept on this computer), `totp.ts` (RFC 6238 with WebCrypto).
 - `src/pass/api.ts` the only place that calls the host (`invoke`), and the kinds of failure: offline, signed out, refused. Outside the app (the browser while developing) it answers from `src/pass/demo.ts`.
 - `src/assistant/` the assistant: `question.ts` (what is sent), `answer.ts` (the stream, and the answer in the marks of a note), `files.ts` (a file made ready for a question), `ask.ts` (asks, stops, words the errors).
 - `src/state.ts` the state and its store; `src/app-store.ts` the one store of the window, with the toast and changes of notes, folders and vaults.
-- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left.
+- `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left. `src/transfer.ts` imports and exports a vault. `src/pictures.ts` keeps the pictures of the open note in memory.
 - `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language and lists, `src/last.ts` the account and the vaults used last. `src/languages/` every word of the window, a file for each language with the names of `en.ts`; `src/text.ts` picks the chosen one.
 - `src/licences.json` every program inside the app with its licence, written by `scripts/licences.ts` (`npm run licences`, after a change of the dependencies); `src/licences.ts` searches it.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
 - `src/lock.ts` when the app locks itself and what waits until it is open; `src/pass/uploads.ts` the list of what reached Proton.
-- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-page.ts` (the settings and the pages under them), `sync-page.ts` (what waits, what reached Proton), `lock-settings.ts`, `lock-page.ts` (what stands over everything while the app is locked), `about-page.ts` (About, and what the app can access), `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
+- `src/ui/` the window: `app.ts` (path, keys, what the panel shows), `sidebar.ts`, `account-bar.ts`, `vault-page.ts` (choosing a vault), `place.ts` (folder content), `note.ts` (the open note), `editor.ts` and `live-text.ts` (CodeMirror 6, and the marks drawn in it), `fields.ts`, `field-form.ts`, `viewer.ts` (a file, attached or from outside), `pdf.ts` (the pages of a PDF on Linux and on a phone, and of a protected one anywhere, with pdf.js), `palette.ts` (search window), `find-bar.ts` and `found.ts` (the search in the open note on a phone, and its marks), `dialog.ts`, `prompts.ts`, `settings-page.ts` (the settings and the pages under them), `sync-page.ts` (what waits, what reached Proton), `lock-settings.ts`, `lock-page.ts` (what stands over everything while the app is locked), `about-page.ts` (About, and what the app can access), `popover.ts` (menu, format bar), `row-tools.ts`, `naming.ts` (a name typed in its row; the lists are not drawn again while it is open), `drag.ts` (notes and folders onto a folder), `file-drop.ts` (files from outside), `ask-window.ts`, `ask-pill.ts` and `ask-box.ts` (the assistant's window, its pill in a note, the question box in both), `text-world.ts` (what the text needs to know of the other notes and the files), `link-picker.ts` (the notes offered after `[[`), `table-keys.ts` (the cursor in a table), `versions.ts` (the earlier versions), `graph.ts`, `transfer-dialog.ts` (import and export), `limits.ts`, `marks.ts`, `tool.ts` and `sorting.ts` (the filter and sort buttons).
 - `src/phone.ts` whether the page is laid out for a phone, Android's back button and the colours of its bars; `src/ui/phone-bar.ts` the bar at the bottom there.
 - `src/window.ts` the controls of the own title bar; the window has no system frame.
 
@@ -37,14 +37,19 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `pass_notes` | `item list` with only active notes, with their hidden values and the folders |
 | `pass_item` | `item view` (one note before it is saved and after a field or a file of it was changed, and its attached files) |
 | `pass_create_note` | `item create note --from-template -`, the JSON `{title, note}` through the standard input |
-| `pass_update_note` | `item update --field=title=… --field=note=…` |
+| `pass_update_note` | `note edit`, the JSON `{title, note}` through the standard input |
+| `pass_note_history` | `note history` |
+| `pass_import_notes` | `note import`, up to 100 notes as JSON through the standard input |
 | `pass_trash_note`, `pass_move_note` | `item trash`, `item move` |
 | `pass_create_folder`, `pass_rename_folder`, `pass_move_folder` | `folder create`, `folder update`, `folder move` |
 | `pass_delete_folder` | `item list` first, then `folder delete` only when nothing is in the folder: it deletes for good. When the CLI complained beside the list, something was left out of it, and nothing is deleted |
-| `pass_set_field` | `item update --field-type=… --field=name=value` |
-| `pass_remake_note` | `item view`, then `item create note --from-template -` with one field changed or left out, and `item attachment download` before and `upload` after it for each attached file; the page then trashes the old note |
+| `pass_change_field` | `note edit`, the JSON `{from, to}` with the field as it was and as it will be, through the standard input |
+| `pass_detach` | `note detach` |
 | `pass_pick_file`, `pass_attach` | the system's dialog for a file; then `item attachment upload` with the name typed in the app |
 | `pass_read_file` | `item attachment download` to an own folder in the temp directory, read and deleted at once; the page gets the bytes |
+| `keep_pasted` | no CLI, the bytes of a pasted picture, up to 40 MB, kept as a chosen file until it is attached |
+| `pick_folder` | no CLI, the system's dialog for a folder; the page gets the names and dates of the files in it, not where it is |
+| `export_open`, `export_note`, `export_file` | no CLI, a new folder where the user says; the text of a note or, with `item attachment download`, a file written into it. The host checks every name and never writes over a file |
 | `pass_save_file` | asks for the place with the system's dialog, then downloads and writes it there |
 | `clipboard_read`, `clipboard_copy_secret` | no CLI, the system's clipboard |
 | `open_page` | no CLI, opens akoos.eu, the website, the source code or the latest release in the browser; the page names one of them and cannot give an address |
@@ -64,9 +69,9 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `assistant_models`, `assistant_ask`, `assistant_stop` | no CLI, `GET /models` and `POST /chat/completions` of the chosen service |
 | `store_read`, `store_write`, `store_set_aside`, `store_clear` | no CLI, the encrypted copy and the changes since it was written |
 
-Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is found at `PASS_CLI_PATH`, then `%LOCALAPPDATA%\Programs\ProtonPass\pass-cli.exe`, then beside the app, where the installer puts it, then the PATH. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
+Ids must match `[A-Za-z0-9_=-]{1,200}` and are passed as `--option=value`, so a value can never become an option. The CLI is the one that comes with the app, or the one at `PASS_CLI_PATH`; an installed one is not looked for. No console window opens. A call that does not end is stopped: after 90 seconds, a file after 30 minutes, the sign-in after 12. That counts as being offline: a note, its move and a new vault or folder stay and go again, a rename, move or deletion of a folder and a trashed note go back to what they were.
 
-A changed text and a field's value are on the command line of `pass-cli` while it runs, because it has no other way to take them. Programs of the same Windows user can see it for that moment, on Linux those of every user of the computer. A computer that logs every started program, as a company's may, keeps it in that log.
+The texts of notes and the values of fields go to `pass-cli` through its standard input. On its command line are ids, the names of vaults, folders and attached files, and the place of a file while it is attached or downloaded.
 
 ## How often `pass-cli` runs
 
@@ -90,9 +95,9 @@ On Proton's plans for companies, reading a vault can count there as use of the i
 - Another file there, written the same way: the ids of the account and of the vaults used last (`src/last.ts`).
 - `%LOCALAPPDATA%\eu.akoos.notes\assistant\lumo-key.bin`: the Lumo API key, encrypted the same way. The page can set and delete it and ask whether there is one, but never gets it back. Signing out deletes it.
 - `localStorage`, key `notes.settings`: theme, language, what the lists show, who the assistant is with its model and local address, whether the app is locked and after how long. The page needs these before it can draw anything, so they are not encrypted; nothing of the account or a note is in them.
-- An attached file that is opened lives in memory while its window is open. It is on the disk only while it downloads, or while a note with files is made again, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
+- An attached file that is opened lives in memory while its window is open. A picture in a text stays in memory until the app is closed or newer ones need the room. A file is on the disk only while it downloads, and a pasted picture while it is attached, in `%TEMP%\eu.akoos.notes-files`; what a crash left there is deleted at the next start.
 - A copied hidden value or code is left out of the clipboard history and the cloud clipboard, and is taken off after 60 seconds, on Android within two minutes when the app was closed until then (`SecretClip.kt`), at sign-out and, on a computer, when the app closes, unless something else was copied since. Android does not tell an app in the background what is on the clipboard, so there anything is taken off then.
-- The Proton session lives in `pass-cli`'s own store in `%APPDATA%\proton-pass-cli`, encrypted by it. The app never sees a password. The host sets no token and takes one set for scripts (`PROTON_PASS_PERSONAL_ACCESS_TOKEN`) away from the calls of the app.
+- The Proton session lives in `%LOCALAPPDATA%\eu.akoos.notes\session`, encrypted by `pass-cli` with a key it keeps in the Windows credential store. It is not the session of an installed `pass-cli`. The app never sees a password. The host sets no token and takes one set for scripts (`PROTON_PASS_PERSONAL_ACCESS_TOKEN`), and another place for the key of the session (`PROTON_PASS_KEY_PROVIDER`), away from the calls of the app.
 - The page's content security policy allows no network: only its own files, the host's IPC, and `blob:` for a picture, sound, video or PDF that is open. The window cannot go to another page, open a new one or download.
 
 ## Which addresses are used
@@ -116,7 +121,7 @@ It is off until it is turned on in the settings. Then the app starts locked, and
 - On Windows it asks for Windows Hello, on Android for the screen lock of the phone. The app gets a yes or a no, never the PIN or the fingerprint. On Linux it is a password of the app. Only what PBKDF2-HMAC-SHA256 makes of it, with 600 000 rounds and a random salt, is kept, encrypted with the key from the keyring (`lock.bin`).
 - While it is locked a page stands over everything: no key, no dropped file, no message and no widget reaches what is under it. A window or a list that was still on its way opens after the lock. What waits goes on being saved. The content is hidden at once when the window is minimized, before the lock is due. The taskbar shows the icon in place of a picture of the window, and an Android older than 13 keeps no picture in the recent apps. Android keeps the last picture of the page while the app is away and shows it first when the app comes back, so with the lock on the page is hidden (`MainActivity.kt`) from when the app is left until it has drawn itself again. The question for the owner waits for that too.
 - Turning it off, or making it wait longer or only lock when minimized, asks first. When the question fails, the app stays locked, and a refused one does not count as using the app. When Windows Hello or the screen lock was removed, there is nothing left to ask for: the app opens, turns the lock off and says so.
-- It keeps away someone who sits down at an open computer or picks up an open phone. It is not what encrypts the copy; that is DPAPI, the keyring or the Android Keystore, with or without the lock. On Windows `pass-cli` in a terminal reads the same session, and the lock does not stop that.
+- It keeps away someone who sits down at an open computer or picks up an open phone. It is not what encrypts the copy; that is DPAPI, the keyring or the Android Keystore, with or without the lock. On Windows another program of the same user could use the session, and the lock does not stop that.
 
 ## The assistant
 
@@ -137,15 +142,31 @@ A note has the app's own `id`, which never changes, and Proton's `itemId`, which
 
 After a create the id comes from the CLI's output. What was sent is kept with the note until the answer comes, also over a restart. When the answer was lost, the vault is read first and the note with the same title and text is taken, so a note is not made twice. A reading never undoes a note that is not saved or was saved after the reading started (`mergeNotes`); a note changed here and gone from Proton becomes a new one. What is the same after a reading stays the same object, so nothing is drawn or written for it. The times that decide this come from a clock that only goes forward (`src/moment.ts`), not from the one of the computer.
 
-A note can be changed here and on another device at the same time. From its first change here a note keeps, as `known`, the title and text Proton had, and what was sent since. Before every save the note is read again (`readNote`). When that or a reading of the vault brings a text that is none of these, it was written somewhere else (`changedElsewhere`): it becomes a note of its own beside this one, with "from another device" in its title, and then the change made here is saved. `pass-cli` cannot say which version a save replaces, so a change made elsewhere in the second or two between that reading and the save is not noticed; Proton Pass has it among the earlier versions of the note.
+A note can be changed here and on another device at the same time. From its first change here a note keeps, as `known`, the title and text Proton had, and what was sent since. Before every save the note is read again (`readNote`). When that or a reading of the vault brings a text that is none of these, it was written somewhere else (`changedElsewhere`): it becomes a note of its own beside this one, with "from another device" in its title, and then the change made here is saved. The save goes over the newest version Proton has, so a change made elsewhere in the second or two between that reading and the save is not noticed; Proton Pass has it among the earlier versions of the note.
+
+## The text of a note
+
+A note is plain text with Markdown marks, as Proton Pass stores and shows it. Tasks (`- [ ]`), headings, tables, `[[links]]` and `![[pictures]]` are only drawn differently (`live-text.ts`); the characters stay as they are, so the note can be read in Proton's own apps too.
+
+- A link names a note by its title. When titles are the same, the one in the same folder is taken, then the one changed last. A link stays within its vault. When a note gets a new title here, the notes that link to it get it too, as ordinary changes.
+- A picture in a text names an attached file of the same note. It is downloaded when the note is opened, up to 30 MB, and kept only in memory, up to 80 MB for all notes.
+- The links, "Linked from" and the graph are worked out from the texts on this device. Nothing of them is stored or sent.
+
+## Earlier versions
+
+Proton keeps the versions of a note. `note history` gets them when the window of the versions is opened, and nothing of them is kept on this device. Versions saved within five minutes count as one, and one that is the same as the next is left out. "Restore" writes the old title and text as an ordinary change, so the version from before is among them too. Fields and attached files are not part of it.
+
+## Import and export
+
+A folder of `.md` files, such as an Obsidian vault, becomes notes in a new vault or in one that is there. Folders, links and dates stay. The properties at the top of a file stay in the text. A picture or file comes along when a note has it in its text; the window says how many do not. A note that is there already, with the same folder, title and text, is not made again, so an import that was stopped can be started again. After "too many requests" it rests for a minute.
+
+The export writes a new folder with an `.md` file for each note, the folders, and the files in `attachments`. Hidden values and one-time code keys are left out, and the window says how many. The files are not encrypted.
 
 ## Without a connection
 
 A call that cannot reach Proton, and the system's own word that the network is gone, turn on `offline`. The title bar then says it, on a phone a line above the bottom bar, with the number of notes that wait. It is tried again every minute and when the system says that the network is back. Reading, writing, new notes, vaults and folders work from the encrypted copy. Attached files, hidden values, one-time codes, the assistant's Lumo and the sign-in need a connection.
 
 ## Vaults and folders made here
-
-A field that is renamed or deleted makes the note again (`remake` in `src/saving.ts`). Before the CLI is called the note keeps `remaking` in the encrypted copy: its old id, title and text and the ids known then. When the answer is lost or the app is closed in between, the next saving looks for the new note by these, goes on with it and trashes the old one, so there are not two. A new one with fewer attached files than the old one goes to the trash instead, and the old one stays.
 
 A new vault or folder is shown at once under an id of the app (`new-…`) with the mark `pending`, and notes can be written in it. `placeReady` makes it in Proton, after the vault and the folders it is in, and then puts Proton's id in its place everywhere. A note waits for its folder. The name that was sent and the ids known before are kept with it, also over a restart, so after a lost answer it is looked for first and not made twice. A menu or a name field opened before the answer may still have the old id: `realId` gives the one in force. Without a connection it is tried again by itself; a refused one stays with its mark and can be tried again from its menu.
 
@@ -157,7 +178,7 @@ Moves of notes show at once too: the note is `moving` until Proton took it, and 
 
 ## Signing out
 
-`signOut` saves every note first and stops when one is not in Proton yet; one whose vault is gone can never get there, so it says that and gives it up when asked once more; its dialog cannot be closed until it is done. Then it takes a copied secret off the clipboard, runs `pass-cli logout`, which ends the CLI's session, deletes the encrypted copy and the Lumo key, turns off the lock, deletes the ids of the account and the vaults, and loads the page again. Theme and language stay.
+`signOut` saves every note first and stops when one is not in Proton yet; one whose vault is gone can never get there, so it says that and gives it up when asked once more; its dialog cannot be closed until it is done. Then it takes a copied secret off the clipboard, runs `logout`, which ends the session at Proton, deletes what is left of its folder, the encrypted copy and the Lumo key, turns off the lock, deletes the ids of the account and the vaults, and loads the page again. Theme and language stay.
 
 ## Working on it
 

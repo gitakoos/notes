@@ -221,6 +221,10 @@ describe("formatAtCursor", () => {
 });
 
 describe("plainText", () => {
+  it("leaves the pictures out", () => {
+    expect(plainText("see ![[a.png|300]] here\n![[b.png]]\nLeaky tap")).toBe("see  here\n\nLeaky tap");
+  });
+
   it("takes the marks off", () => {
     expect(plainText("**egy** *kettő* ~~három~~ `négy` <u>öt</u>")).toBe("egy kettő három négy öt");
   });
@@ -231,5 +235,76 @@ describe("plainText", () => {
 
   it("leaves plain text as it is", () => {
     expect(plainText("a\n\nb")).toBe("a\n\nb");
+  });
+});
+
+describe("headings, tasks, lines and tables", () => {
+  const kinds = (src: string): string[] => parseLines(src).map(({ kind }) => kind);
+
+  it("knows a heading and its level, not a tag", () => {
+    expect(parseLines("## Beds")[0]).toMatchObject({ kind: "heading", indent: 2, contentFrom: 3 });
+    expect(kinds("#garden")).toEqual(["text"]);
+  });
+
+  it("knows an open and a done task", () => {
+    expect(parseLines("- [ ] a")[0]).toMatchObject({ kind: "task", isDone: false, boxAt: 3, contentFrom: 6 });
+    expect(parseLines("  1. [x] a")[0]).toMatchObject({ kind: "task", isDone: true, indent: 1 });
+    expect(kinds("- [a] b")).toEqual(["bullet"]);
+  });
+
+  it("knows a line across, but not in a table", () => {
+    expect(kinds("---")).toEqual(["rule"]);
+    expect(kinds("a|b\n---|---")).toEqual(["row", "columns"]);
+  });
+
+  it("knows a table only when the head and the dashes fit", () => {
+    expect(kinds("| a | b |\n| --- | --- |\n| c | d |\nend")).toEqual(["row", "columns", "row", "text"]);
+    expect(kinds("| a | b |\n| --- |")).toEqual(["text", "text"]);
+    expect(kinds("```\n| a |\n| --- |\n```")).toEqual(["fence", "code", "code", "fence"]);
+  });
+
+  it("does not end a cell at a line after a backslash", () => {
+    expect(parseLines("| a \\| b | c |\n| --- | --- |")[0]!.row!.cells).toHaveLength(2);
+  });
+
+  it("goes on with an open task", () => {
+    expect(nextLineSign("- [x] a")).toEqual({ sign: "- [ ] ", ends: false });
+    expect(nextLineSign("- [ ] ")).toEqual({ sign: "", ends: true });
+  });
+
+  it("reads them as plain words", () => {
+    expect(plainText("# Beds\n- [x] dig\n---\n| a | b |\n| --- | --- |\n| c | **d** |")).toBe("Beds\ndig\na\tb\nc\td");
+  });
+});
+
+describe("links and marks of other editors", () => {
+  const kinds = (src: string): string[] => parseMarks(src, 0, src.length).map(({ kind }) => kind);
+
+  it("knows a link to a note, a picture and an address", () => {
+    expect(parseMarks("[[Garden|beds]]", 0, 15)[0]).toMatchObject({ kind: "link", target: "Garden", innerFrom: 9, innerTo: 13 });
+    expect(parseMarks("![[bed.png|300]]", 0, 16)[0]).toMatchObject({ kind: "image", target: "bed.png" });
+    expect(parseMarks("[here](https://a.b)", 0, 19)[0]).toMatchObject({ kind: "web", target: "https://a.b", innerFrom: 1, innerTo: 5 });
+  });
+
+  it("knows bold and italic with low lines, not a name that has them", () => {
+    expect(kinds("__a__ _b_")).toEqual(["bold", "italic"]);
+    expect(kinds("snake_case_name and /_next/_x")).toEqual([]);
+  });
+
+  it("does not look for marks in a link", () => {
+    expect(kinds("[[a*b*c]]")).toEqual(["link"]);
+  });
+});
+
+describe("a sign for the line", () => {
+  it("makes a list a checklist and takes it off", () => {
+    expect(toggleFormat("- a\n- b", 0, 7, "task").text).toBe("- [ ] a\n- [ ] b");
+    expect(toggleFormat("- [ ] a", 0, 7, "task").text).toBe("a");
+  });
+
+  it("makes a heading smaller each time, then text", () => {
+    expect(formatAtCursor("a", 1, "heading").text).toBe("# a");
+    expect(formatAtCursor("# a", 3, "heading").text).toBe("## a");
+    expect(formatAtCursor("### a", 5, "heading").text).toBe("a");
   });
 });

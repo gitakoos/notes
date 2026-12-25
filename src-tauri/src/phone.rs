@@ -88,7 +88,9 @@ pub fn cli_path() -> Result<PathBuf, String> {
 /// What the CLI needs to know here: where it may write, and the key it encrypts its session with.
 pub fn cli_settings() -> Result<Vec<(&'static str, String)>, String> {
     let Places { files, cache, .. } = places()?;
-    let session = files.join("pass");
+    let session = files.join("session");
+    // (the session of Proton's own client, from the test builds: this one cannot use it)
+    let _ = std::fs::remove_dir_all(files.join("pass"));
     std::fs::create_dir_all(&session).map_err(|e| e.to_string())?;
     let text = |path: &Path| path.to_str().map(str::to_string).ok_or("invalid path");
     Ok(vec![

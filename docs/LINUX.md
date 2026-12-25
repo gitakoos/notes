@@ -1,6 +1,6 @@
 # The Linux app
 
-The same page and Rust host as on Windows, as a Flatpak with the official `pass-cli` inside. It is made for Wayland and X11, and has been tried on X11.
+The same page and Rust host as on Windows, as a Flatpak with the changed `pass-cli` of the app inside ([PASS-CLI.md](PASS-CLI.md)). It is made for Wayland and X11, and has been tried on X11.
 
 ## Install
 
@@ -25,7 +25,7 @@ The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50
 - **PDF** is drawn with [pdf.js](https://mozilla.github.io/pdf.js/), as on a phone.
 - Starting the app again brings the open window forward.
 
-Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/pass`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
+Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/session`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
 
 ## Build
 
@@ -36,4 +36,4 @@ flatpak-builder --user --install-deps-from=flathub --force-clean --repo=../notes
 flatpak build-bundle ../notes-repo Notes-0.1.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
-`flatpak/eu.akoos.notes.yml` names the version of `pass-cli` and its SHA-256 sums from Proton's own list. It has the sums for 64-bit ARM too, but only the x86-64 package has been built and tried.
+`flatpak/eu.akoos.notes.yml` gets the source of `pass-cli` by its commit, applies `pass-cli/notes.patch` and builds it with the OpenSSL of the GNOME runtime. Only the x86-64 package has been built and tried.

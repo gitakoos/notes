@@ -111,7 +111,7 @@ pub fn keys() -> Result<&'static Keys, String> {
 }
 
 fn session_folder(keys: &Keys) -> PathBuf {
-    glib::user_data_dir().join("eu.akoos.notes").join("pass").join(hex(&keys.session[..8]))
+    glib::user_data_dir().join("eu.akoos.notes").join("session").join(hex(&keys.session[..8]))
 }
 
 /// What the CLI needs to know here: where its session is, and the key it encrypts it with. By itself it would keep the key in

@@ -3,11 +3,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::SystemTime;
 
 const MAX_NAME_CHARS: usize = 120;
 const MAX_EXTENSION_CHARS: usize = 16;
 /// The window shows files up to this size; bigger ones are only saved.
 const MAX_SHOWN_BYTES: u64 = 100_000_000;
+
+/// A folder with more than this in it is not one with notes.
+const MAX_FOUND: usize = 20_000;
+const MAX_FOUND_DEPTH: usize = 20;
 
 static FETCHED: AtomicUsize = AtomicUsize::new(0);
 
@@ -57,6 +62,13 @@ impl Fetched {
         let folder = fetching_folder()?.join(format!("{}-{}", std::process::id(), FETCHED.fetch_add(1, Ordering::Relaxed)));
         fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
         Ok(Self { folder })
+    }
+
+    /// A folder with a file the window gave, like a picture from the clipboard.
+    pub fn with(bytes: &[u8]) -> Result<Self, String> {
+        let file = Self::new()?;
+        fs::write(file.path(), bytes).map_err(|e| e.to_string())?;
+        Ok(file)
     }
 
     pub fn path(&self) -> PathBuf {
@@ -123,6 +135,84 @@ pub fn read_given(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| e.to_string())
 }
 
+/// A file in a folder the user chose.
+pub struct Found {
+    pub path: PathBuf,
+    /// Its place in the folder, with `/` between the names.
+    pub place: String,
+    pub size: u64,
+    /// Unix seconds; the time it was made is not known on every system.
+    pub created: Option<u64>,
+    pub modified: Option<u64>,
+}
+
+fn seconds(time: std::io::Result<SystemTime>) -> Option<u64> {
+    time.ok()?.duration_since(SystemTime::UNIX_EPOCH).ok().map(|since| since.as_secs())
+}
+
+/// The files in a folder and in the folders in it, without the hidden ones. Links are not followed: they could lead out of it.
+pub fn files_in(folder: &Path) -> Result<Vec<Found>, String> {
+    let mut found = Vec::new();
+    let mut folders = vec![(folder.to_path_buf(), String::new(), 0)];
+    while let Some((folder, place, depth)) = folders.pop() {
+        for entry in fs::read_dir(&folder).map_err(|e| e.to_string())? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let name = entry.file_name();
+            let Some(name) = name.to_str().filter(|name| !name.starts_with('.')) else { continue };
+            let about = entry.metadata().map_err(|e| e.to_string())?;
+            let place = format!("{place}{name}");
+            if about.is_dir() && depth < MAX_FOUND_DEPTH {
+                folders.push((entry.path(), format!("{place}/"), depth + 1));
+            } else if about.is_file() {
+                found.push(Found { path: entry.path(), place, size: about.len(), created: seconds(about.created()), modified: seconds(about.modified()) });
+            }
+            if found.len() + folders.len() > MAX_FOUND {
+                return Err("too many files".into());
+            }
+        }
+    }
+    found.sort_by(|a, b| a.place.cmp(&b.place));
+    Ok(found)
+}
+
+/// Makes a new folder in a chosen one, under a name that is not there yet.
+#[cfg(not(target_os = "android"))]
+pub fn new_folder(parent: &Path, name: &str) -> Result<PathBuf, String> {
+    let name = safe_name(name);
+    let names = std::iter::once(name.clone()).chain((2..100).map(|n| format!("{name} {n}")));
+    for name in names {
+        match fs::create_dir(parent.join(&name)) {
+            Ok(()) => return Ok(parent.join(name)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("the folder could not be made".into())
+}
+
+/// Where an exported file goes, with the folders on the way made. Every name must be a plain one, and nothing may be there yet.
+#[cfg(not(target_os = "android"))]
+pub fn export_place(folder: &Path, names: &[String]) -> Result<PathBuf, String> {
+    if names.is_empty() || names.len() > MAX_FOUND_DEPTH + 1 || names.iter().any(|name| safe_name(name) != *name) {
+        return Err("invalid path".into());
+    }
+    let place = names.iter().fold(folder.to_path_buf(), |place, name| place.join(name));
+    fs::create_dir_all(place.parent().ok_or("invalid path")?).map_err(|e| e.to_string())?;
+    if place.exists() { Err("the file is there already".into()) } else { Ok(place) }
+}
+
+/// Writes a new text file with the time its note was changed last.
+#[cfg(not(target_os = "android"))]
+pub fn write_note(place: &Path, text: &str, modified: Option<u64>) -> Result<(), String> {
+    use std::io::Write;
+    let mut file = fs::File::create_new(place).map_err(|e| e.to_string())?;
+    file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    if let Some(at) = modified {
+        let _ = file.set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(at));
+    }
+    Ok(())
+}
+
 /// Removes what an earlier run may have left when it was stopped in the middle.
 pub fn clear_fetched() {
     if let Ok(folder) = fetching_folder() {
@@ -159,6 +249,50 @@ mod tests {
     #[test]
     fn a_long_name_keeps_its_extension() {
         assert_eq!(safe_name(&format!("{}.pdf", "a".repeat(300))), format!("{}.pdf", "a".repeat(116)));
+    }
+
+    fn folder(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("notes-files-test-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn a_folder_is_listed_without_its_hidden_parts() {
+        let root = folder("list");
+        fs::create_dir_all(root.join("Trips/2026")).unwrap();
+        fs::create_dir_all(root.join(".obsidian")).unwrap();
+        for file in ["b.md", "Trips/2026/a.md", ".obsidian/app.json"] {
+            fs::write(root.join(file), b"abc").unwrap();
+        }
+        let found = files_in(&root).unwrap();
+        assert_eq!(found.iter().map(|file| file.place.as_str()).collect::<Vec<_>>(), ["Trips/2026/a.md", "b.md"]);
+        assert_eq!(found[0].size, 3);
+        assert!(found[0].modified.is_some());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn an_exported_note_stays_in_its_folder_and_replaces_nothing() {
+        let root = folder("export");
+        let names = |names: &[&str]| names.iter().map(|name| (*name).to_string()).collect::<Vec<_>>();
+        let place = export_place(&root, &names(&["Trips", "Rome.md"])).unwrap();
+        write_note(&place, "text", Some(1_000_000_000)).unwrap();
+        assert_eq!(seconds(fs::metadata(&place).unwrap().modified()), Some(1_000_000_000));
+        assert!(export_place(&root, &names(&["Trips", "Rome.md"])).is_err());
+        assert!(export_place(&root, &names(&["..", "Rome.md"])).is_err());
+        assert!(export_place(&root, &names(&["a/b.md"])).is_err());
+        assert!(export_place(&root, &[]).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_new_folder_never_takes_the_place_of_another() {
+        let root = folder("new");
+        assert_eq!(new_folder(&root, "Notes").unwrap(), root.join("Notes"));
+        assert_eq!(new_folder(&root, "Notes").unwrap(), root.join("Notes 2"));
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

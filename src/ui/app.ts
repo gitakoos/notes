@@ -67,7 +67,7 @@ function keepOwnMenu(event: Event): void {
 
 /** The window: its title bar, the open vault at the left, and the vaults, a folder or a note on the panel. */
 export class App {
-  private readonly menu = new ContextMenu();
+  readonly menu = new ContextMenu();
   private readonly bar = new FormatBar();
   private readonly sidebar: Sidebar;
   private readonly place: PlaceView;
@@ -277,6 +277,12 @@ export class App {
     this.note?.view.takeOver();
   }
 
+  /** Takes over what is being typed, and the links to the open note follow its title now. */
+  finishTitle(): void {
+    this.commit();
+    this.note?.view.relink();
+  }
+
   /** Gives up every question to the assistant. */
   stopAsking(): void {
     this.note?.view.leave();
@@ -333,6 +339,10 @@ export class App {
 
   startWriting(): void {
     this.note?.view.startWriting();
+  }
+
+  showHeading(words: string): void {
+    this.note?.view.showHeading(words);
   }
 
   /** Opens the window of the assistant about the selected text or the open note. */
@@ -462,20 +472,23 @@ export class App {
 
   private renderContent(state: AppState): void {
     const note = openNote(state);
-    if (this.note && this.note.id !== note?.id) this.note.view.leave();
+    const left = this.note && this.note.id !== note?.id ? this.note.view : null;
+    left?.leave();
     if (!note) {
       this.note = null;
       this.place.render(state);
       if (this.place.node.parentNode !== this.content) this.content.replaceChildren(this.place.node);
+      left?.destroy();
       return;
     }
     if (this.note?.id === note.id) {
-      this.note.view.update(note, state.files[note.id], state.editing);
+      this.note.view.update(note, state.files[note.id], state.editing, openContent(state).notes);
       return;
     }
-    const view = new NoteView(note, state.files[note.id], state.editing, this.actions, this.menu, this.bar, () => this.askAbout());
+    const view = new NoteView(note, state.files[note.id], state.editing, openContent(state).notes, this.actions, this.menu, this.bar, () => this.askAbout());
     this.note = { id: note.id, view };
     this.content.replaceChildren(view.node);
+    left?.destroy();
   }
 
   /** The right click in a one-line field: cut, copy, paste, select all. */

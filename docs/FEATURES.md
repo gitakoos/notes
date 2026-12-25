@@ -5,20 +5,28 @@
 - Sign in to Proton Pass in the browser; the page says what it is waiting for: the browser, Proton or the vaults. Sign out after a confirmation, only when every note is in Proton.
 - Choose the vault to write in, or make a new one. The page has a search, a filter (only the vaults with notes, or all) and an order (name, last used, number of notes). A vault Proton refused can be renamed, tried again or deleted there. The last one opens next time. All vaults are read in the background; the first time the page shows how many are done, and the list keeps its order until all are.
 - The vault button lists the five vaults used last.
-- Folders and subfolders as a tree and on the panel, with the names typed in place: make, rename, move, delete (only an empty one, because Proton has no trash for folders). Folders can be as deep as Proton allows. Needs `pass-cli` 2.7 or newer.
+- Folders and subfolders as a tree and on the panel, with the names typed in place: make, rename, move, delete (only an empty one, because Proton has no trash for folders). Folders can be as deep as Proton allows.
 - The path above every folder and note; each step can be clicked, the arrow or Alt+Left goes one step up. Under the pointer the arrow and the last name list every place above, up to the vaults.
 - New note (Ctrl+N) in the open folder. An empty one is not saved; one without a title gets its first line.
 - Daily note (Ctrl+D): opens the note titled with today's date (`2026-12-22`), or starts it in the open folder.
 - Reading and writing (Ctrl+E, a double click, or the one button that shows the mode). While writing, only the part at the cursor shows its signs.
-- Highlight, bold, italic, underline, strike, code, code block, quote, list.
+- Highlight, bold, italic, underline, strike, code, code block, quote, list, headings, a line across.
+- Tasks to tick, while reading too.
+- Tables: Tab and Enter go from cell to cell, the right-click menu has the rows and columns.
+- `[[` offers the notes and links to one. A click opens it, or starts it when it is not there yet. A new title of a note is written into the links to it. Under a note stand the notes that link to it.
+- A graph of the notes and their links, for a vault.
+- Pictures in the text: paste one, or put in an attached one with `![[name]]`.
+- The earlier versions of a note, as Proton keeps them: look at one, copy it, or restore it.
+- Import of a folder of Markdown files, such as an Obsidian vault, with its folders, links, pictures and dates. Export of a vault to Markdown files. Both on a computer.
+- The text stays plain Markdown, so Proton's own apps show it too, with the marks as characters.
 - Rename, move to another folder, move to the Proton Pass trash: from the quick icons, the right click or the menu of the note.
 - Select several notes in the sidebar (Ctrl or Shift with a click), drag them to a folder, or move or trash them together. Delete works on the keyboard.
 - A folder dragged onto another one goes into it with everything in it, and onto an empty part of the list to the top of the vault; it cannot go into itself. A closed folder opens when something is held over it. "Move" in its menu does the same.
 - Deleting always asks first: a note, several notes, a folder, a refused vault.
 - The notes stand by when they were changed or made or by their title, both ways, in the sidebar and in a folder's list.
 - New vaults and folders, renames and moves show at once and go to Proton in the background. A new vault or folder that is refused stays with a red dot and can be tried again; a refused rename or move goes back to what it was.
-- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added, and each can be renamed, changed or deleted in its place; a click shows a hidden value or copies a code.
-- Attached files: attach, with a name typed before; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
+- Extra fields: text, hidden, one-time code (TOTP) with its live code. New ones can be added, and each can be renamed, changed or deleted in its place, without a new note; a click shows a hidden value or copies a code.
+- Attached files: attach, with a name typed before, or take one off; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
 - Open a file from outside, only to look at it: Ctrl+O or the bottom bar, on a phone the account menu or "open with" in another app. Its menu can save a copy, attach it to the open note or start a new note with it; until then nothing of it goes to Proton. A PDF protected by a password asks for it.
 - A file dropped on an open note is attached to it under its own name; several go one after the other.
 - The assistant, off until it is set up: Proton's Lumo with the user's own API key, or a model on this computer (Ollama, LM Studio or another OpenAI-compatible program).
@@ -49,16 +57,17 @@
 - "Select" in the menu of a note chooses several, to move or trash them together.
 - No dragging; "Move" does it.
 
-## Limits of `pass-cli`
+## Limits of Proton
 
-- It does not give the earlier versions of a note, which Proton Pass keeps and shows itself, or a vault's colour and icon.
-- An attached file cannot be renamed or deleted; its name can be chosen only when it is attached.
-- It can neither rename nor delete an extra field, nor change a one-time code. For these the app makes the note again and moves the old one to the trash, so the earlier versions stay with the old one, the new one gets a new date, and a pin is lost. Attached files are downloaded and attached to the new note, so they take their place in the storage twice until the trash is emptied. A note with a date field cannot be made again; there the app says that it is done in Proton Pass.
-- A changed text goes to it on the command line, which limits a changed note to about 32 000 characters on Windows, and to 128 KB on Linux and Android. A new note can be 1 MB, a title or a name 500 characters.
+- The colour and the icon of a vault are not shown, because `pass-cli` does not give them.
+- An attached file cannot be renamed; its name can be chosen only when it is attached.
+- A note can be 1 MB, a title or a name 500 characters.
 - What the plan allows (vaults, storage for files) is decided by Proton; its answer is shown.
 
 ## Limits of the app
 
+- Obsidian's plugins, canvas and embedded notes are not shown as there; their text stays in the note.
+- Notes are not `.md` files on the disk: they are in Proton Pass, and the export makes files of them.
 - The assistant reads text files and pictures, not PDF. Proton's API is for some of its plans and is paid by use; a wrong key shows when it is saved.
 - A file up to 100 MB is shown, a text up to its first 1 MB; larger ones can be saved.
 - On Linux a file cannot be dropped on the window, only chosen: the package sees no files but the chosen ones.

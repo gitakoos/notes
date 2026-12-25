@@ -1,15 +1,19 @@
 import { history, historyKeymap, isolateHistory, indentWithTab, standardKeymap, undo, undoDepth } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
-import { formatAtCursor, nextLineSign, plainText, snapToMarks, toggleFormat, type Format } from "../pass/markdown";
+import { formatAtCursor, nextLineSign, parseLines, plainText, snapToMarks, toggleFormat } from "../pass/markdown";
 import type { Range } from "../pass/search";
+import { cellAt, EMPTY_TABLE, rowBelow, type TableEdit } from "../pass/table";
 import { fitIn } from "../assistant/answer";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { callPill, pillField, placePill, type AskPill } from "./ask-pill";
-import { formatOf } from "./formats";
+import { formatOf, type Tool } from "./formats";
 import { foundPlaces, showPlaces } from "./found";
+import { linkPicker } from "./link-picker";
 import { liveText } from "./live-text";
+import { changeTable, tableKeys } from "./table-keys";
+import { drawAgain, textWorld, type TextWorld } from "./text-world";
 
 /** The part of a text that differs from another, so only that is replaced and the cursor stays. */
 function difference(old: string, next: string): { from: number; to: number; insert: string } {
@@ -54,7 +58,15 @@ export interface EditorEvents {
   unselected(): void;
   /** The assistant was called at this place of the text. */
   call(at: number): void;
+  /** Pictures were pasted. */
+  pasted(files: readonly File[]): void;
+  /** The titles a link can go to. */
+  titles(): readonly string[];
 }
+
+const nothing = (): void => undefined;
+/** For a text that is only shown. */
+export const SILENT: EditorEvents = { changed: nothing, edit: nothing, done: nothing, selected: nothing, unselected: nothing, call: nothing, pasted: nothing, titles: () => [] };
 
 /** On a phone the line that is written stays this far over the keyboard, so the bar of the tools does not cover it. */
 const BAR_PX = 64;
@@ -68,12 +80,16 @@ export class Editor {
   constructor(
     text: string,
     private readonly events: EditorEvents,
+    world: TextWorld | null = null,
   ) {
     this.view = new EditorView({
       state: EditorState.create({
         doc: text,
         extensions: [
           history(),
+          linkPicker(() => events.titles()),
+          world ? textWorld.of(world) : [],
+          tableKeys,
           keymap.of([{ key: "Enter", run: continueList }, indentWithTab, ...historyKeymap, ...standardKeymap]),
           EditorState.tabSize.of(2),
           EditorView.lineWrapping,
@@ -86,6 +102,7 @@ export class Editor {
           }),
           EditorView.domEventHandlers({
             keydown: (event) => this.onKey(event),
+            paste: (event) => this.onPaste(event),
             dblclick: (event) => this.onDoubleClick(event),
             mousedown: (event) => {
               if (event.button === 0 && !isPhone) document.addEventListener("mouseup", () => setTimeout(() => this.onSelect(), 0), { once: true });
@@ -203,11 +220,67 @@ export class Editor {
     this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
   }
 
-  format(format: Format): void {
+  /** Draws again what the text shows from outside of it. */
+  drawAgain(): void {
+    drawAgain(this.view);
+  }
+
+  /** Puts a mark on a line of its own at the cursor, or at the end while the note is only read. */
+  insertLine(mark: string): void {
+    const at = this.isEditing ? this.view.state.selection.main.to : this.view.state.doc.length;
+    const line = this.view.state.doc.lineAt(at);
+    const before = line.text.slice(0, at - line.from).trim() ? "\n" : "";
+    const after = line.text.slice(at - line.from).trim() || line.number === this.view.state.doc.lines ? "\n" : "";
+    const insert = before + mark + after;
+    this.view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
+  }
+
+  /** Brings a heading of the note to the top of the window. */
+  showHeading(words: string): void {
+    const wanted = words.trim().toLowerCase();
+    const line = parseLines(this.text).find(({ kind, contentFrom, to }) => kind === "heading" && plainText(this.text.slice(contentFrom, to)).trim().toLowerCase() === wanted);
+    if (line) this.view.dispatch({ effects: EditorView.scrollIntoView(line.from, { y: "start" }) });
+  }
+
+  /** Changes the table the cursor is in. */
+  changeTable(change: (src: string, place: NonNullable<ReturnType<typeof cellAt>>) => TableEdit): void {
+    changeTable(this.view, change);
+  }
+
+  get isInTable(): boolean {
+    return cellAt(this.text, this.cursor) !== null;
+  }
+
+  format(format: Tool): void {
     const { from, to } = this.view.state.selection.main;
+    if (format === "table") {
+      if (this.isInTable) return this.changeTable((_, place) => rowBelow(place));
+      this.insertLine(EMPTY_TABLE);
+      const cell = parseLines(this.text).filter((line) => line.row?.isHead && line.from <= this.cursor).at(-1)?.row?.cells[0];
+      if (cell) this.view.dispatch({ selection: { anchor: cell.from } });
+      return this.view.focus();
+    }
+    if (format === "link") return this.link(from, to);
     const edit = from === to ? formatAtCursor(this.text, from, format) : toggleFormat(this.text, ...snapToMarks(this.text, from, to), format);
     if (edit.text === this.text) return;
     this.view.dispatch({ changes: difference(this.text, edit.text), selection: EditorSelection.range(edit.start, edit.end), userEvent: "input.format" });
+  }
+
+  /** Makes a link of the selected words, or starts one, which brings the list of the notes. */
+  private link(from: number, to: number): void {
+    const words = this.view.state.sliceDoc(from, to).replace(/[[\]|\n]+/g, " ").trim();
+    const insert = words ? `[[${words}]]` : "[[";
+    this.view.focus();
+    this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.link" });
+  }
+
+  /** Pictures from the clipboard; when there are words too, as from a table program, those are meant. */
+  private onPaste(event: ClipboardEvent): boolean {
+    const files = [...(event.clipboardData?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
+    if (!this.isEditing || !files.length || event.clipboardData?.getData("text/plain").trim()) return false;
+    event.preventDefault();
+    this.events.pasted(files);
+    return true;
   }
 
   private modeExtension(on: boolean): Extension {

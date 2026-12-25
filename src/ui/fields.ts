@@ -1,13 +1,13 @@
-import { notify } from "../app-store";
 import { formatDate, formatSize } from "../format";
 import { ICONS } from "../icons";
-import { isChangeable, isRemakeable, type Attachment, type ExtraField, type FieldKind, type Note } from "../pass/model";
+import { type Attachment, type ExtraField, type FieldKind, type Note } from "../pass/model";
 import { parseTotp, secondsLeft, totpCode, type Totp } from "../pass/totp";
 import type { Files } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton } from "./dom";
-import type { FileToShow } from "./viewer";
+import { askDrop } from "./field-form";
+import type { ContextMenu, MenuItem } from "./popover";
 
 const MASK = "••••••••";
 const TICK_MS = 1000;
@@ -46,12 +46,11 @@ function totpCard(name: string, totp: Totp, actions: Actions, change: HTMLElemen
 /** The icon of each kind of field. */
 export const FIELD_ICONS: Record<FieldKind, string> = { text: ICONS.text, hidden: ICONS.secret, totp: ICONS.totp, timestamp: ICONS.today };
 
-/** `change` opens the field for writing; the CLI cannot do that for every note, and then the button says where it can be done. */
+/** `change` opens the field for writing. A date can only be deleted. */
 export function fieldCard(field: ExtraField, note: Note, actions: Actions, change: () => void): HTMLElement {
-  const canRemake = isRemakeable(note);
-  const edit = iconButton(canRemake ? TEXT.changeField : TEXT.changeValue, ICONS.rename, canRemake || isChangeable(field, note.fields) ? change : () => notify("ok", TEXT.fieldElsewhere));
+  const edit = iconButton(TEXT.changeField, ICONS.rename, change);
   if (field.kind === "text") return card(field.name, ICONS.text, el("div", "field-text", [field.value]), [edit, iconButton(TEXT.copy, ICONS.copy, () => actions.copy(field.value))]);
-  if (field.kind === "timestamp") return card(field.name, ICONS.today, el("div", "field-text", [formatDate(field.value) || field.value]));
+  if (field.kind === "timestamp") return card(field.name, ICONS.today, el("div", "field-text", [formatDate(field.value) || field.value]), [iconButton(TEXT.trash, ICONS.trash, () => askDrop(actions, note, field))]);
   const glyph = FIELD_ICONS[field.kind];
   if (!field.value) return card(field.name, glyph, el("div", "hint", [TEXT.secretAway]));
   const totp = field.kind === "totp" ? parseTotp(field.value) : null;
@@ -74,13 +73,11 @@ export function fieldCard(field: ExtraField, note: Note, actions: Actions, chang
   return card(field.name, glyph, value, [reveal, edit, iconButton(TEXT.copy, ICONS.copy, () => actions.copySecret(field.value))]);
 }
 
-export function filesCard(note: Note, files: Files | undefined, actions: Actions, show: (file: FileToShow) => void): HTMLElement {
-  const row = (file: Attachment): HTMLElement =>
-    el("li", "file-row", [
-      button("file-name", file.name, () => show({ name: file.name, size: file.size, read: () => actions.readFile(note, file), items: () => [{ label: TEXT.saveAs, icon: ICONS.download, run: () => actions.saveFile(note, file) }] })),
-      el("span", "file-size", [formatSize(file.size)]),
-      iconButton(TEXT.saveAs, ICONS.download, () => actions.saveFile(note, file)),
-    ]);
+export function filesCard(note: Note, files: Files | undefined, actions: Actions, menu: ContextMenu, open: (file: Attachment) => void, items: (file: Attachment) => MenuItem[]): HTMLElement {
+  const row = (file: Attachment): HTMLElement => {
+    const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, items(file), "end"));
+    return el("li", "file-row", [button("file-name", file.name, () => open(file)), el("span", "file-size", [formatSize(file.size)]), iconButton(TEXT.saveAs, ICONS.download, () => actions.saveFile(note, file)), more]);
+  };
   const content = files === undefined || files === "loading" ? el("div", "skeleton skel-row") : files === "failed" ? el("p", "hint", [TEXT.filesFailed]) : el("ul", "file-list", files.map(row));
   return card(TEXT.attachments, ICONS.file, content);
 }

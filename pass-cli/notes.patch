@@ -1,0 +1,1150 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index dfe41e0..e247e2e 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1130,16 +1130,6 @@ dependencies = [
+  "crossbeam-utils",
+ ]
+ 
+-[[package]]
+-name = "console_error_panic_hook"
+-version = "0.1.7"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a06aeb73f470f66dcdbf7223caeebb85984942f22f1adb2a088cf9668146bbbc"
+-dependencies = [
+- "cfg-if",
+- "wasm-bindgen",
+-]
+-
+ [[package]]
+ name = "const-oid"
+ version = "0.9.6"
+@@ -4296,61 +4286,6 @@ dependencies = [
+  "tokio",
+ ]
+ 
+-[[package]]
+-name = "pass-mobile-sdk"
+-version = "2.8.1"
+-dependencies = [
+- "pass-sdk-common",
+-]
+-
+-[[package]]
+-name = "pass-python-sdk"
+-version = "2.8.1"
+-dependencies = [
+- "pass-sdk-common",
+-]
+-
+-[[package]]
+-name = "pass-sdk-common"
+-version = "2.8.1"
+-dependencies = [
+- "anyhow",
+- "async-trait",
+- "pass",
+- "serde",
+- "serde_json",
+- "tracing",
+- "tracing-subscriber",
+- "uniffi",
+-]
+-
+-[[package]]
+-name = "pass-uniffi-bindgen"
+-version = "2.8.1"
+-dependencies = [
+- "uniffi",
+-]
+-
+-[[package]]
+-name = "pass-web-sdk"
+-version = "2.8.1"
+-dependencies = [
+- "anyhow",
+- "async-trait",
+- "console_error_panic_hook",
+- "js-sys",
+- "pass",
+- "send_wrapper",
+- "serde",
+- "serde-wasm-bindgen",
+- "time",
+- "tracing",
+- "tracing-subscriber",
+- "tsify",
+- "wasm-bindgen",
+- "wasm-bindgen-futures",
+-]
+-
+ [[package]]
+ name = "passkey"
+ version = "0.6.0"
+@@ -5946,15 +5881,6 @@ dependencies = [
+  "serde_core",
+ ]
+ 
+-[[package]]
+-name = "send_wrapper"
+-version = "0.6.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
+-dependencies = [
+- "futures-core",
+-]
+-
+ [[package]]
+ name = "serde"
+ version = "1.0.229"
+@@ -7192,9 +7118,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a"
+ dependencies = [
+  "anyhow",
+- "camino",
+  "cargo_metadata",
+- "clap",
+  "uniffi_bindgen",
+  "uniffi_core",
+  "uniffi_macros",
+diff --git a/Cargo.toml b/Cargo.toml
+index 5a6a961..32d7fe5 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -6,8 +6,6 @@ default-members = [
+     "pass-fs",
+     "pass",
+     "pass-derive",
+-    # maturin runs its `uniffi-bindgen` bin (in the default members) to generate the Python bindings
+-    "pass-uniffi-bindgen"
+ ]
+ resolver = "2"
+ 
+diff --git a/pass-cli/src/auth/auth_helpers.rs b/pass-cli/src/auth/auth_helpers.rs
+index e43e609..cee430f 100644
+--- a/pass-cli/src/auth/auth_helpers.rs
++++ b/pass-cli/src/auth/auth_helpers.rs
+@@ -36,12 +36,7 @@ pub fn create_client_config() -> Result<ClientConfig> {
+ }
+ 
+ pub fn create_client_config_with_base_dir(base_dir: PathBuf) -> Result<ClientConfig> {
+-    let mut config = ClientConfig::first_party(
+-        base_dir,
+-        crate::client::get_app_header(),
+-        "Pass".to_string(),
+-        env!("CARGO_PKG_VERSION").to_string(),
+-    );
++    let mut config = ClientConfig::new(base_dir, crate::client::APP_NAME)?;
+     config.environment = std::env::var(ENVIRONMENT_ENV_VAR).ok();
+     config.proxy_config = proxy_config_from_env();
+     config.debug_config = debug_config_from_env();
+diff --git a/pass-cli/src/client.rs b/pass-cli/src/client.rs
+index 61d97f6..f726363 100644
+--- a/pass-cli/src/client.rs
++++ b/pass-cli/src/client.rs
+@@ -34,11 +34,11 @@ use std::path::PathBuf;
+ use std::sync::Arc;
+ use zeroize::Zeroizing;
+ 
+-const APP_NAME: &str = "cli-pass";
++/// Notes signs in as itself: the library calls it `external-pass-notes`.
++pub const APP_NAME: &str = "notes";
+ 
+ const EXTRA_PASSWORD_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD";
+ const EXTRA_PASSWORD_FILE_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD_FILE";
+-const APP_HEADER_ENV_VAR: &str = "PROTON_PASS_APP_HEADER";
+ 
+ fn get_env() -> SerializedEnv {
+     match std::env::var(ENVIRONMENT_ENV_VAR) {
+@@ -86,14 +86,6 @@ pub fn get_extra_password() -> anyhow::Result<String> {
+     )
+ }
+ 
+-fn default_app_header() -> String {
+-    format!("{}@{}", APP_NAME, env!("CARGO_PKG_VERSION"))
+-}
+-
+-pub fn get_app_header() -> String {
+-    std::env::var(APP_HEADER_ENV_VAR).unwrap_or_else(|_| default_app_header())
+-}
+-
+ fn store_using_current_env(env: &Environment) -> bool {
+     let current_env = Environment::from(get_env());
+     match (&current_env, env) {
+@@ -120,12 +112,7 @@ pub async fn get_client(
+     let session_file_path = base_dir.join(SESSION_FILE_NAME);
+     let storage = Arc::new(FileSystemSessionStorage::new(session_file_path));
+ 
+-    let mut config = pass::auth::ClientConfig::first_party(
+-        base_dir.clone(),
+-        get_app_header(),
+-        "Pass".to_string(),
+-        env!("CARGO_PKG_VERSION").to_string(),
+-    );
++    let mut config = pass::auth::ClientConfig::new(base_dir.clone(), APP_NAME)?;
+     config.environment = std::env::var(ENVIRONMENT_ENV_VAR).ok();
+     config.proxy_config = proxy_config_from_env();
+     config.debug_config = debug_config_from_env();
+diff --git a/pass-cli/src/commands/logout.rs b/pass-cli/src/commands/logout.rs
+index 2d9420a..570f6e7 100644
+--- a/pass-cli/src/commands/logout.rs
++++ b/pass-cli/src/commands/logout.rs
+@@ -17,6 +17,7 @@
+  *
+  */
+ 
++use crate::constants::SESSION_FILE_NAME;
+ use crate::helpers::{CliPassClient as PassClient, SessionExt as _};
+ use crate::telemetry::event::CommandEvent;
+ use crate::utils::get_base_dir;
+@@ -34,9 +35,16 @@ async fn remove_local_data() -> Result<()> {
+     }
+ 
+     if base_dir.is_dir() {
+-        tokio::fs::remove_dir_all(&base_dir)
+-            .await
+-            .context("Error deleting base dir")?;
++        // On Windows the database this process has open cannot be deleted; the session can, and Notes deletes the rest.
++        if let Err(e) = tokio::fs::remove_dir_all(&base_dir).await {
++            warn!("Some local data stays until the next start: {e:#}");
++            let session = base_dir.join(SESSION_FILE_NAME);
++            if session.exists() {
++                tokio::fs::remove_file(&session)
++                    .await
++                    .context("Error deleting the session")?;
++            }
++        }
+         Ok(())
+     } else {
+         Err(anyhow!(
+diff --git a/pass-cli/src/commands/mod.rs b/pass-cli/src/commands/mod.rs
+index 7beef76..2e7acce 100644
+--- a/pass-cli/src/commands/mod.rs
++++ b/pass-cli/src/commands/mod.rs
+@@ -32,6 +32,7 @@ pub mod item;
+ pub mod login;
+ pub mod login_pat;
+ pub mod logout;
++pub mod note;
+ pub mod organization;
+ pub mod password;
+ pub mod personal_access_token;
+diff --git a/pass-cli/src/commands/note.rs b/pass-cli/src/commands/note.rs
+new file mode 100644
+index 0000000..0bd9a46
+--- /dev/null
++++ b/pass-cli/src/commands/note.rs
+@@ -0,0 +1,256 @@
++/*
++ *  Copyright (c) 2026 Proton AG
++ *  This file is part of Proton AG and Proton Pass.
++ *
++ *  Proton Pass is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ *
++ *  Proton Pass is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License
++ *  along with Proton Pass.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++//! The commands of Notes: they take what they need from the standard input and answer with JSON.
++
++use crate::commands::item::agent_monitor::{ensure_reason_if_agent, send_reason_if_agent};
++use crate::helpers::CliPassClient as PassClient;
++use anyhow::{Context, Result, bail};
++use clap::Subcommand;
++use pass::custom::{CustomFieldContentPayload, CustomFieldPayload};
++use pass::domain::{
++    AttachmentId, EventAction, ExtraFieldKind, FolderId, ItemExtraField, ItemExtraFieldContent,
++    ItemId, ShareId,
++};
++use pass::{ImportedNote, NoteEdit};
++use std::io::Read;
++
++#[derive(Subcommand)]
++pub enum NoteCommands {
++    #[command(about = "List the older versions of a note")]
++    History {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++    #[command(about = "Change a note in place, from JSON on the standard input")]
++    Edit {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++    #[command(about = "Make up to 100 notes at once, from JSON on the standard input")]
++    Import {
++        #[arg(long, help = "Share ID of the vault to make the notes in")]
++        share_id: String,
++    },
++    #[command(about = "Delete an attachment of a note")]
++    Detach {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++        #[arg(long, help = "ID of the attachment to delete")]
++        attachment_id: String,
++    },
++}
++
++#[derive(serde::Serialize)]
++struct Version {
++    revision: u64,
++    time: u64,
++    title: String,
++    note: String,
++}
++
++#[derive(serde::Serialize)]
++struct History {
++    versions: Vec<Version>,
++    unopened: usize,
++}
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct Field {
++    kind: String,
++    name: String,
++    value: String,
++}
++
++#[derive(serde::Deserialize, Default)]
++#[serde(deny_unknown_fields)]
++struct Edit {
++    title: Option<String>,
++    note: Option<String>,
++    from: Option<Field>,
++    to: Option<Field>,
++}
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct NewNote {
++    title: String,
++    note: String,
++    folder_id: Option<String>,
++    created: Option<u64>,
++    modified: Option<u64>,
++}
++
++/// A field as it is in the note, taken as it stands.
++fn existing(field: Field) -> Result<ItemExtraField> {
++    let content = match field.kind.as_str() {
++        "text" => ItemExtraFieldContent::Text(field.value),
++        "hidden" => ItemExtraFieldContent::Hidden(field.value),
++        "totp" => ItemExtraFieldContent::Totp(field.value),
++        "timestamp" => {
++            ItemExtraFieldContent::Timestamp(field.value.parse().context("Invalid timestamp")?)
++        }
++        _ => bail!("Invalid field type"),
++    };
++    Ok(ItemExtraField {
++        name: field.name,
++        content,
++    })
++}
++
++fn wanted(field: Field) -> Result<CustomFieldPayload> {
++    let kind: ExtraFieldKind = field.kind.parse()?;
++    Ok(CustomFieldPayload {
++        field_name: field.name,
++        content: CustomFieldContentPayload::new(kind, field.value),
++    })
++}
++
++impl TryFrom<Edit> for NoteEdit {
++    type Error = anyhow::Error;
++
++    fn try_from(edit: Edit) -> Result<Self> {
++        Ok(Self {
++            title: edit.title,
++            note: edit.note,
++            from: edit.from.map(existing).transpose()?,
++            to: edit.to.map(wanted).transpose()?,
++        })
++    }
++}
++
++fn from_stdin<T: serde::de::DeserializeOwned>() -> Result<T> {
++    let mut input = String::new();
++    std::io::stdin()
++        .read_to_string(&mut input)
++        .context("Error reading from stdin")?;
++    // (what serde says of a wrong input can quote a piece of it, which is a note)
++    serde_json::from_str(&input).map_err(|_| anyhow::anyhow!("Error parsing JSON from stdin"))
++}
++
++async fn history(client: &PassClient, share_id: &ShareId, item_id: &ItemId) -> Result<()> {
++    let history = client.item_history(share_id, item_id).await?;
++    let versions = history
++        .versions
++        .into_iter()
++        .map(|version| Version {
++            revision: version.revision,
++            time: version.time,
++            title: version.item.content.title,
++            note: version.item.content.note,
++        })
++        .collect();
++    let unopened = history.unopened;
++    println!(
++        "{}",
++        serde_json::to_string(&History { versions, unopened })?
++    );
++    Ok(())
++}
++
++async fn import(client: &PassClient, share_id: &ShareId) -> Result<()> {
++    let notes: Vec<NewNote> = from_stdin()?;
++    let notes = notes
++        .into_iter()
++        .map(|note| ImportedNote {
++            title: note.title,
++            note: note.note,
++            folder_id: note.folder_id.map(FolderId::new),
++            created: note.created,
++            modified: note.modified,
++        })
++        .collect();
++    let ids = client.import_notes(share_id, notes).await?;
++    let ids: Vec<&str> = ids.iter().map(|id| id.value()).collect();
++    println!(
++        "{}",
++        serde_json::to_string(&serde_json::json!({ "ids": ids }))?
++    );
++    Ok(())
++}
++
++pub async fn run(command: NoteCommands, client: PassClient) -> Result<()> {
++    ensure_reason_if_agent(&client)?;
++    let (action, share_id, item_id) = match command {
++        NoteCommands::History { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            history(&client, &share_id, &item_id).await?;
++            (EventAction::ItemRead, share_id, Some(item_id))
++        }
++        NoteCommands::Edit { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            let edit = NoteEdit::try_from(from_stdin::<Edit>()?)?;
++            client.edit_note(&share_id, &item_id, edit).await?;
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
++        NoteCommands::Import { share_id } => {
++            let share_id = ShareId::new(share_id);
++            import(&client, &share_id).await?;
++            (EventAction::ItemCreate, share_id, None)
++        }
++        NoteCommands::Detach {
++            share_id,
++            item_id,
++            attachment_id,
++        } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client
++                .delete_attachments(&share_id, &item_id, vec![AttachmentId::new(attachment_id)])
++                .await?;
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
++    };
++    send_reason_if_agent(&client, action, &share_id, item_id.as_ref()).await
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_field_that_is_deleted_keeps_its_name_and_value_as_they_are() {
++        let edit: Edit = serde_json::from_str(
++            r#"{"from": {"kind": "totp", "name": " Code ", "value": "not a secret"}}"#,
++        )
++        .unwrap();
++        let edit = NoteEdit::try_from(edit).unwrap();
++        let from = edit.from.unwrap();
++        assert_eq!(from.name, " Code ");
++        assert!(matches!(from.content, ItemExtraFieldContent::Totp(v) if v == "not a secret"));
++        assert!(edit.to.is_none() && edit.title.is_none() && edit.note.is_none());
++    }
++
++    #[test]
++    fn an_unknown_key_or_field_type_is_refused() {
++        assert!(serde_json::from_str::<Edit>(r#"{"text": "x"}"#).is_err());
++        let field = Field {
++            kind: "secret".into(),
++            name: "a".into(),
++            value: "b".into(),
++        };
++        assert!(wanted(field).is_err());
++    }
++}
+diff --git a/pass-cli/src/features/keyring.rs b/pass-cli/src/features/keyring.rs
+index 2fed7a9..e37f39c 100644
+--- a/pass-cli/src/features/keyring.rs
++++ b/pass-cli/src/features/keyring.rs
+@@ -28,7 +28,8 @@ use sha2::{Digest, Sha256};
+ use std::path::PathBuf;
+ use tokio::sync::RwLock;
+ 
+-const KEYRING_SERVICE_NAME: &str = "ProtonPassCLI";
++/// Notes keeps its own keys, apart from those of an installed `pass-cli`.
++const KEYRING_SERVICE_NAME: &str = "eu.akoos.notes";
+ const KEYRING_CREDENTIAL_NAME: &str = "cli-local-key";
+ const XOR_KEY_LENGTH: usize = 32;
+ 
+diff --git a/pass-cli/src/main.rs b/pass-cli/src/main.rs
+index 169df59..46b7864 100644
+--- a/pass-cli/src/main.rs
++++ b/pass-cli/src/main.rs
+@@ -143,6 +143,11 @@ enum Commands {
+         #[command(subcommand)]
+         command: commands::item::ItemCommands,
+     },
++    #[command(about = "What Notes needs beside the other commands")]
++    Note {
++        #[command(subcommand)]
++        command: commands::note::NoteCommands,
++    },
+     #[command(about = "Folder operations")]
+     Folder {
+         #[command(subcommand)]
+@@ -420,6 +425,7 @@ async fn run_command(
+         } => commands::run::run(env_files, no_masking, command, client, store).await,
+         Commands::Vault { command } => commands::vault::run(command, client).await,
+         Commands::Item { command } => commands::item::run(command, client).await,
++        Commands::Note { command } => commands::note::run(command, client).await,
+         Commands::Folder { command } => commands::folder::run(command, client).await,
+         Commands::Export { command } => commands::export::run(command, client).await,
+         Commands::Organization { command } => commands::organization::run(command, client).await,
+diff --git a/pass-cli/src/utils.rs b/pass-cli/src/utils.rs
+index 474bb3a..82624d9 100644
+--- a/pass-cli/src/utils.rs
++++ b/pass-cli/src/utils.rs
+@@ -58,7 +58,7 @@ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
+         // Use platform-specific data directory
+         let data_dir =
+             dirs::data_dir().context("Failed to determine data directory for this platform")?;
+-        data_dir.join("proton-pass-cli")
++        data_dir.join("notes-pass")
+     };
+ 
+     // Reject symlinks in the custom base dir: recursive creation below would
+@@ -150,7 +150,7 @@ pub fn format_date(timestamp: i64) -> String {
+ }
+ 
+ pub fn create_sdk() -> anyhow::Result<Sdk> {
+-    Sdk::new("pass-cli", env!("CARGO_PKG_VERSION")).context("Cannot create Sdk instance")
++    Sdk::new("external-pass-notes", env!("CARGO_PKG_VERSION")).context("Cannot create Sdk instance")
+ }
+ 
+ /// Format a timestamp (UTC) to current system timezone with time portion
+diff --git a/pass/src/item/create/batch.rs b/pass/src/item/create/batch.rs
+index fe4c5ac..c8f5ccd 100644
+--- a/pass/src/item/create/batch.rs
++++ b/pass/src/item/create/batch.rs
+@@ -31,23 +31,23 @@ use muon::POST;
+ use pass_derive::sdk_export;
+ 
+ #[derive(serde::Serialize)]
+-struct BatchImportItemBody {
++pub(in crate::item) struct BatchImportItemBody {
+     #[serde(rename = "Item")]
+-    item: CreateItemRequest,
++    pub item: CreateItemRequest,
+     #[serde(rename = "AliasEmail")]
+-    alias_email: Option<String>,
++    pub alias_email: Option<String>,
+     #[serde(rename = "Trashed")]
+-    trashed: bool,
++    pub trashed: bool,
+     #[serde(rename = "CreateTime")]
+-    create_time: Option<u64>,
++    pub create_time: Option<u64>,
+     #[serde(rename = "ModifyTime")]
+-    modify_time: Option<u64>,
++    pub modify_time: Option<u64>,
+ }
+ 
+ #[derive(serde::Serialize)]
+-struct BatchCreateItemsRequest {
++pub(in crate::item) struct BatchCreateItemsRequest {
+     #[serde(rename = "Items")]
+-    items: Vec<BatchImportItemBody>,
++    pub items: Vec<BatchImportItemBody>,
+ }
+ 
+ #[derive(serde::Deserialize)]
+@@ -224,8 +224,19 @@ impl<C: PassClientContext> PassClient<C> {
+         requests: Vec<CreateItemRequest>,
+     ) -> Result<Vec<Result<ItemId>>> {
+         let expected = requests.len();
++        let ids = self
++            .send_batch(share_id, build_batch_request(requests))
++            .await?;
++        Ok(matched_ids(expected, ids, "Error getting created item id"))
++    }
++
++    pub(in crate::item) async fn send_batch(
++        &self,
++        share_id: &ShareId,
++        request: BatchCreateItemsRequest,
++    ) -> Result<Vec<String>> {
+         let req = POST!("/pass/v1/share/{share_id}/item/import/batch")
+-            .body_json(build_batch_request(requests))
++            .body_json(request)
+             .context("Error serializing batch create items request")?;
+         let response = self
+             .send(req)
+@@ -233,16 +244,12 @@ impl<C: PassClientContext> PassClient<C> {
+             .context("Error sending batch create items request")?;
+         let response: BatchCreateItemsResponse = assert_response!(response);
+ 
+-        Ok(matched_ids(
+-            expected,
+-            response
+-                .revisions
+-                .items
+-                .into_iter()
+-                .map(|r| r.item_id)
+-                .collect(),
+-            "Error getting created item id",
+-        ))
++        Ok(response
++            .revisions
++            .items
++            .into_iter()
++            .map(|r| r.item_id)
++            .collect())
+     }
+ }
+ 
+diff --git a/pass/src/item/mod.rs b/pass/src/item/mod.rs
+index 1e6c00d..ffdc20d 100644
+--- a/pass/src/item/mod.rs
++++ b/pass/src/item/mod.rs
+@@ -30,6 +30,7 @@ pub(crate) mod list;
+ mod members;
+ mod r#move;
+ mod move_to_folder;
++pub(crate) mod notes;
+ mod open;
+ pub(crate) mod page_cache;
+ mod pin;
+diff --git a/pass/src/item/notes.rs b/pass/src/item/notes.rs
+new file mode 100644
+index 0000000..0bda264
+--- /dev/null
++++ b/pass/src/item/notes.rs
+@@ -0,0 +1,454 @@
++/*
++ *  Copyright (c) 2026 Proton AG
++ *  This file is part of Proton AG and Proton Pass.
++ *
++ *  Proton Pass is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ *
++ *  Proton Pass is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License
++ *  along with Proton Pass.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++//! What Notes needs beside the commands of the CLI: the older versions of an item, notes made
++//! many at once with their dates, and an extra field changed or deleted in place.
++
++use super::create::batch::{BatchCreateItemsRequest, BatchImportItemBody};
++use super::create::custom::CustomFieldPayload;
++use crate::domain::{
++    FolderId, Item, ItemContent, ItemData, ItemExtraField, ItemExtraFieldContent, ItemId, NoteItem,
++    ShareId,
++};
++use crate::item::list::ItemRevision;
++use crate::pagination::SincePagination;
++use crate::permission::PermissionAction;
++use crate::{PassClient, PassClientContext};
++use anyhow::{Context, Result, anyhow, bail};
++use muon::GET;
++
++/// How many notes one request may make.
++pub const MAX_IMPORTED_NOTES: usize = 100;
++
++#[derive(serde::Deserialize)]
++struct RevisionsResponse {
++    #[serde(rename = "Revisions")]
++    revisions: RevisionsPage,
++}
++
++#[derive(serde::Deserialize)]
++struct RevisionsPage {
++    #[serde(rename = "RevisionsData")]
++    data: Vec<DatedRevision>,
++    #[serde(rename = "LastToken")]
++    last_token: Option<String>,
++}
++
++#[derive(serde::Deserialize)]
++struct DatedRevision {
++    #[serde(flatten)]
++    item: ItemRevision,
++    #[serde(rename = "RevisionTime", default)]
++    time: Option<u64>,
++}
++
++/// One version of an item, as it was saved at `time` (Unix seconds).
++#[derive(Clone, Debug)]
++pub struct ItemVersion {
++    pub revision: u64,
++    pub time: u64,
++    pub item: Item,
++}
++
++/// The versions of an item, the newest first, and how many could not be opened.
++#[derive(Clone, Debug)]
++pub struct ItemHistory {
++    pub versions: Vec<ItemVersion>,
++    pub unopened: usize,
++}
++
++/// A note to make, with the dates it already has (Unix seconds).
++#[derive(Clone, Debug)]
++pub struct ImportedNote {
++    pub title: String,
++    pub note: String,
++    pub folder_id: Option<FolderId>,
++    pub created: Option<u64>,
++    pub modified: Option<u64>,
++}
++
++/// What to change in a note. A field without `from` is new, one without `to` is deleted.
++#[derive(Clone, Debug, Default)]
++pub struct NoteEdit {
++    pub title: Option<String>,
++    pub note: Option<String>,
++    pub from: Option<ItemExtraField>,
++    pub to: Option<CustomFieldPayload>,
++}
++
++fn change_field(
++    fields: &mut Vec<ItemExtraField>,
++    from: Option<ItemExtraField>,
++    to: Option<ItemExtraField>,
++) -> Result<()> {
++    let Some(from) = from else {
++        fields.extend(to);
++        return Ok(());
++    };
++    let at = fields
++        .iter()
++        .position(|field| field.name == from.name && is_same(&field.content, &from.content))
++        .ok_or_else(|| anyhow!("The field is not there any more"))?;
++    match to {
++        Some(to) => fields[at] = to,
++        None => {
++            fields.remove(at);
++        }
++    }
++    Ok(())
++}
++
++fn is_same(one: &ItemExtraFieldContent, other: &ItemExtraFieldContent) -> bool {
++    use ItemExtraFieldContent::{Hidden, Text, Timestamp, Totp};
++    match (one, other) {
++        (Text(a), Text(b)) | (Hidden(a), Hidden(b)) | (Totp(a), Totp(b)) => a == b,
++        (Timestamp(a), Timestamp(b)) => a == b,
++        _ => false,
++    }
++}
++
++impl<C: PassClientContext> PassClient<C> {
++    /// Every version of an item Proton still has.
++    pub async fn item_history(&self, share_id: &ShareId, item_id: &ItemId) -> Result<ItemHistory> {
++        let mut found = Vec::new();
++        let mut pagination = SincePagination::default();
++        loop {
++            let mut req = GET!("/pass/v1/share/{share_id}/item/{item_id}/revision")
++                .query(("PageSize".to_string(), pagination.page_size.to_string()));
++            if let Some(ref since) = pagination.since {
++                req = req.query(("Since".to_string(), since.to_string()));
++            }
++            let res = self.send(req).await.context("Error fetching versions")?;
++            let response: RevisionsResponse = assert_response!(res);
++            let page = response.revisions;
++            let is_last = page.data.len() < pagination.page_size;
++            found.extend(page.data);
++            match pagination.next(page.last_token) {
++                Some(next) if !is_last => pagination = next,
++                _ => break,
++            }
++        }
++
++        let total = found.len();
++        let mut versions = Vec::with_capacity(total);
++        for DatedRevision { item, time } in found {
++            let (revision, time) = (item.revision, time.unwrap_or(item.modify_time));
++            // (one at a time: an item shared alone opens only one, and one that fails must not hide the rest)
++            match self.open_items(share_id, vec![item]).await {
++                Ok(opened) => versions.extend(opened.into_iter().map(|opened| ItemVersion {
++                    revision,
++                    time,
++                    item: opened.item,
++                })),
++                Err(e) => warn!("Could not open version {revision}: {e:#}"),
++            }
++        }
++        versions.sort_by_key(|version| std::cmp::Reverse(version.revision));
++        let unopened = total - versions.len();
++        Ok(ItemHistory { versions, unopened })
++    }
++
++    /// Makes up to [`MAX_IMPORTED_NOTES`] notes with one request; the ids come in the order of the notes.
++    pub async fn import_notes(
++        &self,
++        share_id: &ShareId,
++        notes: Vec<ImportedNote>,
++    ) -> Result<Vec<ItemId>> {
++        if notes.is_empty() || notes.len() > MAX_IMPORTED_NOTES {
++            bail!("Between 1 and {MAX_IMPORTED_NOTES} notes can be made at once");
++        }
++        self.action_guard(PermissionAction::CreateItem {
++            share_id: share_id.clone(),
++        })
++        .await?;
++
++        let expected = notes.len();
++        let mut items = Vec::with_capacity(expected);
++        for note in notes {
++            let data = ItemData::new(
++                note.title,
++                note.note,
++                ItemData::generate_uuid(),
++                ItemContent::Note(NoteItem),
++                vec![],
++            )
++            .context("Error creating note")?;
++            let item = self
++                .create_item_request_from_data(share_id, data, note.folder_id.as_ref())
++                .await
++                .context("Error creating item request")?;
++            items.push(BatchImportItemBody {
++                item,
++                alias_email: None,
++                trashed: false,
++                create_time: note.created,
++                modify_time: note.modified,
++            });
++        }
++
++        let ids = self
++            .send_batch(share_id, BatchCreateItemsRequest { items })
++            .await?;
++        self.clear_items_cache(share_id).await;
++        if ids.len() != expected {
++            bail!("Proton made {} of {expected} notes", ids.len());
++        }
++        Ok(ids.into_iter().map(ItemId::new).collect())
++    }
++
++    /// Changes a note in place: its id, its files and its older versions stay.
++    pub async fn edit_note(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++        edit: NoteEdit,
++    ) -> Result<()> {
++        let to = edit
++            .to
++            .map(CustomFieldPayload::into_extra_field)
++            .transpose()?;
++        self.action_guard(PermissionAction::UpdateItem {
++            share_id: share_id.clone(),
++            item_id: item_id.clone(),
++        })
++        .await?;
++        let revision = self.fetch_item_revision(share_id, item_id).await?;
++        let mut content = self
++            .open_items(share_id, vec![revision.clone()])
++            .await
++            .context("Error opening item")?
++            .pop()
++            .ok_or_else(|| anyhow!("Item not found"))?
++            .item
++            .content;
++        if !matches!(content.content, ItemContent::Note(_)) {
++            bail!("The item is not a note");
++        }
++        if let Some(title) = edit.title {
++            content.title = title;
++        }
++        if let Some(note) = edit.note {
++            content.note = note;
++        }
++        change_field(&mut content.extra_fields, edit.from, to)?;
++        self.update_revision(share_id, item_id, revision, content)
++            .await
++            .context("Error updating item")
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::PlanType;
++    use crate::common::CodeResponse;
++    use crate::domain::crypto::{EncryptionTag, decrypt};
++    use crate::item::create::custom::CustomFieldContentPayload;
++    use crate::item::get_one::GetItemResponse;
++    use crate::test_tools::*;
++    use crate::utils::{b64_decode, b64_encode};
++    use muon::http::Method;
++    use serde_json::{Value, json};
++
++    const SHARE_ID: &str = "MyShareID";
++    const ITEM_ID: &str = "MyItemID";
++
++    fn note(title: &str, text: &str, extra_fields: Vec<ItemExtraField>) -> ItemData {
++        let kind = ItemContent::Note(NoteItem);
++        ItemData::new(title.into(), text.into(), "uuid".into(), kind, extra_fields).unwrap()
++    }
++
++    fn field(name: &str, content: ItemExtraFieldContent) -> ItemExtraField {
++        ItemExtraField {
++            name: name.into(),
++            content,
++        }
++    }
++
++    fn revision(number: u64, data: ItemData) -> (ItemRevision, Vec<u8>) {
++        let encrypted = encrypt_item_contents(data);
++        let revision = ItemRevisionBuilder::new(ITEM_ID.to_string())
++            .with_revision(number)
++            .with_content(b64_encode(&encrypted.encrypted_contents))
++            .with_item_key(Some(b64_encode(&encrypted.encrypted_item_key)))
++            .build();
++        (revision, encrypted.item_key.0.clone())
++    }
++
++    #[muon_test::test]
++    async fn history_is_newest_first_and_counts_what_does_not_open(server: muon_test::Server) {
++        let (raw_client, api) = server.client::<()>();
++        let client = make_test_pass_client_with_setup(raw_client, &api, PlanType::Free).await;
++        setup_vault_share(&api, SHARE_ID);
++        setup_share_keys(&api, SHARE_ID);
++        let dated = |number: u64, time: u64| {
++            let (item, _) = revision(number, note(&format!("T{number}"), "text", vec![]));
++            let mut value = serde_json::to_value(item).unwrap();
++            value["RevisionTime"] = json!(time);
++            value
++        };
++        let mut broken = dated(2, 200);
++        broken["Content"] = json!("AAAA");
++        let page = json!([dated(1, 100), broken, dated(3, 300)]);
++        api.handler_with_method(
++            Method::GET,
++            format!("/pass/v1/share/{SHARE_ID}/item/{ITEM_ID}/revision"),
++            move |_| {
++                success(
++                    json!({"Revisions": {"RevisionsData": page, "Total": 3, "LastToken": null}}),
++                )
++            },
++        );
++
++        let history = client
++            .item_history(&ShareId::new(SHARE_ID.into()), &ItemId::new(ITEM_ID.into()))
++            .await
++            .unwrap();
++        let seen: Vec<_> = history
++            .versions
++            .iter()
++            .map(|v| (v.revision, v.time, v.item.content.title.as_str()))
++            .collect();
++        assert_eq!(seen, [(3, 300, "T3"), (1, 100, "T1")]);
++        assert_eq!(history.unopened, 1);
++    }
++
++    fn sent_body(
++        requests: impl IntoIterator<Item = muon_test::server::Request<Vec<u8>>>,
++        method: &str,
++    ) -> Value {
++        let request = requests
++            .into_iter()
++            .find(|request| request.method().as_str() == method)
++            .unwrap();
++        serde_json::from_slice(request.body()).unwrap()
++    }
++
++    #[muon_test::test]
++    async fn an_import_sends_the_dates_and_gives_the_ids_in_order(server: muon_test::Server) {
++        let (raw_client, api) = server.client::<()>();
++        let client = make_test_pass_client_with_setup(raw_client, &api, PlanType::Free).await;
++        setup_vault_share(&api, SHARE_ID);
++        setup_share_keys(&api, SHARE_ID);
++        api.handler_with_method(
++            Method::POST,
++            format!("/pass/v1/share/{SHARE_ID}/item/import/batch"),
++            |_| {
++                let made = |id: &str| ItemRevisionBuilder::new(id.to_string()).build();
++                success(json!({"Revisions": {"RevisionsData": [made("a"), made("b")]}}))
++            },
++        );
++        let recorder = api.new_recorder();
++
++        let one = |title: &str, created, modified| ImportedNote {
++            title: title.into(),
++            note: String::new(),
++            folder_id: None,
++            created,
++            modified,
++        };
++        let notes = vec![one("A", Some(10), Some(20)), one("B", None, None)];
++        let ids = client
++            .import_notes(&ShareId::new(SHARE_ID.into()), notes)
++            .await
++            .unwrap();
++        let ids: Vec<&str> = ids.iter().map(|id| id.value()).collect();
++        assert_eq!(ids, ["a", "b"]);
++        let body = sent_body(recorder.read(), "POST");
++        assert_eq!(body["Items"][0]["CreateTime"], 10);
++        assert_eq!(body["Items"][0]["ModifyTime"], 20);
++        assert_eq!(body["Items"][1]["CreateTime"], Value::Null);
++    }
++
++    /// The note as it was sent after an edit of one with a hidden and a text field.
++    async fn edited(server: muon_test::Server, edit: NoteEdit) -> Result<ItemData> {
++        let (raw_client, api) = server.client::<()>();
++        let client = make_test_pass_client_with_setup(raw_client, &api, PlanType::Free).await;
++        setup_vault_share(&api, SHARE_ID);
++        setup_share_keys(&api, SHARE_ID);
++        let fields = vec![
++            field("Pin", ItemExtraFieldContent::Hidden("12".into())),
++            field("Shop", ItemExtraFieldContent::Text("corner".into())),
++        ];
++        let (item, key) = revision(7, note("T", "text", fields));
++        let path = format!("/pass/v1/share/{SHARE_ID}/item/{ITEM_ID}");
++        api.handler_with_method(Method::GET, path.clone(), move |_| {
++            success(GetItemResponse { item: item.clone() })
++        });
++        api.handler_with_method(Method::PUT, path, |_| success(CodeResponse { code: 1000 }));
++        let recorder = api.new_recorder();
++        client
++            .edit_note(
++                &ShareId::new(SHARE_ID.into()),
++                &ItemId::new(ITEM_ID.into()),
++                edit,
++            )
++            .await?;
++        let body = sent_body(recorder.read(), "PUT");
++        assert_eq!(body["LastRevision"], 7);
++        let content = b64_decode(body["Content"].as_str().unwrap()).unwrap();
++        let data = decrypt(&content, &key, EncryptionTag::ItemContent).unwrap();
++        Ok(ItemData::deserialize(&data).unwrap())
++    }
++
++    fn names(note: &ItemData) -> Vec<&str> {
++        note.extra_fields.iter().map(|f| f.name.as_str()).collect()
++    }
++
++    #[muon_test::test]
++    async fn a_deleted_field_leaves_the_rest_of_the_note(server: muon_test::Server) {
++        let from = field("Pin", ItemExtraFieldContent::Hidden("12".into()));
++        let edit = NoteEdit {
++            from: Some(from),
++            ..Default::default()
++        };
++        let now = edited(server, edit).await.unwrap();
++        assert_eq!(names(&now), ["Shop"]);
++        assert!(
++            matches!(&now.extra_fields[0].content, ItemExtraFieldContent::Text(v) if v == "corner")
++        );
++        assert_eq!((now.title.as_str(), now.note.as_str()), ("T", "text"));
++    }
++
++    #[muon_test::test]
++    async fn a_changed_field_keeps_its_place(server: muon_test::Server) {
++        let edit = NoteEdit {
++            title: Some("New".into()),
++            from: Some(field("Pin", ItemExtraFieldContent::Hidden("12".into()))),
++            to: Some(CustomFieldPayload {
++                field_name: "Door".into(),
++                content: CustomFieldContentPayload::Hidden("34".into()),
++            }),
++            ..Default::default()
++        };
++        let now = edited(server, edit).await.unwrap();
++        assert_eq!(names(&now), ["Door", "Shop"]);
++        assert_eq!(now.title, "New");
++    }
++
++    #[muon_test::test]
++    async fn a_field_changed_meanwhile_is_not_touched(server: muon_test::Server) {
++        let from = field("Pin", ItemExtraFieldContent::Hidden("other".into()));
++        let edit = NoteEdit {
++            from: Some(from),
++            ..Default::default()
++        };
++        assert!(edited(server, edit).await.is_err());
++    }
++}
+diff --git a/pass/src/item/update.rs b/pass/src/item/update.rs
+index 9af3e4d..bf2e178 100644
+--- a/pass/src/item/update.rs
++++ b/pass/src/item/update.rs
+@@ -20,6 +20,7 @@
+ use crate::common::CodeResponse;
+ use crate::constants::ITEM_CONTENT_CONTENT_FORMAT_VERSION;
+ use crate::domain::{ItemData, ItemId, ItemType, ShareId, TelemetryEvent, crypto};
++use crate::item::list::ItemRevision;
+ use crate::permission::PermissionAction;
+ use crate::{PassClient, PassClientContext};
+ use anyhow::{Context, Result, anyhow};
+@@ -76,6 +77,18 @@ impl<C: PassClientContext> PassClient<C> {
+             .await
+             .context("Error fetching item revision")?;
+ 
++        self.update_revision(share_id, item_id, item_revision, new_content)
++            .await
++    }
++
++    /// Writes new content over this revision; Proton refuses it when there is a newer one.
++    pub(in crate::item) async fn update_revision(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++        item_revision: ItemRevision,
++        new_content: ItemData,
++    ) -> Result<()> {
+         let item_type = ItemType::from_content(&new_content.content);
+ 
+         let item_key = self
+diff --git a/pass/src/lib.rs b/pass/src/lib.rs
+index cf0917d..018fc1c 100644
+--- a/pass/src/lib.rs
++++ b/pass/src/lib.rs
+@@ -90,6 +90,9 @@ pub use first_time_setup::FirstTimeSetupKey;
+ pub use folder::create::CreateFolderPayload;
+ pub use item::create::{credit_card, custom, identity, login, note, ssh_key, wifi};
+ pub use item::find::FindItemQuery;
++pub use item::notes::{
++    ImportedNote, ItemHistory, ItemVersion, MAX_IMPORTED_NOTES, NoteEdit,
++};
+ pub use item::upload_attachment::{
+     ATTACHMENT_CHUNK_SIZE, AttachmentReadError, AttachmentReader, DEFAULT_UPLOAD_CONCURRENCY,
+ };

@@ -32,22 +32,8 @@ export interface ExtraField {
   value: string;
 }
 
-/** Names `item update` takes for the note itself. */
-const OWN_FIELDS = ["title", "note", "notes", "name"];
-
-/** Whether a new field can have this name: the CLI would change the note or an older field instead. */
-export function isFreeName(name: string, fields: readonly ExtraField[]): boolean {
-  const lower = name.trim().toLowerCase();
-  return !name.includes("=") && !OWN_FIELDS.includes(lower) && !fields.some((field) => field.name.toLowerCase() === lower);
-}
-
-/** Whether the CLI can change this field. It cannot change a one-time code, and it finds a field by its name alone. */
-export function isChangeable(field: ExtraField, fields: readonly ExtraField[]): boolean {
-  return (field.kind === "text" || field.kind === "hidden") && field.name === field.name.trim() && isFreeName(field.name, fields.filter((other) => other !== field));
-}
-
-/** Whether a field of this note can be renamed or deleted: the note is made again for it, which the CLI cannot do with a date in it. */
-export const isRemakeable = ({ fields }: Pick<Note, "fields">): boolean => !fields.some(({ kind }) => kind === "timestamp");
+/** Whether a new field can have this name: two with the same one could not be told apart. */
+export const isFreeName = (name: string, fields: readonly ExtraField[]): boolean => !fields.some((field) => field.name.trim().toLowerCase() === name.trim().toLowerCase());
 
 const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden", Totp: "totp", Timestamp: "timestamp" };
 
@@ -76,8 +62,6 @@ export interface Note {
   problem?: string;
   /** What was sent to make the note while its answer has not come, and the ids there were before: it may be in Proton already. */
   sent?: { title: string; text: string; known: string[] };
-  /** While it is made again for a change of a field: the Proton id it had, what was in it, and the ids there were before. The new one may be in Proton already. */
-  remaking?: { from: string; title: string; text: string; known: string[] };
   /** While it is not saved: the versions of the note Proton can have that are known here. Any other one was written somewhere else. */
   known?: NoteVersion[];
   /** When this app last saved the note (`moment`), so an older reading does not undo it. */
@@ -231,6 +215,34 @@ function foldersOf(list: readonly unknown[]): Folder[] {
     if (id) folders.push({ id, name: text(entry.folder_name) || id, parentId: text(entry.parent_id) || null });
   }
   return folders.sort(byName);
+}
+
+/** One older version of a note. */
+export interface PastVersion extends NoteVersion {
+  revision: number;
+  /** When it was saved, in Unix seconds. */
+  time: number;
+}
+
+export interface History {
+  versions: PastVersion[];
+  /** How many versions the CLI could not open. */
+  unopened: number;
+}
+
+export function parseHistory(json: string): History {
+  const data: unknown = JSON.parse(json);
+  const versions = listIn(data, "versions").flatMap((entry) =>
+    isObject(entry) && typeof entry.revision === "number" && typeof entry.time === "number" ? [{ revision: entry.revision, time: entry.time, title: text(entry.title), text: text(entry.note).replace(/\r\n?/g, "\n") }] : [],
+  );
+  return { versions, unopened: isObject(data) && typeof data.unopened === "number" ? data.unopened : 0 };
+}
+
+/** The ids of notes made at once; anything but one for each of them is an error. */
+export function parseImported(json: string, count: number): string[] {
+  const ids = listIn(JSON.parse(json), "ids").map(text);
+  if (ids.length !== count || !ids.every(Boolean)) throw new Error("unexpected answer");
+  return ids;
 }
 
 /** The id `item create` prints, or null when the output is something else. */

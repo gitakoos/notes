@@ -18,6 +18,10 @@ describe("failure", () => {
     expect(failure("Error: This operation requires an authenticated client")).toBeInstanceOf(SignedOutError);
   });
 
+  it("asks for a new sign-in when the key of the session is gone", () => {
+    expect(failure("Error: Local encryption key not found but local data exists. Forcing logout for security.")).toBeInstanceOf(SignedOutError);
+  });
+
   it("takes any other error for a refusal", () => {
     const error = failure("Error: Invalid share id");
     expect(error).not.toBeInstanceOf(OfflineError);

@@ -1,11 +1,12 @@
 /**
- * The few markdown marks a note can carry, kept as plain characters in its text:
- * ==highlight==, **bold**, *italic*, ~~strike~~, <u>underline</u>, `code`, ``` fenced code ```, "> quote", "- list" and indentation.
+ * The markdown a note can carry, kept as plain characters in its text: ==highlight==, **bold**, *italic*, ~~strike~~,
+ * <u>underline</u>, `code`, ``` fenced code ```, "> quote", "- list", "- [ ] task", "# heading", | tables |, [[links]] to
+ * notes, ![[pictures]], [words](address), a line of "---", and indentation.
  */
 
 export type InlineKind = "bold" | "italic" | "strike" | "underline" | "mark";
-export type MarkKind = InlineKind | "code";
-export type Format = MarkKind | "codeblock" | "quote" | "list";
+export type MarkKind = InlineKind | "code" | "link" | "image" | "web";
+export type Format = InlineKind | "code" | "codeblock" | "quote" | "list" | "task" | "heading";
 
 /** One mark in the text, with its signs from `from` to `to` and without them from `innerFrom` to `innerTo`. */
 export interface Mark {
@@ -14,35 +15,85 @@ export interface Mark {
   to: number;
   innerFrom: number;
   innerTo: number;
+  /** What a link goes to: a note's title, a file's name or an address. */
+  target?: string;
 }
 
-/** What a line of the text is. "fence" is the ``` line before or after "code". */
-export type LineKind = "text" | "fence" | "code" | "quote" | "bullet" | "number";
+/** What a line of the text is. "fence" is the ``` line before or after "code", "columns" the line of dashes under the head of a table. */
+export type LineKind = "text" | "fence" | "code" | "quote" | "bullet" | "number" | "task" | "heading" | "rule" | "row" | "columns";
+
+/** A cell of a table: its words from `from` to `to`, and all between its two lines from `start` to `end`. */
+export interface Cell {
+  from: number;
+  to: number;
+  start: number;
+  end: number;
+}
+
+/** A row of a table. */
+export interface Row {
+  isHead: boolean;
+  isLast: boolean;
+  cells: Cell[];
+  /** How wide each column of the table is beside the others, from the longest words in it. */
+  widths: readonly number[];
+}
 
 export interface Line {
   kind: LineKind;
   from: number;
   to: number;
-  /** Where the content starts, after a list or quote sign. */
+  /** Where the content starts, after a list, heading or quote sign. */
   contentFrom: number;
-  /** How deep a list item is, from 0. */
+  /** How deep a list item is, from 0; of a heading its level, from 1. */
   indent: number;
+  /** Where the letter of a task is that says whether it is done. */
+  boxAt?: number;
+  isDone?: boolean;
+  row?: Row;
 }
 
-const MARKS: { open: string; close: string; kind: MarkKind }[] = [
+const MARKS: { open: string; close: string; kind: MarkKind; isWord?: boolean }[] = [
   { open: "==", close: "==", kind: "mark" },
   { open: "**", close: "**", kind: "bold" },
   { open: "~~", close: "~~", kind: "strike" },
   { open: "<u>", close: "</u>", kind: "underline" },
   { open: "`", close: "`", kind: "code" },
   { open: "*", close: "*", kind: "italic" },
+  { open: "__", close: "__", kind: "bold", isWord: true },
+  { open: "_", close: "_", kind: "italic", isWord: true },
 ];
+
+const NOTE_LINK = /(!?)\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/y;
+const WEB_LINK = /!?\[([^[\]\n]+)\]\(\s*<?([^()<>\s]+)>?\s*\)/y;
+
+/** The link that starts at a place of the text, if there is one. */
+function linkAt(src: string, at: number): Mark | null {
+  NOTE_LINK.lastIndex = WEB_LINK.lastIndex = at;
+  const note = NOTE_LINK.exec(src);
+  if (note) {
+    const [whole, bang, name, words] = note;
+    const to = at + whole.length;
+    const innerFrom = to - 2 - (words || name!).length - (words === "" ? 1 : 0);
+    return { kind: bang ? "image" : "link", from: at, to, innerFrom, innerTo: innerFrom + (words || name!).length, target: name!.replace(/\\$/, "").trim() };
+  }
+  const web = WEB_LINK.exec(src);
+  return web && { kind: "web", from: at, to: at + web[0].length, innerFrom: at + web[0].indexOf("[") + 1, innerTo: at + web[0].indexOf("[") + 1 + web[1]!.length, target: web[2] };
+}
+
+const isWordSign = (sign: string | undefined): boolean => sign !== undefined && /[\p{L}\p{N}_/]/u.test(sign);
 
 /** The marks of src[from, to), an outer one before the ones in it. A mark that is not closed is plain text. */
 export function parseMarks(src: string, from: number, to: number, out: Mark[] = []): Mark[] {
   let i = from;
   while (i < to) {
-    const sign = MARKS.find((m) => src.startsWith(m.open, i));
+    const link = src[i] === "[" || src[i] === "!" ? linkAt(src, i) : null;
+    if (link && link.to <= to) {
+      out.push(link);
+      i = link.to;
+      continue;
+    }
+    const sign = MARKS.find((m) => src.startsWith(m.open, i) && !(m.isWord && isWordSign(src[i - 1])));
     if (!sign) {
       i++;
       continue;
@@ -52,7 +103,9 @@ export function parseMarks(src: string, from: number, to: number, out: Mark[] = 
     if (sign.kind === "italic") {
       while (close !== -1 && src[close + 1] === "*") close = src.indexOf("*", close + 2);
     }
-    const loose = sign.kind === "mark" && (/\s/.test(src[innerFrom] ?? " ") || /\s/.test(src[close - 1] ?? " "));
+    // (snake_case and the lines of a path are words, not marks)
+    if (sign.isWord) while (close !== -1 && isWordSign(src[close + sign.close.length])) close = src.indexOf(sign.close, close + 1);
+    const loose = (sign.kind === "mark" || sign.isWord) && (/\s/.test(src[innerFrom] ?? " ") || /\s/.test(src[close - 1] ?? " "));
     if (close <= innerFrom || close + sign.close.length > to || loose) {
       i = innerFrom;
       continue;
@@ -66,35 +119,98 @@ export function parseMarks(src: string, from: number, to: number, out: Mark[] = 
 }
 
 const MAX_INDENT = 4;
-const LIST_ITEM = /^(\s*)([-*]|\d+\.)\s+/;
+const LIST_ITEM = /^(\s*)([-*+]|\d+\.)\s+/;
+const TASK = /^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])\](?:\s+|$)/;
+const HEADING = /^(#{1,6})\s+/;
+const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
+const COLUMNS = /^\s*\|?(?:\s*:?-+:?\s*\|)+(?:\s*:?-+:?\s*)?$/;
 const QUOTE = /^>\s?/;
 const isFence = (text: string): boolean => text.trimStart().startsWith("```");
+
+/** The cells of a table's row. A `|` after a backslash is a part of the words. */
+function cellsOf(text: string, from: number): Cell[] {
+  const cells: Cell[] = [];
+  const end = text.trimEnd().length;
+  let start = text.length - text.trimStart().length;
+  if (text[start] === "|") start++;
+  for (let at = start; at <= end; at++) {
+    const isEnd = at === end;
+    if (!isEnd && (text[at] !== "|" || text[at - 1] === "\\")) continue;
+    if (isEnd && start === end) break;
+    const words = text.slice(start, at);
+    const lead = words.trim() ? words.length - words.trimStart().length : Math.min(1, words.length);
+    cells.push({ from: from + start + lead, to: from + start + Math.max(lead, words.trimEnd().length), start: from + start, end: from + at });
+    start = at + 1;
+  }
+  return cells;
+}
+
+const MIN_COLUMN = 4;
+const MAX_COLUMN = 40;
+
+/** Turns the lines of a table, from its head to its last row, into rows. */
+function toRows(lines: Line[], first: number, last: number, src: string): void {
+  const rows = lines.slice(first, last + 1).map((line) => cellsOf(src.slice(line.from, line.to), line.from));
+  const columns = rows[0]!.length;
+  const widths = Array.from({ length: columns }, (_, column) => Math.min(MAX_COLUMN, Math.max(MIN_COLUMN, ...rows.map((cells, index) => (index === 1 || !cells[column] ? 0 : cells[column].to - cells[column].from)))));
+  rows.forEach((cells, index) => {
+    const line = lines[first + index]!;
+    lines[first + index] = index === 1 ? { ...line, kind: "columns" } : { ...line, kind: "row", contentFrom: line.from, indent: 0, row: { isHead: index === 0, isLast: first + index === last, cells, widths } };
+  });
+}
+
+/** Makes tables of the lines that are one: a head, a line of dashes for as many columns, and what follows with a `|` in it. */
+function findTables(lines: Line[], src: string): Line[] {
+  const textOf = (line: Line | undefined): string => (line ? src.slice(line.from, line.to) : "");
+  for (let index = 0; index + 1 < lines.length; index++) {
+    const [head, under] = [lines[index]!, lines[index + 1]!];
+    if (head.kind !== "text" || under.kind === "code" || under.kind === "fence" || !textOf(head).includes("|") || !COLUMNS.test(textOf(under))) continue;
+    if (cellsOf(textOf(head), 0).length !== cellsOf(textOf(under), 0).length) continue;
+    let last = index + 1;
+    while (lines[last + 1]?.kind === "text" && textOf(lines[last + 1]).includes("|")) last++;
+    toRows(lines, index, last, src);
+    index = last;
+  }
+  return lines;
+}
+
+function lineOf(text: string, from: number): Line {
+  const line: Line = { kind: "text", from, to: from + text.length, contentFrom: from, indent: 0 };
+  const quote = QUOTE.exec(text);
+  if (quote) return { ...line, kind: "quote", contentFrom: from + quote[0].length };
+  const heading = HEADING.exec(text);
+  if (heading) return { ...line, kind: "heading", contentFrom: from + heading[0].length, indent: heading[1]!.length };
+  if (RULE.test(text)) return { ...line, kind: "rule" };
+  const item = LIST_ITEM.exec(text);
+  if (!item) return line;
+  const indent = Math.min(MAX_INDENT, Math.floor(item[1]!.replaceAll("\t", "  ").length / 2));
+  const task = TASK.exec(text);
+  if (task) return { ...line, kind: "task", contentFrom: from + task[0].length, indent, boxAt: from + task[1]!.length, isDone: task[2] !== " " };
+  return { ...line, kind: /\d/.test(item[2]!) ? "number" : "bullet", contentFrom: from + item[0].length, indent };
+}
 
 /** The lines of a note's text and what each of them is. */
 export function parseLines(src: string): Line[] {
   let from = 0;
   let inCode = false;
-  return src.split("\n").map((text) => {
-    const line: Line = { kind: "text", from, to: from + text.length, contentFrom: from, indent: 0 };
+  const lines = src.split("\n").map((text): Line => {
+    const line = lineOf(text, from);
     from = line.to + 1;
+    const plain = { from: line.from, to: line.to, contentFrom: line.from, indent: 0 };
     if (isFence(text)) {
       inCode = !inCode;
-      return { ...line, kind: "fence" };
+      return { ...plain, kind: "fence" };
     }
-    if (inCode) return { ...line, kind: "code" };
-    const quote = QUOTE.exec(text);
-    if (quote) return { ...line, kind: "quote", contentFrom: line.from + quote[0].length };
-    const item = LIST_ITEM.exec(text);
-    if (!item) return line;
-    return { ...line, kind: /\d/.test(item[2]!) ? "number" : "bullet", contentFrom: line.from + item[0].length, indent: Math.min(MAX_INDENT, Math.floor(item[1]!.length / 2)) };
+    return inCode ? { ...plain, kind: "code" } : line;
   });
+  return findTables(lines, src);
 }
 
 /** What a new line after this one starts with: the next sign of a list or a quote. An item left empty ends its list. */
 export function nextLineSign(line: string): { sign: string; ends: boolean } {
-  const lead = LIST_ITEM.exec(line)?.[0] ?? QUOTE.exec(line)?.[0] ?? "";
+  const lead = TASK.exec(line)?.[0] ?? LIST_ITEM.exec(line)?.[0] ?? QUOTE.exec(line)?.[0] ?? "";
   if (lead && !line.slice(lead.length).trim()) return { sign: "", ends: true };
-  return { sign: lead.replace(/\d+/, (number) => String(Number(number) + 1)), ends: false };
+  return { sign: lead.replace(/\d+/, (number) => String(Number(number) + 1)).replace(/\[[xX]\]/, "[ ]"), ends: false };
 }
 
 /** Moves a selection that covers the whole content of a mark, with or without its hidden signs, onto that content. */
@@ -113,7 +229,7 @@ export interface Edit {
   end: number;
 }
 
-const WRAP: Record<MarkKind, [string, string]> = {
+const WRAP: Record<InlineKind | "code", [string, string]> = {
   bold: ["**", "**"],
   italic: ["*", "*"],
   strike: ["~~", "~~"],
@@ -128,7 +244,7 @@ function lineBounds(text: string, start: number, end: number): [number, number] 
   return [from, stop === -1 ? text.length : stop];
 }
 
-const LINE_LEAD = /^(?:\s*(?:[-*]|\d+\.)\s+|>\s?|\s+)/;
+const LINE_LEAD = /^(?:\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?|#{1,6}\s+|>\s?|\s+)/;
 
 /** Puts an inline mark on every line of a selection of more lines, or takes it off when all of them have it. */
 function toggleLines(text: string, start: number, end: number, open: string, close: string): Edit {
@@ -151,10 +267,34 @@ function toggleLines(text: string, start: number, end: number, open: string, clo
   return { text: text.slice(0, start) + next + text.slice(end), start, end: start + next.length };
 }
 
+const isInline = (format: Format): format is InlineKind | "code" => format in WRAP;
+
+/** The signs of a line that say what it is; another one takes their place. */
+const LINE_SIGN = /^(\s*)(?:(?:[-*+]|\d+\.)\s+(?:\[[ xX]\](?:\s+|$))?|#{1,6}\s+|>\s?)?/;
+type LineFormat = "quote" | "list" | "task" | "heading";
+const SIGNS: Record<LineFormat, (line: string) => boolean> = {
+  quote: (line) => QUOTE.test(line),
+  heading: (line) => HEADING.test(line),
+  task: (line) => TASK.test(line),
+  list: (line) => /^\s*[-*+]\s/.test(line) && !TASK.test(line),
+};
+const SIGN: Record<Exclude<LineFormat, "heading">, string> = { quote: "> ", list: "- ", task: "- [ ] " };
+const MAX_HEADING = 3;
+
+/** A line with the sign of a format in the place of the one it has, or without a sign when `isOff`. A heading gets smaller each time, then it is text again. */
+function signed(line: string, format: LineFormat, isOff: boolean): string {
+  const [old, space] = LINE_SIGN.exec(line)!;
+  const words = line.slice(old.length);
+  const keepsSpace = format === "list" || format === "task" ? space! : "";
+  if (format !== "heading") return keepsSpace + (isOff ? "" : SIGN[format]) + words;
+  const level = (HEADING.exec(line)?.[1]!.length ?? 0) + 1;
+  return level > MAX_HEADING ? words : `${"#".repeat(level)} ${words}`;
+}
+
 /** Applies a mark to the selected range of a text, or takes it off when the range already has it. */
 export function toggleFormat(text: string, start: number, end: number, format: Format): Edit {
   if (!text.slice(start, end).trim()) return { text, start, end };
-  if (format !== "quote" && format !== "list" && format !== "codeblock") {
+  if (isInline(format)) {
     const [open, close] = WRAP[format];
     while (/\s/.test(text[start]!)) start++;
     while (/\s/.test(text[end - 1]!)) end--;
@@ -176,10 +316,9 @@ export function toggleFormat(text: string, start: number, end: number, format: F
     const next = fenced ? lines.slice(1, -1).join("\n") : "```\n" + block + "\n```";
     return { text: text.slice(0, from) + next + text.slice(stop), start: from, end: from + next.length };
   }
-  const prefix = format === "quote" ? "> " : "- ";
   const lines = block.split("\n");
-  const all = lines.every((l) => l.startsWith(prefix));
-  const next = lines.map((l) => (all ? l.slice(prefix.length) : prefix + l)).join("\n");
+  const all = lines.every((line) => SIGNS[format](line) || !line.trim());
+  const next = lines.map((line) => (line.trim() ? signed(line, format, all) : line)).join("\n");
   return { text: text.slice(0, from) + next + text.slice(stop), start: from, end: from + next.length };
 }
 
@@ -190,17 +329,12 @@ function wordAt(text: string, at: number): [number, number] {
   return [at - before, at + after];
 }
 
-/** Gives a line the sign of a list or a quote, in the place of another sign it has, or takes the same one off. */
-function signLine(text: string, at: number, line: Line, format: "list" | "quote"): Edit {
+/** Gives the line of a place the sign of a list, a heading or a quote, or takes the same one off. */
+function signLine(text: string, at: number, line: Line, format: LineFormat): Edit {
   const words = text.slice(line.from, line.to);
-  const item = LIST_ITEM.exec(words);
-  const old = item?.[0] ?? QUOTE.exec(words)?.[0] ?? "";
-  const has = format === "list" ? item !== null && !/\d/.test(item[2]!) : !item && old !== "";
-  const start = line.from + (format === "list" ? (item?.[1]!.length ?? 0) : 0);
-  const end = line.from + old.length;
-  const sign = has ? "" : format === "list" ? "- " : "> ";
-  const next = start + sign.length + Math.max(0, at - end);
-  return { text: text.slice(0, start) + sign + text.slice(end), start: next, end: next };
+  const next = signed(words, format, SIGNS[format](words));
+  const cursor = Math.max(line.from + LINE_SIGN.exec(next)![0].length, at + next.length - words.length);
+  return { text: text.slice(0, line.from) + next + text.slice(line.to), start: cursor, end: cursor };
 }
 
 /** Puts a line in a code block, or takes away the fences of the one it is in. */
@@ -228,8 +362,8 @@ function isOpenedAt(text: string, at: number, open: string, close: string): bool
 export function formatAtCursor(text: string, cursor: number, format: Format): Edit {
   const lines = parseLines(text);
   const line = lines.find(({ to }) => cursor <= to)!;
-  if (format === "quote" || format === "list") return signLine(text, cursor, line, format);
   if (format === "codeblock") return toggleCodeAt(text, cursor, lines, line);
+  if (!isInline(format)) return signLine(text, cursor, line, format);
   if (line.kind === "code" || line.kind === "fence") return { text, start: cursor, end: cursor };
   const at = Math.max(cursor, line.contentFrom);
   const [open, close] = WRAP[format];
@@ -242,23 +376,28 @@ export function formatAtCursor(text: string, cursor: number, format: Format): Ed
   return { text: text.slice(0, start) + open + text.slice(start, end) + close + text.slice(end), start: at + open.length, end: at + open.length };
 }
 
+/** A part of the text without the signs of its marks, and without its pictures. */
+function withoutSigns(src: string, from: number, to: number): string {
+  const signs = parseMarks(src, from, to).flatMap((mark) =>
+    mark.kind === "image" ? [[mark.from, mark.to]] : [[mark.from, mark.innerFrom], [mark.innerTo, mark.to]],
+  );
+  let out = "";
+  let at = from;
+  for (const [start, end] of signs.sort((a, b) => a[0]! - b[0]!)) {
+    out += src.slice(at, start);
+    at = end!;
+  }
+  return out + src.slice(at, to);
+}
+
 /** The text of a note without its marks. */
 export function plainText(src: string): string {
   return parseLines(src)
-    .filter((line) => line.kind !== "fence")
+    .filter(({ kind }) => kind !== "fence" && kind !== "rule" && kind !== "columns")
     .map((line) => {
       if (line.kind === "code") return src.slice(line.from, line.to);
-      const signs = parseMarks(src, line.contentFrom, line.to).flatMap((mark) => [
-        [mark.from, mark.innerFrom],
-        [mark.innerTo, mark.to],
-      ]);
-      let out = "";
-      let at = line.contentFrom;
-      for (const [from, to] of signs.sort((a, b) => a[0]! - b[0]!)) {
-        out += src.slice(at, from);
-        at = to!;
-      }
-      return out + src.slice(at, line.to);
+      if (line.row) return line.row.cells.map(({ from, to }) => withoutSigns(src, from, to)).join("\t");
+      return withoutSigns(src, line.contentFrom, line.to);
     })
     .join("\n");
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isChangeable, isFreeName, isRemakeable, parseAttachments, parseCreatedId, parseReading, parseVaults, unopenedIn } from "../src/pass/model";
+import { isFreeName, parseAttachments, parseCreatedId, parseHistory, parseImported, parseReading, parseVaults, unopenedIn } from "../src/pass/model";
 
 const parseNotes = (json: string) => parseReading(json, "").notes;
 const parseFolders = (json: string) => parseReading(json, "").folders;
@@ -154,28 +154,24 @@ describe("parseCreatedId", () => {
 
 describe("extra fields", () => {
   const door = { name: "Door code", kind: "hidden", value: "1" } as const;
-  const code = { name: "Router", kind: "totp", value: "JBSWY3DPEHPK3PXP" } as const;
 
   it("have names of their own", () => {
     expect(isFreeName("PIN", [door])).toBe(true);
     expect(isFreeName(" door CODE ", [door])).toBe(false);
-    expect(isFreeName("Title", [])).toBe(false);
-    expect(isFreeName("a=b", [])).toBe(false);
-  });
-
-  it("can be changed when the CLI finds them by their name", () => {
-    expect(isChangeable(door, [door, code])).toBe(true);
-    expect(isChangeable(code, [door, code])).toBe(false);
-    expect(isChangeable(door, [door, { ...door }])).toBe(false);
-    expect(isChangeable({ ...door, name: "note" }, [])).toBe(false);
-    expect(isChangeable({ ...door, name: "Door " }, [])).toBe(false);
+    expect(isFreeName("a=b", [])).toBe(true);
   });
 });
 
-describe("isRemakeable", () => {
-  it("is not when the note has files or a date, which a new note cannot get", () => {
-    expect(isRemakeable({ fields: [{ name: "Code", kind: "totp", value: "x" }] })).toBe(true);
-    expect(isRemakeable({ fields: [{ name: "Born", kind: "timestamp", value: "5" }] })).toBe(false);
+describe("parseHistory", () => {
+  it("reads the versions and how many could not be opened", () => {
+    expect(parseHistory('{"versions":[{"revision":2,"time":10,"title":"A","note":"a\\r\\nb"},{"title":"no number"}],"unopened":1}')).toEqual({ versions: [{ revision: 2, time: 10, title: "A", text: "a\nb" }], unopened: 1 });
+  });
+});
+
+describe("parseImported", () => {
+  it("wants an id for each note", () => {
+    expect(parseImported('{"ids":["a","b"]}', 2)).toEqual(["a", "b"]);
+    expect(() => parseImported('{"ids":["a"]}', 2)).toThrow("unexpected answer");
   });
 });
 

@@ -1,10 +1,9 @@
-import { RangeSet, StateEffect, type Range } from "@codemirror/state";
+import { RangeSet, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import { parseLines, parseMarks, type Line } from "../pass/markdown";
+import { parseLines, parseMarks, type Cell, type Line, type Mark } from "../pass/markdown";
+import { TEXT } from "../text";
 import { el } from "./dom";
-
-/** Asks for the signs to be drawn again (the mouse button went up). */
-const redraw = StateEffect.define<null>();
+import { drawAgain, isDrawAgain, textWorld, type Picture, type TextWorld } from "./text-world";
 
 class ListSign extends WidgetType {
   constructor(private readonly sign: string) {
@@ -20,8 +19,109 @@ class ListSign extends WidgetType {
   }
 }
 
+/** The box of a task. It can be ticked while the note is only read, too. */
+class TaskBox extends WidgetType {
+  constructor(private readonly isDone: boolean) {
+    super();
+  }
+
+  override eq(other: TaskBox): boolean {
+    return other.isDone === this.isDone;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const box = el("span", `md-item-sign md-box${this.isDone ? " is-done" : ""}`);
+    box.setAttribute("role", "checkbox");
+    box.setAttribute("aria-checked", String(this.isDone));
+    box.setAttribute("aria-label", TEXT.fmtTask);
+    box.addEventListener("mousedown", (event) => event.preventDefault());
+    box.addEventListener("click", () => {
+      const { from, text } = view.state.doc.lineAt(view.posAtDOM(box));
+      const { boxAt, isDone } = parseLines(text)[0]!;
+      if (boxAt !== undefined) view.dispatch({ changes: { from: from + boxAt, to: from + boxAt + 1, insert: isDone ? " " : "x" }, userEvent: "input.tick" });
+    });
+    return box;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
+/** A picture in the text, or its name while it is not there. */
+class PictureBox extends WidgetType {
+  private readonly url: string;
+
+  constructor(
+    private readonly name: string,
+    private readonly picture: Picture,
+    private readonly width: number | null,
+  ) {
+    super();
+    this.url = typeof picture === "string" ? picture : picture.url;
+  }
+
+  override eq(other: PictureBox): boolean {
+    return other.url === this.url && other.name === this.name && other.width === this.width;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    if (typeof this.picture === "string") return el("span", this.picture === "loading" ? "md-picture skeleton" : "md-lost", this.picture === "loading" ? [] : [this.name]);
+    const image = el("img");
+    image.alt = this.name;
+    image.draggable = false;
+    image.addEventListener("load", () => view.requestMeasure());
+    image.src = this.url;
+    if (this.width) image.style.width = `${this.width}px`;
+    const box = el("span", "md-picture", [image]);
+    box.dataset.file = this.name;
+    return box;
+  }
+
+  override ignoreEvent(): boolean {
+    return false;
+  }
+}
+
+/** A cell with nothing in it, not even a space. */
+class EmptyCell extends WidgetType {
+  constructor(private readonly width: string) {
+    super();
+  }
+
+  override eq(other: EmptyCell): boolean {
+    return other.width === this.width;
+  }
+
+  override toDOM(): HTMLElement {
+    const cell = el("span", "md-cell");
+    cell.setAttribute("style", this.width);
+    return cell;
+  }
+}
+
 const hide = Decoration.replace({});
 const dim = Decoration.mark({ class: "md-sign" });
+
+/** How a mark looks. What a click on a link goes to stands in the page, so the click finds it. */
+function lookOf({ kind, target }: Mark, world: TextWorld | null): { class: string; attributes?: Record<string, string> } {
+  if (kind === "web") return { class: "md-link", attributes: { "data-address": target!, title: target! } };
+  if (kind === "image") return { class: `md-link${world && !world.hasFile(target!) ? " is-missing" : ""}`, attributes: { "data-file": target! } };
+  if (kind === "link") return { class: `md-link${world && !world.hasNote(target!) ? " is-missing" : ""}`, attributes: { "data-note": target! } };
+  return { class: `md-${kind}` };
+}
+
+/** Follows the link that was clicked: while the note is written only with Ctrl. */
+function follow(event: MouseEvent, view: EditorView): boolean {
+  const world = view.state.facet(textWorld);
+  const link = (event.target as Element).closest<HTMLElement>("[data-note], [data-file], [data-address]");
+  if (!world || !link || event.button !== 0 || !view.state.selection.main.empty || (view.state.facet(EditorView.editable) && !event.ctrlKey)) return false;
+  const { note, file, address } = link.dataset;
+  if (note) world.openNote(note);
+  else if (file) world.openFile(file);
+  else if (address) world.copyAddress(address);
+  return true;
+}
 
 /**
  * Shows the text formatted while it stays plain text: the signs of a mark are only visible where the cursor is in it,
@@ -39,7 +139,7 @@ class LiveText {
 
   update(update: ViewUpdate): void {
     if (update.docChanged) this.lines = parseLines(update.state.doc.toString());
-    const asked = update.transactions.some((transaction) => transaction.reconfigured || transaction.effects.some((effect) => effect.is(redraw)));
+    const asked = update.transactions.some((transaction) => transaction.reconfigured || transaction.effects.some((effect) => isDrawAgain(effect)));
     if (update.docChanged || update.viewportChanged || update.selectionSet || update.focusChanged || asked) this.draw(update.view);
   }
 
@@ -50,27 +150,27 @@ class LiveText {
   release(view: EditorView): void {
     if (!this.pressed) return;
     this.pressed = false;
-    view.dispatch({ effects: redraw.of(null) });
+    drawAgain(view);
   }
 
   private draw(view: EditorView): void {
     const { main } = view.state.selection;
     const cursor = view.state.facet(EditorView.editable) && view.hasFocus && main.empty && !this.pressed ? main.head : -1;
     const src = view.state.doc.toString();
+    const world = view.state.facet(textWorld);
     const out: Range<Decoration>[] = [];
     for (const { from, to } of view.visibleRanges) {
       const first = view.state.doc.lineAt(from).number - 1;
       const last = view.state.doc.lineAt(to).number - 1;
-      for (let index = first; index <= last; index++) this.drawLine(src, index, cursor, out);
+      for (let index = first; index <= last; index++) this.drawLine(src, index, cursor, world, out);
     }
-    this.decorations = Decoration.set(out, true);
+    this.decorations = Decoration.set(out.filter(({ from, to, value }) => from < to || value.spec.widget || value.spec.isLine), true);
   }
 
-  private drawLine(src: string, index: number, cursor: number, out: Range<Decoration>[]): void {
+  private drawLine(src: string, index: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
     const line = this.lines[index];
     if (!line) return;
-    const has = (from: number, to: number): boolean => cursor >= from && cursor <= to;
-    const whole = (className: string): void => void out.push(Decoration.line({ class: className }).range(line.from));
+    const whole = (className: string, style = ""): void => void out.push(Decoration.line({ class: className, isLine: true, ...(style && { attributes: { style } }) }).range(line.from));
     if (line.kind === "fence") {
       if (this.isInBlock(index, cursor)) {
         whole("md-code-line");
@@ -82,19 +182,73 @@ class LiveText {
       return;
     }
     if (line.kind === "code") return whole("md-code-line");
+    if (line.kind === "columns") {
+      whole("md-columns");
+      return void out.push(hide.range(line.from, line.to));
+    }
+    if (line.kind === "rule") {
+      const isWritten = cursor >= line.from && cursor <= line.to;
+      whole(isWritten ? "md-sign" : "md-rule");
+      return void (isWritten || out.push(hide.range(line.from, line.to)));
+    }
+    if (line.row) return this.drawRow(src, line, cursor, world, out);
     const showSign = cursor >= line.from && cursor < line.contentFrom;
     if (line.kind === "quote") {
       whole("md-quote");
       if (line.contentFrom > line.from) out.push((showSign ? dim : hide).range(line.from, line.contentFrom));
+    } else if (line.kind === "heading") {
+      whole(`md-heading md-h${Math.min(3, line.indent)}`);
+      out.push((showSign ? dim : hide).range(line.from, line.contentFrom));
+    } else if (line.kind === "task") {
+      whole("md-item", `--depth: ${line.indent}`);
+      out.push(Decoration.replace({ widget: new TaskBox(line.isDone!) }).range(line.from, line.contentFrom));
+      if (line.isDone) out.push(Decoration.mark({ class: "md-done" }).range(line.contentFrom, line.to));
     } else if (line.kind !== "text") {
-      out.push(Decoration.line({ class: "md-item", attributes: { style: `--depth: ${line.indent}` } }).range(line.from));
+      whole("md-item", `--depth: ${line.indent}`);
       const sign = line.kind === "bullet" ? "•" : src.slice(line.from, line.contentFrom).trim();
       out.push((showSign ? dim : Decoration.replace({ widget: new ListSign(sign) })).range(line.from, line.contentFrom));
     }
-    for (const mark of parseMarks(src, line.contentFrom, line.to)) {
-      const signs = has(mark.from, mark.to) ? dim : hide;
-      out.push(signs.range(mark.from, mark.innerFrom), Decoration.mark({ class: `md-${mark.kind}` }).range(mark.innerFrom, mark.innerTo), signs.range(mark.innerTo, mark.to));
+    this.drawMarks(src, line.contentFrom, line.to, cursor, world, out);
+  }
+
+  private drawMarks(src: string, from: number, to: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
+    for (const mark of parseMarks(src, from, to)) {
+      const isWritten = cursor >= mark.from && cursor <= mark.to;
+      const picture = mark.kind === "image" ? (world?.picture(mark.target!) ?? null) : null;
+      if (picture) {
+        const width = /\|(\d{1,4})(?:x\d+)?\]\]$/.exec(src.slice(mark.from, mark.to))?.[1];
+        const widget = new PictureBox(mark.target!, picture, width ? Number(width) : null);
+        out.push(isWritten ? dim.range(mark.from, mark.to) : hide.range(mark.from, mark.to), Decoration.widget({ widget, side: 1 }).range(mark.to));
+        continue;
+      }
+      const signs = isWritten ? dim : hide;
+      out.push(signs.range(mark.from, mark.innerFrom), Decoration.mark(lookOf(mark, world)).range(mark.innerFrom, mark.innerTo), signs.range(mark.innerTo, mark.to));
     }
+  }
+
+  /** The cells of a row stand beside each other in the text already; the lines between them are not shown. */
+  private drawRow(src: string, line: Line, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
+    const { cells, widths, isHead, isLast } = line.row!;
+    const all = widths.reduce((sum, width) => sum + width, 0);
+    const space = (from: number, to: number): void => void (from < to && out.push(hide.range(from, to)));
+    const isBlank = ({ from, to }: Cell): boolean => from === to;
+    out.push(Decoration.line({ class: `md-row${isHead ? " is-head" : ""}${isLast ? " is-last" : ""}`, isLine: true }).range(line.from));
+    let at = line.from;
+    widths.forEach((width, column) => {
+      const cell = cells[column];
+      const style = `width: ${((width / all) * 100).toFixed(2)}%`;
+      if (cell) space(at, cell.start);
+      if (!cell || cell.start === cell.end) return void out.push(Decoration.widget({ widget: new EmptyCell(style), side: 1 }).range(cell?.end ?? line.to));
+      out.push(Decoration.mark({ class: "md-cell", attributes: { style } }).range(cell.start, cell.end));
+      if (!isBlank(cell)) {
+        space(cell.start, cell.from);
+        space(cell.to, cell.end);
+        this.drawMarks(src, cell.from, cell.to, cursor, world, out);
+        for (const escaped of src.slice(cell.from, cell.to).matchAll(/\\\|/g)) space(cell.from + escaped.index, cell.from + escaped.index + 1);
+      }
+      at = cell.end;
+    });
+    space(at, line.to);
   }
 
   /** Whether the cursor is in the code block a fence line opens or closes. */
@@ -116,6 +270,7 @@ export const liveText = ViewPlugin.fromClass(LiveText, {
     pointerdown() {
       this.press();
     },
+    click: follow,
   },
   provide: (plugin) =>
     ViewPlugin.define((view) => {
