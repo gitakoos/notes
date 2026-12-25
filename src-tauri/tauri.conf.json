@@ -22,6 +22,7 @@
         "center": true,
         "backgroundColor": "#171717",
         "decorations": false,
+        "generalAutofillEnabled": false,
         "shadow": true
       }
     ],
@@ -31,7 +32,11 @@
   },
   "bundle": {
     "active": true,
-    "shortDescription": "The notes of a Proton Pass account, in a window of their own",
+    "publisher": "Akoos",
+    "copyright": "Copyright (C) 2026 Akoos",
+    "homepage": "https://notes.akoos.eu",
+    "license": "GPL-3.0-only",
+    "shortDescription": "Unofficial client for the notes in Proton Pass",
     "resources": { "../LICENSE": "LICENSE.txt" },
     "targets": [
       "nsis"

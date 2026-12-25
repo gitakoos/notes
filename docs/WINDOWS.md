@@ -4,7 +4,9 @@
 
 ## The installer
 
-`npm run installer` makes `src-tauri\target\release\bundle\nsis\Notes_<version>_x64-setup.exe`. It installs to `%LOCALAPPDATA%\Notes` without administrator rights, adds Notes to the Start menu and to the installed apps, and is in English or Hungarian after the system. It downloads Microsoft's WebView2 when the computer does not have it. An update is the same installer run again.
+`npm run installer` makes `src-tauri\target\release\bundle\nsis\Notes_<version>_x64-setup.exe`. It installs to `%LOCALAPPDATA%\Notes` without administrator rights, adds Notes to the Start menu and to the installed apps, and has the languages of the app, after the system. It downloads Microsoft's WebView2 when the computer does not have it. An update is the new installer run over the old version: it closes Notes, replaces it together with `pass-cli`, and leaves the notes and the settings. The uninstaller removes the program and the shortcuts, and also the encrypted copy and the settings when its box is ticked. An exe that was only copied somewhere is not touched by either.
+
+Its window is `src-tauri\installer\pages.nsh`, with a file of texts for each language beside it. It is dark or light after Windows and has one page: the folder, a desktop shortcut and Install. When an update goes to another folder, the old one is removed; the notes and the settings stay.
 
 It puts `pass-cli` beside the app. These files are not in the repository, so put them in `src-tauri\pass-cli` first:
 

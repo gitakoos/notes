@@ -9,7 +9,18 @@
       "nsis": {
         "installMode": "currentUser",
         "installerIcon": "icons/icon.ico",
-        "languages": ["English", "Hungarian"]
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "installer/pages.nsh",
+        "languages": ["English", "Hungarian", "German", "French", "Dutch", "Spanish", "Polish"],
+        "customLanguageFiles": {
+          "English": "installer/English.nsh",
+          "Hungarian": "installer/Hungarian.nsh",
+          "German": "installer/German.nsh",
+          "French": "installer/French.nsh",
+          "Dutch": "installer/Dutch.nsh",
+          "Spanish": "installer/Spanish.nsh",
+          "Polish": "installer/Polish.nsh"
+        }
       }
     }
   }
