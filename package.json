@@ -13,7 +13,7 @@
     "downloads": "node scripts/downloads.ts",
     "site:dev": "vite site",
     "site:build": "tsc --noEmit -p site && vite build site",
-    "installer": "tauri build --config src-tauri/installer.conf.json",
+    "installer": "node scripts/check-cli.ts && tauri build --config src-tauri/installer.conf.json",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -14,6 +14,8 @@ It puts `pass-cli` beside the app. These files are not in the repository, so put
 2. `vcruntime140.dll` from `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools: `pass-cli.exe` needs it, and a new Windows does not have it.
 3. `LICENSE.txt`, a copy of `LICENSE`: `pass-cli` is under the GPL-3.0 too, with its source at [protonpass/pass-cli](https://github.com/protonpass/pass-cli).
 
+`npm run installer` first checks the SHA-256 of the three programs (`scripts/check-cli.ts`) and stops at another one. With a new `pass-cli` change them there.
+
 For a release set `RUSTFLAGS` with `--remap-path-prefix` for `CARGO_HOME` and `RUSTUP_HOME`, so that no local path gets into the exe.
 
 ## Which `pass-cli` runs
