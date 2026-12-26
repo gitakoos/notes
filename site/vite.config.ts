@@ -9,5 +9,5 @@ export default defineConfig({
   cacheDir: page("../node_modules/.vite-site"),
   // (the colours and the version come from the app, one folder up)
   server: { port: 5330, strictPort: true, fs: { allow: [page("..")] } },
-  build: { target: "es2022", assetsInlineLimit: 0, rolldownOptions: { input: { main: page("index.html"), privacy: page("privacy/index.html") } } },
+  build: { target: "es2022", assetsInlineLimit: 0, rolldownOptions: { input: { main: page("index.html"), features: page("features/index.html"), privacy: page("privacy/index.html") } } },
 });

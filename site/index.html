@@ -6,28 +6,28 @@
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ececec" />
-    <meta name="description" content="An app for Windows, Linux and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking." />
-    <link rel="canonical" href="https://notes.akoos.eu/" />
+    <meta name="description" content="A notes app for your Proton Pass account on Windows, Linux and Android. Markdown, folders, offline mode and Obsidian import. No ads, no tracking." />
+    <link rel="canonical" href="https://www.notesforproton.eu/" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Notes" />
     <meta property="og:title" content="Notes, an app for your Proton Pass notes" />
-    <meta property="og:description" content="An app for Windows, Linux and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking." />
-    <meta property="og:url" content="https://notes.akoos.eu/" />
-    <meta property="og:image" content="https://notes.akoos.eu/og.png" />
+    <meta property="og:description" content="A notes app for your Proton Pass account on Windows, Linux and Android. Markdown, folders, offline mode and Obsidian import. No ads, no tracking." />
+    <meta property="og:url" content="https://www.notesforproton.eu/" />
+    <meta property="og:image" content="https://www.notesforproton.eu/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Notes on a computer and on a phone" />
+    <meta property="og:image:alt" content="Notes on desktop and Android" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Notes",
-        "description": "An app for Windows, Linux and Android for the notes in your Proton Pass account. Vaults, folders, search and a home screen widget. No ads, no tracking.",
+        "description": "A notes app for your Proton Pass account on Windows, Linux and Android. Markdown, folders, offline mode and Obsidian import. No ads, no tracking.",
         "operatingSystem": "Windows 10, Windows 11, Linux, Android 8.0+",
         "applicationCategory": "ProductivityApplication",
-        "url": "https://notes.akoos.eu/",
+        "url": "https://www.notesforproton.eu/",
         "downloadUrl": "https://github.com/gitakoos/notes/releases/latest",
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
         "isAccessibleForFree": true,
@@ -39,16 +39,20 @@
   </head>
   <body>
     <header id="site-header" class="site-header"></header>
-    <section id="showcase" aria-label="Pictures of the app"></section>
     <main class="home">
+      <div class="hero">
+        <h1>Notes for your <mark>Proton Pass</mark> account</h1>
+        <div>
+          <p>Markdown, folders, passwords and files. On Windows, Linux and Android.</p>
+          <div id="hero-downloads" class="buttons"></div>
+        </div>
+      </div>
+      <div id="parts"></div>
+      <p class="more"><a class="button is-quiet" href="/features/">See all features</a></p>
       <section id="download" aria-labelledby="download-title">
         <h2 id="download-title">Download</h2>
-        <p id="download-text" class="download-text"></p>
+        <p id="download-text"></p>
         <ul id="download-list" class="download-list"></ul>
-      </section>
-      <section id="features" aria-labelledby="features-title">
-        <h2 id="features-title">Features</h2>
-        <table id="feature-table"></table>
       </section>
     </main>
     <footer id="site-footer" class="site-footer"></footer>

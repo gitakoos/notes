@@ -2,83 +2,109 @@ import "./style.css";
 import { version } from "../../package.json";
 import downloads from "./downloads.json";
 import { fileUrl, sizeText, type Download } from "./downloads";
-import { startShowcase, type Shot } from "./carousel";
 import { renderChrome, urls } from "./chrome";
-import { element, mount } from "./dom";
+import { element, icon, mount } from "./dom";
+import { themedPicture, type Picture } from "./picture";
 
-const WINDOW = { width: 1180, height: 760 };
-const PHONE = { width: 360, height: 764 };
+const PHONE = { width: 720, height: 1528 };
+const CROP = { width: 1456, height: 864 };
 
-const shots: Shot[] = [
-  { name: "note", ...WINDOW, title: "Write", text: "Tasks, tables, pictures, a highlighter and links between notes. Passwords, one-time codes and files stay with the note they belong to." },
-  { name: "phone", ...PHONE, title: "On your phone", text: "The same notes on Android, on a layout made for a small screen." },
-  { name: "search", ...WINDOW, title: "Search", text: "One field for every vault. You see the line that has the word." },
-  { name: "widget", width: 1080, height: 500, title: "Widget", text: "Search, or open today's note, from the home screen. You choose the vault and folder it goes to." },
-  { name: "vaults", ...PHONE, title: "Where you left off", text: "The notes you had last, then your vaults. One button starts a new note." },
+interface Part {
+  title: string;
+  text: string;
+  has: [icon: Parameters<typeof icon>[0], words: string][];
+  pictures: Picture[];
+}
+
+const parts: Part[] = [
+  {
+    title: "Codes and files in the note",
+    text: "Keep the password, the two-factor code and the contract next to the text they belong to.",
+    has: [
+      ["secret", "Hidden fields"],
+      ["totp", "Two-factor codes"],
+      ["file", "Files up to 100 MB"],
+      ["wifi", "Wi-Fi networks with a QR code"],
+    ],
+    pictures: [{ name: "home-fields", ...CROP, alt: "A note with a hidden password, a two-factor code and a file" }],
+  },
+  {
+    title: "On your phone too",
+    text: "Recent notes, all your vaults, and a widget for search and the daily note.",
+    has: [
+      ["today", "Daily note from the home screen"],
+      ["lock", "Screen lock"],
+      ["refresh", "Works offline"],
+    ],
+    pictures: [
+      { name: "phone-vaults", ...PHONE, alt: "The home page on Android" },
+      { name: "phone-fields", ...PHONE, alt: "A note on Android" },
+    ],
+  },
+  {
+    title: "Bring your Obsidian vault",
+    text: "Folders, links, images and dates come with it. You see what is over a limit before it starts.",
+    has: [
+      ["link", "[[Links]] and backlinks"],
+      ["graph", "Graph"],
+      ["exportNotes", "Export to Markdown"],
+    ],
+    pictures: [{ name: "home-graph", ...CROP, alt: "The graph of a vault" }],
+  },
 ];
 
-const features: [name: string, detail: string][] = [
-  ["Notes", "Headings, tasks, tables, lists, quotes, code and a highlighter, kept as plain Markdown in the note"],
-  ["Links", "[[ links to another note. Each note shows what links to it, and a graph shows them all"],
-  ["Pictures", "Paste one into a note, or show an attached one in the text"],
-  ["Versions", "The earlier versions of a note, to look at, copy or restore"],
-  ["Import and export", "From an Obsidian vault or a folder of .md files, and back to one, on a computer"],
-  ["Folders", "Folders inside folders, moved by dragging"],
-  ["Today's note", "One key or one tap opens the note with today's date, or starts it"],
-  ["Search", "Titles first, then the texts, over all vaults or in one note"],
-  ["Extra fields", "Hidden values and one-time codes, copied with a click and off the clipboard after a minute"],
-  ["Files", "Pictures, PDF, text, sound and video open inside the app"],
-  ["Offline", "Read and write without a connection. The window says so, and the notes wait on your device, encrypted"],
-  ["Sync page", "What was saved to Proton and when, what still waits, and why"],
-  ["App lock", "Windows Hello, the screen lock of your phone, or a password on Linux. Off until you turn it on"],
-  ["Widget", "Search and today's note on the Android home screen"],
-  ["Assistant", "Ask Proton's Lumo with your own key, or a model on your computer. Off until you set it up"],
-  ["Languages", "English, German, Spanish, French, Hungarian, Dutch and Polish"],
-  ["Privacy", "No ads, no tracking, no server of its own"],
-];
+const SYSTEMS: Record<Download["system"], [name: string, needs: string]> = {
+  windows: ["Windows", "Windows 10 or 11, 64-bit. The installer is not signed, so Windows may show a warning."],
+  linux: ["Linux", "Flatpak for 64-bit Intel and AMD. Requires a keyring such as GNOME Keyring or KWallet."],
+  android: ["Android", "Android 8 or newer, 64-bit ARM."],
+};
 
 const COPIED_MS = 2_000;
 
-renderChrome("home");
+const files = downloads as Download[];
 
-const SYSTEMS: Record<Download["system"], [name: string, needs: string]> = {
-  windows: ["Windows", "Windows 10 or 11, 64-bit. The installer is not signed, so Windows may warn about an unknown publisher"],
-  linux: ["Linux", "Flatpak, for 64-bit Intel or AMD. Needs a keyring, such as GNOME Keyring or KWallet"],
-  android: ["Android", "Android 8 or newer, 64-bit ARM"],
-};
+function partSection({ title, text, has, pictures }: Part): HTMLElement {
+  const list = element("ul", {}, has.map(([name, words]) => element("li", {}, [icon(name), words])));
+  const isPhones = pictures.length > 1;
+  return element("section", { className: "part" }, [
+    element("div", {}, [element("h2", { textContent: title }), element("p", { textContent: text }), list]),
+    element("div", { className: isPhones ? "frame phones" : "frame" }, pictures.map((picture) => themedPicture(picture, { loading: "lazy" }))),
+  ]);
+}
 
 function copyButton(value: string, system: string): HTMLButtonElement {
-  const label = `Copy the SHA-256 of the file for ${system}`;
-  const copy = element("button", { className: "copy-checksum", type: "button", textContent: "Copy", ariaLabel: label });
+  const label = "Copy SHA-256";
+  const name = `Copy the SHA-256 of the file for ${system}`;
+  const copy = element("button", { type: "button", textContent: label, ariaLabel: name });
   copy.addEventListener("click", async () => {
     copy.textContent = await navigator.clipboard.writeText(value).then(() => "Copied", () => "Not copied");
     copy.ariaLabel = copy.textContent;
-    setTimeout(() => Object.assign(copy, { textContent: "Copy", ariaLabel: label }), COPIED_MS);
+    setTimeout(() => Object.assign(copy, { textContent: label, ariaLabel: name }), COPIED_MS);
   });
   return copy;
 }
 
-function downloadRow({ system, name, size, sha256 }: Download): HTMLLIElement {
-  const [title, needs] = SYSTEMS[system];
+const address = ({ name }: Download): string => fileUrl(urls.source, version, name);
+
+function heroButton(file: Download, at: number): HTMLAnchorElement {
+  const [name] = SYSTEMS[file.system];
+  return at === 0
+    ? element("a", { className: "button", href: address(file) }, [icon("download"), `Download for ${name}`])
+    : element("a", { className: "button is-quiet", href: address(file), textContent: name, ariaLabel: `Download for ${name}` });
+}
+
+function downloadColumn(file: Download): HTMLLIElement {
+  const [name, needs] = SYSTEMS[file.system];
   return element("li", {}, [
-    element("div", { className: "download-file" }, [
-      element("h3", { textContent: title }),
-      element("p", { textContent: needs }),
-      element("p", { textContent: `${name} · ${sizeText(size)}` }),
-      element("p", { className: "checksum" }, ["SHA-256 ", element("code", { textContent: sha256 }), copyButton(sha256, title)]),
-    ]),
-    element("a", { className: "download-button", href: fileUrl(urls.source, version, name), textContent: "Download", ariaLabel: `Download for ${title}` }),
+    element("h3", { textContent: name }),
+    element("p", { textContent: needs }),
+    element("a", { className: "button", href: address(file), ariaLabel: `Download for ${name}` }, [icon("download"), "Download"]),
+    element("div", { className: "file" }, [element("span", { textContent: sizeText(file.size) }), copyButton(file.sha256, name)]),
   ]);
 }
 
-mount("download-text", document.createTextNode(`Version ${version}, free and open source. You need a Proton account. Everything it needs is in the file.`));
-mount("download-list", ...(downloads as Download[]).map(downloadRow));
-
-mount("feature-table", element("tbody", {}, features.map(([name, detail]) => element("tr", {}, [element("th", { scope: "row", textContent: name }), element("td", { textContent: detail })]))));
-
-const showcase = document.getElementById("showcase");
-const narrow = window.matchMedia("(max-width: 45rem)").matches;
-// (a picture of a whole window cannot be read on a phone: there the phone pictures come first)
-const ordered = narrow ? [...shots].sort((a, b) => a.width - b.width) : shots;
-const stop = showcase && startShowcase(showcase, ordered);
-import.meta.hot?.dispose(() => stop?.());
+renderChrome("home");
+mount("hero-downloads", ...files.map(heroButton));
+mount("parts", ...parts.map(partSection));
+mount("download-text", document.createTextNode(`Version ${version}, free and open source. Requires a Proton plan that includes pass-cli, Proton's command line tool.`));
+mount("download-list", ...files.map(downloadColumn));

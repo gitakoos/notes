@@ -1,3 +1,5 @@
+import { ICONS } from "../../src/icons";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 export function element<K extends keyof HTMLElementTagNameMap>(
@@ -20,6 +22,9 @@ export function svgElement<K extends keyof SVGElementTagNameMap>(
   node.append(...children);
   return node;
 }
+
+/** An icon of the app. */
+export const icon = (name: keyof typeof ICONS): HTMLSpanElement => element("span", { className: "icon", innerHTML: ICONS[name] });
 
 export function mount(id: string, ...nodes: Node[]): void {
   document.getElementById(id)?.replaceChildren(...nodes);
