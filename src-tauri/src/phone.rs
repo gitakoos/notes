@@ -112,6 +112,11 @@ pub fn open_page(url: &str) -> Result<(), String> {
     ask("openPage", json!({ "url": url }))
 }
 
+/// Android's list of the apps that take a text.
+pub fn share_text(text: &str) -> Result<(), String> {
+    ask("shareText", json!({ "text": text }))
+}
+
 /// Keeps the app and its network awake in the background while something is being saved.
 pub fn stay_awake(is_saving: bool) -> Result<(), String> {
     ask("stayAwake", json!({ "isSaving": is_saving }))
@@ -154,13 +159,17 @@ pub fn drop_copy(file: &Path) -> Result<(), String> {
     ask("dropCopy", json!({ "file": file }))
 }
 
-/// Asks where to save a file; the place is only an address for `save_file`.
+/// Asks where to save a file; the place is only an address for `open_place`.
 pub fn choose_place(name: &str) -> Result<Option<String>, String> {
     ask_value("choosePlace", json!({ "name": name }))
 }
 
-pub fn save_file(from: &Path, place: &str) -> Result<(), String> {
-    ask("saveFile", json!({ "from": from, "place": place }))
+/// The file at a chosen place, to write into.
+pub fn open_place(place: &str) -> Result<std::fs::File, String> {
+    use std::os::fd::FromRawFd;
+    let number: i32 = ask_value("openPlace", json!({ "place": place }))?.ok_or("the file could not be written")?;
+    // SAFETY: Android gave this open file away for good, so it is closed only here.
+    Ok(unsafe { std::fs::File::from_raw_fd(number) })
 }
 
 /// Deletes the file `choose_place` made, when nothing could be saved in it.

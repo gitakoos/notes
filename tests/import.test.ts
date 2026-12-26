@@ -25,6 +25,23 @@ describe("prepare", () => {
     expect(text("Garden/Tomatoes.md", "[Watering](Watering.md)")).toBe("[[Watering]]");
   });
 
+  it("links to a note at the top with a / when the folder has one with its title", () => {
+    const all = new Places([found(1, "A/Page.md"), found(2, "A/Index.md"), found(3, "Index.md")]);
+    expect(prepare("A/Page.md", "[up](../Index.md) [[/Index]] [[A/Index]]", all).text).toBe("[[/Index|up]] [[/Index]] [[Index]]");
+  });
+
+  it("takes a folder by the name Proton keeps for it", () => {
+    const all = [found(1, " A/x.md"), found(2, "y.md")];
+    expect(sorted(all).folders).toEqual(["A"]);
+    expect(prepare(" A/x.md", "", new Places(all)).folder).toBe("A");
+  });
+
+  it("names the folder in a link when more notes have the title", () => {
+    const days = new Places([found(1, "C/Day 1/Notes.md"), found(2, "C/Day 2/Notes.md"), found(3, "Plan.md")]);
+    expect(prepare("Plan.md", "[[C/Day 1/Notes]], [[Day 2/Notes|second]], [first](C/Day%201/Notes.md#Loops)", days).text).toBe("[[Day 1/Notes]], [[Day 2/Notes|second]], [[Day 1/Notes#Loops|first]]");
+    expect(prepare("C/Day 1/Notes.md", "[[Notes]] [[Plan]]", days).text).toBe("[[Notes]] [[Plan]]");
+  });
+
   it("keeps a link and a picture in one cell of a table", () => {
     expect(text("Home.md", "| A | B |\n| - | - |\n| [[Garden/Tomatoes\\|red]] | ![[Garden/bed.png\\|300]] |")).toBe("| A | B |\n| - | - |\n| [[Tomatoes\\|red]] | ![[bed.png\\|300]] |");
   });

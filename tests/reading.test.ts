@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   readNote: vi.fn(),
   updateNote: vi.fn(),
   localStore: { read: vi.fn(async () => ({ whole: null, changes: null })), write: vi.fn(async () => undefined), setAside: vi.fn(), clear: vi.fn() },
+  waitingStore: { keepOnly: vi.fn(async () => undefined) },
   OfflineError: class OfflineError extends Error {},
   SignedOutError: class SignedOutError extends Error {},
 }));
@@ -62,15 +63,6 @@ describe("how often Proton is asked", () => {
     const { readIfOld } = await fresh();
     await readIfOld("v0");
     await readIfOld("v0");
-    expect(api.readContent).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks for one note after a change of its field, not for the vault", async () => {
-    const { readNoteAgain, readVault, store } = await fresh();
-    await readVault("v0");
-    api.readNote.mockResolvedValue(note("v0-n", { fields: [{ name: "f", kind: "text", value: "1" }] }));
-    await readNoteAgain("v0-n");
-    expect(store.current.contents.v0!.notes[0]?.fields).toHaveLength(1);
     expect(api.readContent).toHaveBeenCalledTimes(1);
   });
 
@@ -140,17 +132,74 @@ describe("after a time without a connection", () => {
     await connect();
     await vi.waitFor(() => expect(api.updateNote).toHaveBeenCalledOnce());
   });
+});
 
-  it("takes the note after a changed field, not an older reading of the vault", async () => {
-    const { readNoteAgain, readVault, store } = await fresh();
-    await readVault("v0");
-    let answer = (_: unknown): void => {};
-    api.readContent.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    const reading = readVault("v0");
-    api.readNote.mockResolvedValue(note("v0-n", { hasFiles: true }));
-    const again = readNoteAgain("v0-n");
-    answer({ notes: [note("v0-n")], folders: [], unopened: NONE });
-    await Promise.all([reading, again]);
-    expect(store.current.contents.v0!.notes[0]?.hasFiles).toBe(true);
+describe("after too many requests", () => {
+  it("reads no other vault until the rest is over", async () => {
+    const { connect } = await fresh();
+    const { rest } = await import("../src/refusals");
+    api.readContent.mockImplementationOnce(async () => {
+      rest();
+      throw new Error("429 Too Many Requests");
+    });
+    await connect();
+    expect(api.readContent.mock.calls.length).toBeLessThan(VAULTS.length);
+  });
+
+  it("goes on by itself when the rest is over", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", { addEventListener: vi.fn() });
+    const { store, watchConnection } = await fresh();
+    const { rest } = await import("../src/refusals");
+    watchConnection();
+    store.set({ phase: "ready", account: { id: "a", name: "a" }, vaults: VAULTS.slice(0, 1), contents: {} });
+    api.listVaults.mockResolvedValue({ vaults: VAULTS.slice(0, 1), unopened: NONE });
+    rest();
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(api.readContent).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(3 * 60_000);
+    expect(api.readContent).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+});
+
+describe("a vault that cannot be read in the background", () => {
+  it("is named", async () => {
+    api.readContent.mockImplementation(async (shareId: string) => {
+      if (shareId === "v3") throw new Error("refused");
+      return { notes: [], folders: [], unopened: NONE };
+    });
+    const { connect, store } = await fresh();
+    const { TEXT } = await import("../src/text");
+    await connect();
+    expect(store.current.toast).toMatchObject({ kind: "error", text: `${TEXT.vaultsUnread} v3` });
+  });
+});
+
+describe("other items beside the notes", () => {
+  const wifi = note("w", { kind: "wifi" });
+
+  it("do not come back when they are turned off while they are read", async () => {
+    let answer = (_: unknown): void => undefined;
+    const { showKinds, readIfOld, store } = await fresh();
+    store.set({ vaults: VAULTS.slice(0, 1), contents: { v0: { notes: [], folders: [] } } });
+    const { changeSettings } = await import("../src/settings");
+    changeSettings({ kinds: ["wifi"] });
+    api.readContent.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const reading = readIfOld("v0");
+    showKinds([]);
+    answer({ notes: [note("n"), wifi], folders: [], unopened: NONE });
+    await reading;
+    expect(api.readContent).toHaveBeenCalledWith("v0", ["wifi"]);
+    expect(store.current.contents.v0?.notes.map(({ id }) => id)).toEqual(["n"]);
+  });
+
+  it("go at once when they are turned off, but not what Proton does not have", async () => {
+    const { showKinds, store } = await fresh();
+    const { changeSettings } = await import("../src/settings");
+    changeSettings({ kinds: ["wifi"] });
+    store.set({ contents: { v0: { notes: [note("n"), wifi, { ...wifi, id: "x", local: "dirty" }], folders: [] } } });
+    showKinds([]);
+    expect(store.current.contents.v0?.notes.map(({ id }) => id)).toEqual(["n", "x"]);
   });
 });

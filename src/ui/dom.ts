@@ -1,3 +1,9 @@
+import type { Vault } from "../pass/model";
+import { VAULT_ICONS, vaultIcon } from "./vault-icons";
+
+/** How many colours Proton Pass has for vaults; `--vault-1` and on in the tokens. */
+export const VAULT_COLORS = 10;
+
 export type Child = Node | string | null | false;
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", children: Child[] = []): HTMLElementTagNameMap[K] {
@@ -16,8 +22,17 @@ export function icon(markup: string): HTMLSpanElement {
   return span;
 }
 
-/** The first letter of a name on a tile (the CLI does not tell a vault's own icon and colour). */
+/** The first letter of a name on a tile. */
 export const nameTile = (name: string): HTMLSpanElement => el("span", "tile", [[...name.trim()][0]?.toLocaleUpperCase() ?? ""]);
+
+/** The tile of a vault with the icon and colour it has in Proton Pass; without an icon its first letter. */
+export function vaultTile({ name, icon: number, color }: Pick<Vault, "name" | "icon" | "color">): HTMLSpanElement {
+  const tile = number && number <= VAULT_ICONS ? el("span", "tile", [icon(vaultIcon(number))]) : nameTile(name);
+  if (!color || color > VAULT_COLORS) return tile;
+  tile.classList.add("is-tinted");
+  tile.style.setProperty("--tint", `var(--vault-${color})`);
+  return tile;
+}
 
 export function button(className: string, children: Child | Child[], onClick: (event: MouseEvent) => void): HTMLButtonElement {
   const node = el("button", className, Array.isArray(children) ? children : [children]);

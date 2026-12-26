@@ -24,13 +24,13 @@ The same page and Rust host as on Windows, with the changed `pass-cli` of the ap
 ## What is different
 
 - The app lock asks with Android's own page for the screen lock, which also takes a fingerprint or a face.
-- A model on the same device is not offered, only Lumo.
+- A model of the user's own is one on another machine, given by its address: in the own network, over Tailscale, or anywhere with `https`.
 - Notes cannot be imported or exported here: that needs a whole folder of files.
 - The table button opens a sheet with the rows and columns, because there is no right click.
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
 - Notes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
 - The widget (`NoteWidget.kt`) only opens the app and says what for; it reads no notes. `WidgetSetupActivity.kt` answers the launcher when the widget's settings are opened, and the app then asks for the place.
-- Notes are saved when the app goes to the background, and the same foreground service keeps the app awake until they are in Proton. When the app is swiped away before that, the encrypted copy has the text and it is sent at the next start. A rename, a move or a deletion that is under way when Android ends the app is not tried again.
+- Notes are saved when the app goes to the background, and the same foreground service keeps the app awake until they are in Proton. When the app is swiped away before that, the encrypted copy has the text and it is sent at the next start. A changed field and an attached or deleted file go on at the next start too. A rename, a move or a deletion of a note or folder that is under way when Android ends the app is not tried again.
 
 ## Build
 

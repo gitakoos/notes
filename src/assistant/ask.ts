@@ -42,7 +42,21 @@ export function isReady(): boolean {
 
 export const assistantName = (): string => (settings().assistant.service === "local" ? TEXT.localModel : "Lumo");
 
-export const whereItGoes = (): string => (settings().assistant.service === "local" ? TEXT.staysHere : TEXT.goesToProton);
+/** The server of a model that runs on another machine; empty for one on this device. */
+function otherHost(): string {
+  try {
+    const { hostname } = new URL(settings().assistant.localUrl);
+    return /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(hostname) ? "" : hostname;
+  } catch {
+    return "";
+  }
+}
+
+export const whereItGoes = (): string => {
+  if (settings().assistant.service !== "local") return TEXT.goesToProton;
+  const host = otherHost();
+  return host ? TEXT.goesTo.replace("{}", host) : TEXT.staysHere;
+};
 
 /** "Lumo", or only that it is an assistant: a model of one's own has no name to call it by. */
 const isNamed = (): boolean => settings().assistant.service !== "local";

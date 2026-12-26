@@ -1,5 +1,6 @@
 import type { Account, Folder, Note, Vault, VaultContent } from "./model";
 import type { Upload } from "./uploads";
+import { keptChange } from "./waiting";
 
 /** What the app keeps on this computer, encrypted: the last reading and the notes not saved yet. */
 export interface Snapshot {
@@ -29,10 +30,17 @@ type Changes = Omit<Snapshot, "contents"> & {
 
 const FORMAT = 1;
 
-/** Hidden values and one-time code secrets are never kept: they come back with the next reading. */
+/** Hidden values and one-time code secrets Proton has are never kept: they come back with the next reading. One changed here is in `waiting` until Proton has it. */
 const withoutSecrets = (note: Note): Note => ({ ...note, fields: note.fields.map((field) => (field.kind === "hidden" || field.kind === "totp" ? { ...field, value: "" } : field)) });
 
-const kept = (note: Note): Note => withoutSecrets(note.local === "pending" ? { ...note, local: "dirty" } : note);
+/** What was on its way when the app stopped waits again. */
+const stopped = (note: Note): Note => ({
+  ...note,
+  ...(note.local === "pending" && { local: "dirty" }),
+  ...(note.waiting && { waiting: note.waiting.map(keptChange) }),
+});
+
+const kept = (note: Note): Note => withoutSecrets(stopped(note));
 
 const isKept = (note: Note): boolean => note.local !== "draft";
 
@@ -70,7 +78,7 @@ function parse<T>(json: string): Stamped<T> {
 /** When something was saved counts only until the app stops: the next start has no reading from before it. */
 const fresh = <T extends Vault | Folder | Note>({ savedAt: _, ...thing }: T): T => thing as T;
 
-const freshContent = ({ folders, notes }: VaultContent): VaultContent => ({ folders: folders.map(fresh), notes: notes.map((note) => ({ ...fresh(note), movedAt: undefined })) });
+const freshContent = ({ folders, notes }: VaultContent): VaultContent => ({ folders: folders.map(fresh), notes: notes.map((note) => ({ ...fresh(note), movedAt: undefined, partsAt: undefined })) });
 
 function withChanges(contents: Snapshot["contents"], changes: Changes): Snapshot["contents"] {
   const vaults = changes.shareIds.map((shareId): [string, VaultContent] => {

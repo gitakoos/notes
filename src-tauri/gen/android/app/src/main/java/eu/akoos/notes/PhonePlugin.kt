@@ -34,7 +34,7 @@ import kotlin.concurrent.thread
 
 private const val KEY_BYTES = 32
 /** Where `phone.rs` lets the CLI keep its session. */
-private const val CLI_FOLDER = "pass"
+private const val CLI_FOLDER = "session"
 private const val MAX_STEM_CHARS = 100
 /** What can be the ending of a file's name; a date or a number after a dot is not one. */
 private val ENDING = Regex("[A-Za-z][A-Za-z0-9]{0,9}")
@@ -54,12 +54,6 @@ class AwakeArgs {
 @InvokeArg
 class PlaceArgs {
   lateinit var name: String
-}
-
-@InvokeArg
-class SaveArgs {
-  lateinit var from: String
-  lateinit var place: String
 }
 
 @InvokeArg
@@ -272,12 +266,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun placeChosen(invoke: Invoke, result: ActivityResult) = invoke.resolve(value(result.data?.data?.toString()))
 
   @Command
-  fun saveFile(invoke: Invoke) {
-    val args = invoke.parseArgs(SaveArgs::class.java)
-    answer(invoke) {
-      activity.contentResolver.openOutputStream(Uri.parse(args.place), "wt")!!.use { output -> File(args.from).inputStream().use { it.copyTo(output) } }
-      null
-    }
+  fun openPlace(invoke: Invoke) {
+    val place = Uri.parse(invoke.parseArgs(DropArgs::class.java).place)
+    answer(invoke) { JSObject().apply { put("value", activity.contentResolver.openFileDescriptor(place, "wt")!!.detachFd()) } }
   }
 
   @Command
@@ -293,6 +284,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   fun readClipboard(invoke: Invoke) {
     val clip = clipboard.primaryClip
     invoke.resolve(value(if (clip != null && clip.itemCount > 0) clip.getItemAt(0).coerceToText(activity).toString() else null))
+  }
+
+  @Command
+  fun shareText(invoke: Invoke) {
+    val text = invoke.parseArgs(SecretArgs::class.java).text
+    activity.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
+    invoke.resolve()
   }
 
   @Command

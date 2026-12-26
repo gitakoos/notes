@@ -1,6 +1,20 @@
 import type { PickedFile } from "../pass/api";
-import type { Attachment, ExtraField, History, Note, NoteVersion } from "../pass/model";
+import type { Person, Role, SecureLink, Shared } from "../pass/sharing";
+import type { Template } from "./kinds";
+import type { FieldStep } from "../pass/history";
+import type { Attachment, ExtraField, History, Note, NoteVersion, VaultChange } from "../pass/model";
 import type { Language } from "../settings";
+
+/** What can be done to share an item, which is saved first when Proton does not have all of it. */
+export interface Sharing {
+  read(id: string): Promise<Shared>;
+  createLink(id: string, expiresIn: number, maxReads: number | null): Promise<SecureLink>;
+  deleteLink(id: string, linkId: string): Promise<void>;
+  invite(id: string, email: string, role: Role): Promise<void>;
+  removePerson(id: string, person: Person): Promise<void>;
+  /** On a phone: offers a text to the other apps. */
+  sendText(text: string): Promise<void>;
+}
 
 /** What the window can ask for; `src/main.ts` does it. The ones that give a promise fail with a message for the screen. */
 export interface Actions {
@@ -10,11 +24,15 @@ export interface Actions {
   signOut(mayLose: boolean): Promise<void>;
   reload(): void;
   chooseVault(): void;
+  /** On a phone: opens the first page, or the one with all vaults. */
+  showHome(showsVaults: boolean): void;
   openVault(shareId: string): void;
   /** Makes a vault, shown and opened at once. */
   createVault(name: string): void;
-  /** Gives a vault Proton refused another name and tries it again. */
-  renameVault(shareId: string, name: string): void;
+  /** Opens a vault and starts a new note at its top. */
+  newNoteIn(shareId: string): void;
+  /** Gives a vault another name, icon or colour, shown at once. One Proton refused is tried again. */
+  changeVault(shareId: string, change: VaultChange): void;
   /** Takes a vault Proton refused off this computer, with everything in it. */
   dropVault(shareId: string): void;
   openFolder(folderId: string | null): void;
@@ -26,7 +44,7 @@ export interface Actions {
   deleteFolder(folderId: string): void;
   /** Sends what waits to Proton now. */
   saveNow(): void;
-  /** Tries a refused note again. */
+  /** Tries what was refused of a note again. */
   retryNote(id: string): void;
   /** Puts a note whose vault is gone into another vault. */
   rehome(id: string, shareId: string): void;
@@ -40,6 +58,8 @@ export interface Actions {
   /** One step up: from the note to its folder, from the folder to the one above, from the vault to the vaults. */
   back(): void;
   newNote(folderId?: string | null): void;
+  /** A new item of another kind than a note. */
+  newItem(template: Template, folderId?: string | null): void;
   /** Makes a new note with this text in the open folder. */
   noteFrom(text: string): void;
   dailyNote(): void;
@@ -55,21 +75,26 @@ export interface Actions {
   moveNotes(ids: readonly string[], folderId: string | null): void;
   /** Moves notes to the trash; `lossy` when changes that cannot be saved may be lost. */
   trash(ids: readonly string[], lossy?: boolean): void;
-  /** Adds a field without `from`, deletes one without `to`, or gives it another name or value. */
-  changeField(id: string, from: ExtraField | null, to: ExtraField | null): Promise<void>;
+  /** Adds a field without `from`, deletes one without `to`, or gives it another name or value. It shows at once. */
+  changeField(id: string, from: ExtraField | null, to: ExtraField | null): void;
   /** Asks for a file to attach; null when nothing was chosen. */
   pickFile(): Promise<PickedFile | null>;
-  /** Attaches the file chosen last, under this name. */
-  attach(id: string, fileId: number, name: string): Promise<void>;
+  /** Attaches a chosen file under this name; done when it is kept on this device. */
+  attach(id: string, file: PickedFile, name: string): Promise<void>;
   /** Attaches pictures from the clipboard in the background; the names they get come at once. */
   addPictures(id: string, pictures: readonly File[]): Promise<string[]>;
   /** Deletes an attached file, for good. */
-  detach(id: string, file: Attachment): Promise<void>;
+  detach(id: string, file: Attachment): void;
+  openShare(id: string): void;
+  openWifiCode(id: string): void;
+  sharing: Sharing;
   /** The older versions of a note. */
   versions(id: string): Promise<History>;
   openVersions(id: string): void;
-  /** Puts an older version in the place of what the note is now; that stays among the versions. */
-  restore(id: string, version: NoteVersion): void;
+  /** Puts an older version in the place of what the note is now, with the steps that bring its fields back; what was there stays among the versions. */
+  restore(id: string, version: NoteVersion, steps: readonly FieldStep[]): void;
+  /** Brings one field of an older version back. */
+  restoreField(id: string, step: FieldStep): void;
   /** Shows the notes of the open vault and the links between them. */
   openGraph(): void;
   /** Takes the notes of a folder on this computer over into a vault. */

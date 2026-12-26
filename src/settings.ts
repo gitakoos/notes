@@ -1,10 +1,11 @@
+import { ITEM_KINDS, type ItemKind } from "./pass/model";
 import { naturalSort, NOTE_ORDERS, VAULT_ORDERS, type NoteOrder, type Sort, type VaultOrder } from "./pass/sort";
 
 export type Theme = "system" | "dark" | "light";
 /** The languages of the window, each under its own name. */
 export const LANGUAGES = { en: "English", de: "Deutsch", es: "Español", fr: "Français", hu: "Magyar", nl: "Nederlands", pl: "Polski" } as const;
 export type Language = keyof typeof LANGUAGES;
-/** Who answers the questions: nobody, Proton's Lumo, or a model on this computer. */
+/** Who answers the questions: nobody, Proton's Lumo, or a model of the user's own. */
 export type Service = "off" | "lumo" | "local";
 
 export interface AssistantSettings {
@@ -24,8 +25,10 @@ export interface Settings {
   language: Language;
   /** Whether the list of vaults has only the ones with notes. */
   onlyWithNotes: boolean;
-  /** Whether a folder's list shows the start of each note. */
-  previews: boolean;
+  /** Whether the lists show the start of each note. */
+  notePreviews: boolean;
+  /** The items beside notes that are shown. */
+  kinds: readonly ItemKind[];
   noteSort: Sort<NoteOrder>;
   vaultSort: Sort<VaultOrder>;
   assistant: AssistantSettings;
@@ -35,8 +38,10 @@ export interface Settings {
 }
 
 const KEY = "notes.settings";
-const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: "http://localhost:11434/v1", localModel: "" };
-const DEFAULTS: Omit<Settings, "language"> = { theme: "system", onlyWithNotes: true, previews: false, noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, lock: false, lockAfter: 5 };
+/** Where Ollama listens on the computer it runs on. */
+export const LOCAL_URL = "http://localhost:11434/v1";
+const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: LOCAL_URL, localModel: "" };
+const DEFAULTS: Omit<Settings, "language"> = { theme: "system", onlyWithNotes: true, notePreviews: true, kinds: [], noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, lock: false, lockAfter: 5 };
 
 export const languageCodes = Object.keys(LANGUAGES) as Language[];
 
@@ -75,7 +80,8 @@ export function parseSettings(json: string | null, language: Language): Settings
     theme: oneOf(data.theme, ["system", "dark", "light"], DEFAULTS.theme),
     language: oneOf(data.language, languageCodes, language),
     onlyWithNotes: flag(data.onlyWithNotes, DEFAULTS.onlyWithNotes),
-    previews: flag(data.previews, DEFAULTS.previews),
+    notePreviews: flag(data.notePreviews, DEFAULTS.notePreviews),
+    kinds: Array.isArray(data.kinds) ? ITEM_KINDS.filter((kind) => (data.kinds as unknown[]).includes(kind)) : DEFAULTS.kinds,
     noteSort: sortFrom(data.noteSort, NOTE_ORDERS, DEFAULTS.noteSort),
     vaultSort: sortFrom(data.vaultSort, VAULT_ORDERS, DEFAULTS.vaultSort),
     assistant: assistantFrom(data.assistant),

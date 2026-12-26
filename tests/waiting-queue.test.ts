@@ -1,0 +1,359 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Attachment, ExtraField, Note } from "../src/pass/model";
+
+const api = vi.hoisted(() => ({
+  changeField: vi.fn(),
+  createItem: vi.fn(),
+  createNote: vi.fn(),
+  detachFile: vi.fn(),
+  listAttachments: vi.fn(),
+  readContent: vi.fn(),
+  readFile: vi.fn(),
+  readItem: vi.fn(),
+  readNote: vi.fn(),
+  trashNote: vi.fn(),
+  updateNote: vi.fn(),
+  waitingStore: { keep: vi.fn(), read: vi.fn(), attach: vi.fn(), drop: vi.fn(), keepOnly: vi.fn() },
+  localStore: {},
+  OfflineError: class OfflineError extends Error {},
+  SignedOutError: class SignedOutError extends Error {},
+}));
+vi.mock("../src/pass/api", () => api);
+
+const { store } = await import("../src/app-store");
+const { saveAll, trashNotes } = await import("../src/saving");
+const { countUnsaved, INITIAL_STATE } = await import("../src/state");
+const { TEXT } = await import("../src/text");
+const { attach, changeField, detach, readAttached, waitingQueue } = await import("../src/waiting");
+
+const PIN: ExtraField = { name: "Pin", kind: "hidden", value: "12" };
+const file = (id: string, name: string): Attachment => ({ id, name, mime: "", size: 1 });
+const note = (over: Partial<Note> = {}): Note => ({ id: "n", itemId: "real", shareId: "v", folderId: null, title: "n", text: "", fields: [], hasFiles: false, created: "", modified: "", ...over });
+const show = (over: Partial<Note> = {}, files: Record<string, Attachment[]> = {}): void =>
+  store.set({ ...INITIAL_STATE, phase: "ready", account: { id: "a", name: "" }, vaults: [{ name: "V", shareId: "v" }], vaultId: "v", contents: { v: { folders: [], notes: [note(over)] } }, files });
+const here = (): Note => store.current.contents.v!.notes[0]!;
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  waitingQueue.forget("n");
+  api.waitingStore.keep.mockResolvedValue(undefined);
+  api.waitingStore.drop.mockResolvedValue(undefined);
+  api.readItem.mockResolvedValue({ note: note(), files: [] });
+  show();
+});
+
+describe("a new field", () => {
+  it("is there at once and is saved in the background", async () => {
+    changeField("n", null, PIN);
+    expect(here().waiting).toMatchObject([{ kind: "field", to: PIN }]);
+    expect(countUnsaved(store.current)).toBe(1);
+    await settled();
+    expect(api.changeField.mock.calls).toEqual([["v", "real", null, PIN]]);
+    expect(here()).toMatchObject({ fields: [PIN], waiting: undefined });
+    expect(countUnsaved(store.current)).toBe(0);
+  });
+
+  it("asks Proton for nothing else than that", async () => {
+    changeField("n", null, PIN);
+    await settled();
+    expect(api.readItem).not.toHaveBeenCalled();
+    expect(api.readContent).not.toHaveBeenCalled();
+  });
+
+  it("waits without a connection and goes with the next save", async () => {
+    api.changeField.mockRejectedValueOnce(new api.OfflineError());
+    changeField("n", null, PIN);
+    await settled();
+    expect(store.current.offline).toBe(true);
+    expect(here().waiting).toMatchObject([{ to: PIN, mark: undefined }]);
+    store.set({ offline: false });
+    await saveAll();
+    expect(here()).toMatchObject({ fields: [PIN], waiting: undefined });
+  });
+
+  it("is not added twice when the answer was lost", async () => {
+    api.changeField.mockRejectedValueOnce(new api.OfflineError());
+    changeField("n", null, PIN);
+    await settled();
+    api.readItem.mockResolvedValue({ note: note({ fields: [PIN] }), files: [] });
+    store.set({ offline: false });
+    await saveAll();
+    expect(api.changeField).toHaveBeenCalledTimes(1);
+    expect(here()).toMatchObject({ fields: [PIN], waiting: undefined });
+  });
+
+  it("stays with the reason when it is refused", async () => {
+    api.changeField.mockRejectedValue(new Error("the note is too long"));
+    changeField("n", null, PIN);
+    await settled();
+    expect(here().waiting).toMatchObject([{ to: PIN, mark: "failed", problem: TEXT.tooLong }]);
+    expect(store.current.toast?.kind).toBe("error");
+  });
+
+  it("goes after its note was made", async () => {
+    api.createNote.mockResolvedValue("made");
+    show({ itemId: null, local: "draft", title: "" });
+    changeField("n", null, PIN);
+    await settled();
+    expect(api.createNote).toHaveBeenCalledWith("v", null, TEXT.untitled, "");
+    expect(api.changeField.mock.calls).toEqual([["v", "made", null, PIN]]);
+    expect(here()).toMatchObject({ itemId: "made", fields: [PIN], waiting: undefined });
+  });
+});
+
+describe("a hidden field that was kept without its value", () => {
+  it("is read before it is changed", async () => {
+    show({ fields: [{ ...PIN, value: "" }] });
+    api.readItem.mockResolvedValue({ note: note({ fields: [PIN] }), files: [] });
+    changeField("n", { ...PIN, value: "" }, { ...PIN, value: "34" });
+    await settled();
+    expect(api.changeField).toHaveBeenCalledWith("v", "real", PIN, { ...PIN, value: "34" });
+    expect(here()).toMatchObject({ fields: [{ ...PIN, value: "34" }], waiting: undefined });
+  });
+});
+
+describe("a deleted field", () => {
+  it("is gone at once and tells when Proton deleted it", async () => {
+    show({ fields: [PIN] });
+    changeField("n", PIN, null);
+    expect(store.current.toast).toBeNull();
+    await settled();
+    expect(here()).toMatchObject({ fields: [], waiting: undefined });
+    expect(store.current.toast).toMatchObject({ kind: "ok", text: TEXT.fieldDropped });
+  });
+
+  it("comes back as Proton has it when that refuses", async () => {
+    const other = { ...PIN, value: "changed elsewhere" };
+    show({ fields: [PIN] });
+    api.changeField.mockRejectedValue(new Error("The field is not there any more"));
+    api.readItem.mockResolvedValue({ note: note({ fields: [other] }), files: [] });
+    changeField("n", PIN, null);
+    await settled();
+    expect(here()).toMatchObject({ fields: [other], waiting: undefined });
+    expect(store.current.toast?.kind).toBe("error");
+  });
+});
+
+describe("an attached file", () => {
+  it("is there when its copy is kept, and the copy goes once Proton has it", async () => {
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f1", "a.png")] });
+    await attach("n", 3, "a.png", 9);
+    const { id } = here().waiting![0]!;
+    expect(api.waitingStore.keep).toHaveBeenCalledWith("a", id, 3);
+    await settled();
+    expect(api.waitingStore.attach).toHaveBeenCalledWith("a", id, "v", "real", "a.png");
+    expect(here()).toMatchObject({ hasFiles: true, waiting: undefined });
+    expect(store.current.files.n).toEqual([file("f1", "a.png")]);
+    expect(api.waitingStore.drop).toHaveBeenCalledWith("a", id);
+  });
+
+  it("keeps a new note that is left before the copy is made", async () => {
+    show({ itemId: null, local: "draft", title: "" });
+    void attach("n", 3, "a.png", 9);
+    expect(here().local).toBe("dirty");
+    await settled();
+  });
+
+  it("is looked for again when its id in Proton could not be read", async () => {
+    api.readItem.mockRejectedValueOnce(new Error("no answer"));
+    await attach("n", 3, "a.png", 9);
+    await settled();
+    expect(here().waiting).toMatchObject([{ kind: "attach", tried: true }]);
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f1", "a.png")] });
+    await saveAll();
+    expect(api.waitingStore.attach).toHaveBeenCalledTimes(1);
+    expect(store.current.files.n).toEqual([file("f1", "a.png")]);
+  });
+
+  it("is not attached at all when it cannot be kept", async () => {
+    api.waitingStore.keep.mockRejectedValue(new Error("disk full"));
+    await expect(attach("n", 3, "a.png", 9)).rejects.toThrow("disk full");
+    expect(here().waiting).toBeUndefined();
+  });
+
+  it("can be opened while it waits", async () => {
+    store.set({ offline: true });
+    await attach("n", 3, "a.png", 9);
+    const { id } = here().waiting![0]!;
+    await readAttached(here(), id);
+    expect(api.waitingStore.read).toHaveBeenCalledWith("a", id);
+    expect(api.readFile).not.toHaveBeenCalled();
+  });
+
+  it("goes with its copy when it is deleted before it was sent", async () => {
+    store.set({ offline: true });
+    await attach("n", 3, "a.png", 9);
+    const { id } = here().waiting![0]!;
+    detach("n", { id, name: "a.png", mime: "", size: 9 });
+    await settled();
+    expect(here().waiting).toBeUndefined();
+    expect(api.waitingStore.drop).toHaveBeenCalledWith("a", id);
+    expect(api.detachFile).not.toHaveBeenCalled();
+  });
+
+  it("is deleted in Proton too when it is deleted here while it is sent", async () => {
+    let sent = (): void => undefined;
+    api.waitingStore.attach.mockReturnValue(new Promise<void>((resolve) => (sent = resolve)));
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f1", "a.png")] });
+    await attach("n", 3, "a.png", 9);
+    await settled();
+    detach("n", { id: here().waiting![0]!.id, name: "a.png", mime: "", size: 9 });
+    sent();
+    await settled();
+    expect(api.detachFile).toHaveBeenCalledWith("v", "real", "f1");
+    expect(here()).toMatchObject({ hasFiles: false, waiting: undefined });
+  });
+
+  it("is not attached twice when the answer was lost", async () => {
+    show({ hasFiles: true }, { n: [file("f0", "a.png")] });
+    api.waitingStore.attach.mockRejectedValueOnce(new api.OfflineError());
+    await attach("n", 3, "a.png", 9);
+    await settled();
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f0", "a.png"), file("f1", "a.png")] });
+    store.set({ offline: false });
+    await saveAll();
+    expect(api.waitingStore.attach).toHaveBeenCalledTimes(1);
+    expect(here().waiting).toBeUndefined();
+  });
+
+  it("holds up nothing that was added after it when it is refused", async () => {
+    api.waitingStore.attach.mockRejectedValue(new Error("exceeds the maximum allowed size"));
+    await attach("n", 3, "a.png", 9);
+    changeField("n", null, PIN);
+    await settled();
+    expect(here().fields).toEqual([PIN]);
+    expect(here().waiting).toMatchObject([{ kind: "attach", mark: "failed", problem: TEXT.fileTooBig }]);
+  });
+});
+
+describe("two files with one name", () => {
+  it("both reach Proton when the first is refused at first", async () => {
+    api.waitingStore.attach.mockRejectedValueOnce(new Error("something else"));
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f2", "a.png")] });
+    store.set({ offline: true });
+    await attach("n", 3, "a.png", 9);
+    await attach("n", 4, "a.png", 9);
+    const [first, second] = here().waiting!;
+    store.set({ offline: false });
+    await saveAll();
+    await saveAll();
+    expect(api.waitingStore.attach.mock.calls.map(([, id]) => id)).toEqual([first!.id, second!.id, first!.id]);
+  });
+});
+
+describe("a deleted file", () => {
+  it("that was refused before is gone without asking Proton", async () => {
+    let refuse = (_: Error): void => undefined;
+    api.waitingStore.attach.mockReturnValue(new Promise<void>((_, reject) => (refuse = reject)));
+    await attach("n", 3, "a.png", 9);
+    await settled();
+    const { id } = here().waiting![0]!;
+    detach("n", { id, name: "a.png", mime: "", size: 9 });
+    refuse(new Error("exceeds the maximum allowed size"));
+    await settled();
+    expect(here().waiting).toBeUndefined();
+    expect(api.detachFile).not.toHaveBeenCalled();
+    expect(api.waitingStore.drop).toHaveBeenCalledWith("a", id);
+  });
+
+  it("is the one in Proton when the list still shows it as it waited", async () => {
+    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f1", "a.png")] });
+    await attach("n", 3, "a.png", 9);
+    const { id } = here().waiting![0]!;
+    await settled();
+    detach("n", { id, name: "a.png", mime: "", size: 9 });
+    await settled();
+    expect(api.detachFile).toHaveBeenCalledWith("v", "real", "f1");
+  });
+
+  it("is taken off the list and tells when it is done", async () => {
+    show({ hasFiles: true }, { n: [file("f1", "a.png"), file("f2", "b.png")] });
+    detach("n", file("f1", "a.png"));
+    await settled();
+    expect(api.detachFile).toHaveBeenCalledWith("v", "real", "f1");
+    expect(store.current.files.n).toEqual([file("f2", "b.png")]);
+    expect(store.current.toast).toMatchObject({ kind: "ok", text: TEXT.fileDropped });
+  });
+});
+
+describe("a note with something that waits", () => {
+  it("goes to the trash with it", async () => {
+    changeField("n", null, PIN);
+    await trashNotes(["n"]);
+    expect(api.changeField).toHaveBeenCalledOnce();
+    expect(api.trashNote).toHaveBeenCalledWith("v", "real");
+  });
+
+  it("stays when that could not be saved and nobody agreed to lose it", async () => {
+    api.changeField.mockRejectedValue(new Error("the note is too long"));
+    changeField("n", null, PIN);
+    await trashNotes(["n"]);
+    expect(api.trashNote).not.toHaveBeenCalled();
+    expect(store.current.contents.v!.notes).toHaveLength(1);
+  });
+});
+
+describe("a file whose upload broke off", () => {
+  it("has the reason and does not stop the rest while Proton can be reached", async () => {
+    api.waitingStore.attach.mockRejectedValue(new api.OfflineError("timed out"));
+    await attach("n", 7, "big.mp4", 5);
+    await settled();
+    expect(here().waiting).toMatchObject([{ kind: "attach", mark: "failed", problem: TEXT.uploadBroke }]);
+    expect(store.current.offline).toBe(false);
+  });
+
+  it("only waits when Proton cannot be reached", async () => {
+    api.waitingStore.attach.mockRejectedValue(new api.OfflineError("timed out"));
+    api.readItem.mockRejectedValue(new api.OfflineError("offline"));
+    await attach("n", 7, "big.mp4", 5);
+    await settled();
+    expect(here().waiting).toMatchObject([{ kind: "attach", mark: undefined }]);
+    expect(store.current.offline).toBe(true);
+  });
+});
+
+describe("a new item that is not a note", () => {
+  const empty: ExtraField = { name: "API Key", kind: "hidden", value: "", isEmpty: true };
+  const filled: ExtraField = { name: "API Key", kind: "hidden", value: "k" };
+  const item = { kind: "custom", itemId: null, title: "Shop", local: "draft" } as const;
+
+  it("is made with what was typed in its fields, in one call", async () => {
+    api.createItem.mockResolvedValue("made");
+    show({ ...item, fields: [empty] });
+    changeField("n", empty, filled);
+    await settled();
+    expect(api.createItem).toHaveBeenCalledTimes(1);
+    expect(api.createItem.mock.calls[0]).toMatchObject(["v", null, "custom", "Shop", "", [filled]]);
+    expect(api.changeField).not.toHaveBeenCalled();
+    expect(here()).toMatchObject({ itemId: "made", fields: [filled], waiting: undefined, local: undefined });
+  });
+
+  it("is not made twice when the answer was lost, and its fields are looked for", async () => {
+    api.createItem.mockRejectedValueOnce(new api.OfflineError());
+    show({ ...item, fields: [empty] });
+    changeField("n", empty, filled);
+    await settled();
+    const inProton = note({ id: "made", itemId: "made", kind: "custom", title: "Shop", fields: [filled] });
+    api.readContent.mockResolvedValue({ notes: [inProton], folders: [], unopened: new Set() });
+    api.readItem.mockResolvedValue({ note: inProton, files: [] });
+    store.set({ offline: false });
+    await saveAll();
+    expect(api.readContent).toHaveBeenCalledWith("v", ["custom"]);
+    expect(api.createItem).toHaveBeenCalledTimes(1);
+    expect(api.changeField).not.toHaveBeenCalled();
+    expect(here()).toMatchObject({ itemId: "made", waiting: undefined });
+  });
+});
+
+describe("a new note whose answer was lost", () => {
+  it("does not take over another new one that looks the same", async () => {
+    const sent = { title: "Same", text: "", known: [] };
+    store.set({ ...INITIAL_STATE, phase: "ready", vaults: [{ name: "V", shareId: "v" }], vaultId: "v", contents: { v: { folders: [], notes: [note({ itemId: null, title: "Same", local: "dirty", sent }), note({ id: "second", itemId: "theirs", title: "Same" })] } } });
+    api.readContent.mockResolvedValue({ notes: [note({ id: "theirs", itemId: "theirs", title: "Same" })], folders: [], unopened: new Set() });
+    api.createNote.mockResolvedValue("mine");
+    await saveAll();
+    expect(api.createNote).toHaveBeenCalledTimes(1);
+    expect(store.current.contents.v!.notes.map(({ itemId }) => itemId)).toEqual(["mine", "theirs"]);
+  });
+});

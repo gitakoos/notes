@@ -1,6 +1,7 @@
 import { fold } from "./pass/search";
 import type { Vault } from "./pass/model";
 import { sortNamed, type Sort, type VaultOrder } from "./pass/sort";
+import type { Settings } from "./settings";
 import type { AppState } from "./state";
 
 /** How many notes a vault has, or null while it was not read yet. */
@@ -33,4 +34,10 @@ export function sortVaults(state: AppState, vaults: readonly Vault[], { by, asc 
 export function likelyVaults(state: AppState, recentIds: readonly string[], limit: number): Vault[] {
   const recent = recentIds.map((id) => state.vaults.find((vault) => vault.shareId === id)).filter((vault) => vault !== undefined);
   return [...new Set([...recent, ...vaultsWithNotes(state), ...state.vaults])].slice(0, limit);
+}
+
+/** The vaults a list shows, in the order chosen in the settings: only the ones with notes when that is chosen and there are some. */
+export function shownVaults(state: AppState, { onlyWithNotes, vaultSort }: Pick<Settings, "onlyWithNotes" | "vaultSort">, recentIds: readonly string[]): Vault[] {
+  const some = vaultsWithNotes(state);
+  return sortVaults(state, onlyWithNotes && some.length ? some : state.vaults, vaultSort, recentIds);
 }

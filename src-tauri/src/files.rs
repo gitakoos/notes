@@ -1,20 +1,19 @@
-//! Attached files on this computer: a safe name to offer when one is saved, and a short-lived place for what Proton sends.
+//! Files of the user on this computer: what was chosen or pasted, a safe name to offer when one is saved, and the saving.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::SystemTime;
 
 const MAX_NAME_CHARS: usize = 120;
 const MAX_EXTENSION_CHARS: usize = 16;
 /// The window shows files up to this size; bigger ones are only saved.
-const MAX_SHOWN_BYTES: u64 = 100_000_000;
+pub const MAX_SHOWN_BYTES: u64 = 100_000_000;
 
 /// A folder with more than this in it is not one with notes.
 const MAX_FOUND: usize = 20_000;
 const MAX_FOUND_DEPTH: usize = 20;
-
-static FETCHED: AtomicUsize = AtomicUsize::new(0);
 
 /// The name cut to a length Windows takes, with its extension.
 fn shortened(name: &str) -> String {
@@ -38,101 +37,146 @@ pub fn safe_name(name: &str) -> String {
     if clean.is_empty() || device { format!("file_{clean}") } else { clean }
 }
 
-#[cfg(not(target_os = "android"))]
-fn cache_folder() -> Result<PathBuf, String> {
-    Ok(std::env::temp_dir())
-}
-
+/// Where a file is saved: a path, or on a phone the address Android gave.
 #[cfg(target_os = "android")]
-fn cache_folder() -> Result<PathBuf, String> {
-    Ok(crate::phone::places()?.cache.clone())
+pub type Target = String;
+#[cfg(not(target_os = "android"))]
+pub type Target = PathBuf;
+
+/// A file the user gave to the app. A pasted picture is only in memory.
+#[derive(Clone)]
+pub enum Given {
+    File(PathBuf),
+    Memory(Arc<Vec<u8>>),
 }
 
-fn fetching_folder() -> Result<PathBuf, String> {
-    Ok(cache_folder()?.join("eu.akoos.notes-files"))
-}
-
-/// A file on its way from Proton, in a folder of its own that goes away with this.
-pub struct Fetched {
-    folder: PathBuf,
-}
-
-impl Fetched {
-    pub fn new() -> Result<Self, String> {
-        let folder = fetching_folder()?.join(format!("{}-{}", std::process::id(), FETCHED.fetch_add(1, Ordering::Relaxed)));
-        fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-        Ok(Self { folder })
-    }
-
-    /// A folder with a file the window gave, like a picture from the clipboard.
-    pub fn with(bytes: &[u8]) -> Result<Self, String> {
-        let file = Self::new()?;
-        fs::write(file.path(), bytes).map_err(|e| e.to_string())?;
-        Ok(file)
-    }
-
-    pub fn path(&self) -> PathBuf {
-        self.folder.join("file")
-    }
-
-    pub fn read(&self) -> Result<Vec<u8>, String> {
-        read_shown(&self.path())
-    }
-
-    #[cfg(target_os = "android")]
-    pub fn save_as(&self, place: &str) -> Result<(), String> {
-        copy_to(&self.path(), place)
-    }
-
-    /// Puts the whole file where the user wants it, marked like any download, so Windows warns before it runs a program.
-    #[cfg(not(target_os = "android"))]
-    pub fn save_as(&self, target: &Path) -> Result<(), String> {
-        copy_to(&self.path(), target)?;
-        #[cfg(windows)]
-        {
-            let mut mark = target.as_os_str().to_owned();
-            mark.push(":Zone.Identifier");
-            let _ = fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+impl Given {
+    pub fn size(&self) -> Result<u64, String> {
+        match self {
+            Given::File(path) => Ok(fs::metadata(path).map_err(|e| format!("Cannot open file: {e}"))?.len()),
+            Given::Memory(bytes) => Ok(bytes.len() as u64),
         }
+    }
+
+    pub fn copy_to(&self, out: &mut dyn Write) -> Result<(), String> {
+        match self {
+            Given::File(path) => {
+                let mut file = fs::File::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+                std::io::copy(&mut file, out).map(|_| ()).map_err(|e| e.to_string())
+            }
+            Given::Memory(bytes) => out.write_all(bytes).map_err(|e| e.to_string()),
+        }
+    }
+
+    /// Writes the encrypted copy that waits until Proton has the file.
+    pub fn seal(&self, to: &Path) -> Result<(), String> {
+        match self {
+            Given::File(path) => crate::store::seal_file(fs::File::open(path).map_err(|e| format!("Cannot open file: {e}"))?, to),
+            Given::Memory(bytes) => crate::store::seal_file(bytes.as_slice(), to),
+        }
+    }
+
+    fn read(&self, most: u64, refusal: &str) -> Result<Vec<u8>, String> {
+        if self.size()? > most {
+            return Err(refusal.into());
+        }
+        let mut bytes = Vec::new();
+        self.copy_to(&mut bytes)?;
+        Ok(bytes)
+    }
+
+    /// The bytes to show in the window.
+    pub fn read_shown(&self) -> Result<Vec<u8>, String> {
+        self.read(MAX_SHOWN_BYTES, "the file is too big to show")
+    }
+
+    /// The bytes for a question, up to the given size.
+    pub fn read_asked(&self, most: u64) -> Result<Vec<u8>, String> {
+        self.read(most, "the file is too big to ask about")
+    }
+}
+
+/// The files that are being written now.
+#[cfg(not(target_os = "android"))]
+static HALF: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(not(target_os = "android"))]
+fn halves() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
+    HALF.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Deletes the files the app was still writing when it was closed.
+#[cfg(not(target_os = "android"))]
+pub fn drop_halves() {
+    for part in halves().drain(..) {
+        let _ = fs::remove_file(part);
+    }
+}
+
+/// Writes a new file beside the wanted one and puts it in its place when it is whole, so a failed one leaves nothing and an older one stays.
+#[cfg(not(target_os = "android"))]
+pub fn save(target: &Target, write: impl FnOnce(fs::File) -> Result<(), String>) -> Result<(), String> {
+    let failed = |e: std::io::Error| format!("the file could not be written: {e}");
+    let mut name = target.file_name().ok_or("invalid path")?.to_owned();
+    name.push(".part");
+    let part = target.with_file_name(name);
+    halves().push(part.clone());
+    let done = fs::File::create(&part).map_err(failed).and_then(write).and_then(|()| fs::rename(&part, target).map_err(failed));
+    halves().retain(|half| *half != part);
+    done.inspect_err(|_| {
+        let _ = fs::remove_file(&part);
+    })
+}
+
+/// Writes into the file Android made where the user chose, and deletes that when it fails.
+#[cfg(target_os = "android")]
+pub fn save(target: &Target, write: impl FnOnce(fs::File) -> Result<(), String>) -> Result<(), String> {
+    crate::phone::open_place(target).and_then(write).inspect_err(|_| {
+        let _ = crate::phone::drop_place(target);
+    })
+}
+
+/// Marks a file like any download, so Windows warns before it runs a program.
+pub fn mark_as_foreign(target: &Target) {
+    #[cfg(windows)]
+    {
+        let mut mark = target.as_os_str().to_owned();
+        mark.push(":Zone.Identifier");
+        let _ = fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+    #[cfg(not(windows))]
+    let _ = target;
+}
+
+/// Counts what is written into it.
+struct Counted(u64);
+
+impl Write for Counted {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
 }
 
-impl Drop for Fetched {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.folder);
-    }
+/// How long a file that waits is without its encryption. It is read to its end for that, so a damaged one shows here.
+pub fn size_of_waiting(sealed: &Path) -> Result<u64, String> {
+    let mut count = Counted(0);
+    crate::store::open_file(sealed, &mut count)?;
+    Ok(count.0)
 }
 
-/// Puts a copy of a file where the user wants it.
-#[cfg(target_os = "android")]
-pub fn copy_to(from: &Path, place: &str) -> Result<(), String> {
-    crate::phone::save_file(from, place).map_err(|e| format!("the file could not be written: {e}"))
-}
-
-/// Puts a copy of a file where the user wants it; a file over itself is left as it is, copying would empty it.
-#[cfg(not(target_os = "android"))]
-pub fn copy_to(from: &Path, target: &Path) -> Result<(), String> {
-    if fs::canonicalize(from).is_ok_and(|from| fs::canonicalize(target).is_ok_and(|target| from == target)) {
-        return Ok(());
-    }
-    fs::copy(from, target).map(|_| ()).map_err(|e| format!("the file could not be written: {e}"))
-}
-
-/// The bytes of a file to show in the window.
-pub fn read_shown(path: &Path) -> Result<Vec<u8>, String> {
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > MAX_SHOWN_BYTES {
+/// The bytes of a file that waits to be attached, to show it in the window. Nothing of it gets readable on the disk.
+pub fn read_waiting(sealed: &Path) -> Result<Vec<u8>, String> {
+    if fs::metadata(sealed).map_err(|_| "the waiting file is gone")?.len() > MAX_SHOWN_BYTES {
         return Err("the file is too big to show".into());
     }
-    fs::read(path).map_err(|e| e.to_string())
-}
-
-/// The bytes of a file on this computer the user gave to the app, up to the given size.
-pub fn read_given(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
-    if fs::metadata(path).map_err(|e| e.to_string())?.len() > limit {
-        return Err("the file is too big to ask about".into());
-    }
-    fs::read(path).map_err(|e| e.to_string())
+    let mut bytes = Vec::new();
+    crate::store::open_file(sealed, &mut bytes)?;
+    Ok(bytes)
 }
 
 /// A file in a folder the user chose.
@@ -204,7 +248,6 @@ pub fn export_place(folder: &Path, names: &[String]) -> Result<PathBuf, String> 
 /// Writes a new text file with the time its note was changed last.
 #[cfg(not(target_os = "android"))]
 pub fn write_note(place: &Path, text: &str, modified: Option<u64>) -> Result<(), String> {
-    use std::io::Write;
     let mut file = fs::File::create_new(place).map_err(|e| e.to_string())?;
     file.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
     if let Some(at) = modified {
@@ -213,11 +256,10 @@ pub fn write_note(place: &Path, text: &str, modified: Option<u64>) -> Result<(),
     Ok(())
 }
 
-/// Removes what an earlier run may have left when it was stopped in the middle.
-pub fn clear_fetched() {
-    if let Ok(folder) = fetching_folder() {
-        let _ = fs::remove_dir_all(folder);
-    }
+/// Removes the folder for files on their way that the first builds had, with what a crash may have left in it.
+#[cfg(not(target_os = "android"))]
+pub fn clear_old_files() {
+    let _ = fs::remove_dir_all(std::env::temp_dir().join("eu.akoos.notes-files"));
 }
 
 #[cfg(test)]
@@ -296,34 +338,42 @@ mod tests {
     }
 
     #[test]
-    fn a_fetched_file_leaves_nothing_behind() {
-        let fetched = Fetched::new().unwrap();
-        let path = fetched.path();
-        fs::write(&path, b"abc").unwrap();
-        assert_eq!(fetched.read().unwrap(), b"abc");
-        drop(fetched);
-        assert!(!path.parent().unwrap().exists());
-    }
-
-    #[test]
     #[cfg(not(target_os = "android"))]
-    fn a_saved_file_is_whole_and_replaces_the_old_one() {
-        let fetched = Fetched::new().unwrap();
-        fs::write(fetched.path(), b"new").unwrap();
-        let target = std::env::temp_dir().join(format!("notes-save-{}.txt", std::process::id()));
+    fn a_saved_file_replaces_the_old_one_only_when_it_is_whole() {
+        let target = folder("save").join("a.txt");
         fs::write(&target, b"older one").unwrap();
-        fetched.save_as(&target).unwrap();
+        assert!(save(&target, |_| Err("stopped".into())).is_err());
+        assert_eq!(fs::read(&target).unwrap(), b"older one");
+        save(&target, |mut file| file.write_all(b"new").map_err(|e| e.to_string())).unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
-        fs::remove_file(&target).unwrap();
+        assert_eq!(fs::read_dir(target.parent().unwrap()).unwrap().count(), 1);
+        fs::remove_dir_all(target.parent().unwrap()).unwrap();
     }
 
     #[test]
     #[cfg(not(target_os = "android"))]
     fn a_file_saved_over_itself_stays_whole() {
-        let file = std::env::temp_dir().join(format!("notes-same-{}.txt", std::process::id()));
+        let file = folder("same").join("a.txt");
         fs::write(&file, b"whole").unwrap();
-        copy_to(&file, &file).unwrap();
+        save(&file, |mut out| Given::File(file.clone()).copy_to(&mut out)).unwrap();
         assert_eq!(fs::read(&file).unwrap(), b"whole");
-        fs::remove_file(&file).unwrap();
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_pasted_picture_waits_encrypted_and_its_size_is_known() {
+        let sealed = folder("pasted").join("a.bin");
+        Given::Memory(Arc::new(b"picture bytes".to_vec())).seal(&sealed).unwrap();
+        assert!(!fs::read(&sealed).unwrap().windows(7).any(|part| part == b"picture"));
+        assert_eq!(size_of_waiting(&sealed).unwrap(), 13);
+        assert_eq!(read_waiting(&sealed).unwrap(), b"picture bytes");
+        fs::remove_dir_all(sealed.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_too_big_for_a_question_is_refused() {
+        let given = Given::Memory(Arc::new(vec![0; 11]));
+        assert_eq!(given.read_asked(10), Err("the file is too big to ask about".into()));
+        assert_eq!(given.read_asked(11).unwrap().len(), 11);
     }
 }

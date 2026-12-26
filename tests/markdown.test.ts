@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAtCursor, nextLineSign, parseLines, parseMarks, plainText, snapToMarks, toggleFormat } from "../src/pass/markdown";
+import { formatAtCursor, nextLineSign, parseLines, parseMarks, plainText, previewOf, snapToMarks, toggleFormat } from "../src/pass/markdown";
 
 const marks = (text: string) => parseMarks(text, 0, text.length);
 
@@ -306,5 +306,28 @@ describe("a sign for the line", () => {
     expect(formatAtCursor("a", 1, "heading").text).toBe("# a");
     expect(formatAtCursor("# a", 3, "heading").text).toBe("## a");
     expect(formatAtCursor("### a", 5, "heading").text).toBe("a");
+  });
+});
+
+describe("previewOf", () => {
+  const plain = (text: string) => ({ text, isMarked: false });
+
+  it("has the first lines with words in them, without their signs", () => {
+    expect(previewOf("# Rooms\n\n---\n**Study** is [[Paint|green]]\nHall", 2)).toEqual([{ words: [plain("Rooms")] }, { words: [plain("Study"), plain(" is "), plain("green")] }]);
+  });
+
+  it("tells what is highlighted, also inside another mark", () => {
+    expect(previewOf("a ==b== **==c==**", 1)).toEqual([{ words: [plain("a "), { text: "b", isMarked: true }, plain(" "), { text: "c", isMarked: true }] }]);
+  });
+
+  it("gives a task its box", () => {
+    expect(previewOf("- [ ] salt\n- [x] bulbs", 5)).toEqual([
+      { words: [plain("salt")], box: "open" },
+      { words: [plain("bulbs")], box: "done" },
+    ]);
+  });
+
+  it("leaves out a picture and puts a space between the cells of a table", () => {
+    expect(previewOf("![[plan.png]]\n| a | b |\n| --- | --- |", 5)).toEqual([{ words: [plain("a"), plain(" "), plain("b")] }]);
   });
 });

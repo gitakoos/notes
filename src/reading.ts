@@ -1,14 +1,16 @@
-import { message, notify, patchNote, store } from "./app-store";
+import { message, notify, store } from "./app-store";
 import { openKept } from "./keeping";
 import { changeLast, last, readLast } from "./last";
 import { moment } from "./moment";
-import { listVaults, OfflineError, readAccount, readContent, readNote, SignedOutError } from "./pass/api";
+import { listVaults, OfflineError, readAccount, readContent, SignedOutError } from "./pass/api";
 import { changedElsewhere, mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
-import type { Vault } from "./pass/model";
+import type { ItemKind, Note, Vault } from "./pass/model";
 import { isPhone } from "./phone";
 import { goneFolders } from "./places";
+import { isResting } from "./refusals";
+import { changeSettings, settings } from "./settings";
 import { keepOthers, saveAll, trashed } from "./saving";
-import { countUnsaved, findNote, localPlaces, movingNotes, openNote, openPath, selectedNotes, unsavedNotes } from "./state";
+import { countUnsaved, localPlaces, movingNotes, openNote, openPath, selectedNotes, unsavedNotes, waitingNotes } from "./state";
 import { TEXT } from "./text";
 
 const RECONNECT_MS = 60_000;
@@ -20,10 +22,14 @@ const FRESH_MS = 60_000;
 const KNOWN_MS = 60 * 60_000;
 /** How many vaults are read at the same time; a phone has room for one run of the CLI. */
 const AT_ONCE = isPhone ? 1 : 3;
+/** A message names this many vaults, and of more how many there are. */
+const MAX_NAMED = 3;
 
-const reading = new Map<string, Promise<void>>();
+const reading = new Map<string, Promise<boolean>>();
 /** The vaults read since the app started; the others are shown as they were kept, without what is hidden in their fields. */
 const readNow = new Set<string>();
+/** The vaults Proton refused to give while others were read. */
+const unread = new Set<string>();
 let connecting: Promise<void> | null = null;
 let connectedAt = -Infinity;
 
@@ -32,11 +38,11 @@ const isWithin = (at: number | undefined, ms: number): boolean => at !== undefin
 
 export const isReading = (shareId: string): boolean => reading.has(shareId);
 
-/** Reads a vault's notes and folders and joins them with what is not saved yet. */
-export function readVault(shareId: string): Promise<void> {
+/** Reads a vault's notes and folders and joins them with what is not saved yet; whether that worked. */
+export function readVault(shareId: string): Promise<boolean> {
   const running = reading.get(shareId);
   if (running) return running;
-  if (store.current.vaults.find((vault) => vault.shareId === shareId)?.local) return Promise.resolve();
+  if (store.current.vaults.find((vault) => vault.shareId === shareId)?.local) return Promise.resolve(false);
   const next = readOnce(shareId).finally(() => {
     reading.delete(shareId);
     if (store.current.vaultId === shareId) store.set({ refreshing: false });
@@ -52,28 +58,21 @@ export async function readIfOld(shareId: string): Promise<void> {
   else await readVault(shareId);
 }
 
-/** Reads one note after a field or a file of it was changed. */
-export async function readNoteAgain(id: string): Promise<void> {
-  const { shareId, itemId } = findNote(store.current, id) ?? {};
-  if (!shareId || !itemId) return;
-  await reading.get(shareId); // (its answer can be from before the change)
-  const now = await readNote(shareId, itemId).catch(() => null);
-  if (!now) return readVault(shareId);
-  patchNote(id, { fields: now.fields, hasFiles: now.hasFiles, modified: now.modified });
-}
-
-async function readOnce(shareId: string): Promise<void> {
+async function readOnce(shareId: string): Promise<boolean> {
   const isOpen = (): boolean => store.current.vaultId === shareId;
   if (isOpen()) store.set({ refreshing: true, error: "" });
   const startedAt = moment();
   try {
-    const fresh = await readContent(shareId);
+    const { kinds } = settings();
+    const answer = await readContent(shareId, kinds);
+    const isLeftOut = ({ kind }: Note): boolean => kind !== undefined && !(kinds.includes(kind) && settings().kinds.includes(kind)); // (it can be turned off meanwhile)
+    const fresh = { ...answer, notes: answer.notes.filter((note) => !isLeftOut(note)) };
     const { contents } = store.current;
     const before = contents[shareId];
     const { notes: current = [], folders: known = [] } = before ?? {};
     const others = changedElsewhere(fresh.notes, current, startedAt);
     const folders = fresh.folders ? mergeFolders(fresh.folders, known, startedAt, goneFolders, new Set([...store.current.changing, ...fresh.unopened])) : known;
-    const notes = mergeNotes(fresh.notes, current, startedAt, trashed, fresh.unopened);
+    const notes = mergeNotes(fresh.notes, current, startedAt, trashed, fresh.unopened, isLeftOut);
     const isSame = before !== undefined && notes === current && folders === known;
     store.set({
       ...(isSame ? {} : { contents: { ...contents, [shareId]: { folders, notes } } }),
@@ -87,11 +86,14 @@ async function readOnce(shareId: string): Promise<void> {
       const selected = new Set(selectedNotes(store.current).filter((note) => !isPhone || note.folderId === folderId).map((note) => note.id));
       store.set({ refreshedAt: Date.now(), noteId: openNote(store.current)?.id ?? null, folderId, selected });
     }
+    return true;
   } catch (error) {
     if (error instanceof SignedOutError) store.set({ phase: "login", offline: false });
-    else if (error instanceof OfflineError && store.current.contents[shareId]) store.set({ offline: true });
-    else if (isOpen() && store.current.contents[shareId]) notify("error", `${TEXT.refreshFailed} ${message(error)}`);
-    else if (isOpen()) store.set({ error: message(error) });
+    else if (error instanceof OfflineError && (store.current.contents[shareId] || !isOpen())) store.set({ offline: true });
+    else if (!isOpen()) unread.add(shareId);
+    else if (store.current.contents[shareId]) notify("error", `${TEXT.refreshFailed} ${message(error)}`);
+    else store.set({ error: message(error), offline: error instanceof OfflineError });
+    return false;
   }
 }
 
@@ -117,11 +119,14 @@ async function readOthers(vaults: readonly Vault[]): Promise<void> {
   const waiting = vaults.filter(isDue);
   const next = async (): Promise<void> => {
     for (let vault = waiting.shift(); vault; vault = waiting.shift()) {
-      if (store.current.phase !== "ready" || store.current.offline) return;
+      if (store.current.phase !== "ready" || store.current.offline || isResting()) return;
       if (!readNow.has(vault.shareId)) await readVault(vault.shareId);
     }
   };
+  unread.clear();
   await Promise.all(Array.from({ length: AT_ONCE }, next));
+  const names = store.current.vaults.filter(({ shareId }) => unread.has(shareId)).map(({ name }) => name);
+  if (names.length) notify("error", `${TEXT.vaultsUnread} ${names.slice(0, MAX_NAMED).join(", ")}${names.length > MAX_NAMED ? ` (${names.length})` : ""}`);
 }
 
 async function connectOnce(): Promise<void> {
@@ -133,11 +138,11 @@ async function connectOnce(): Promise<void> {
     } else store.set({ account });
     const startedAt = moment();
     const listed = await listVaults();
-    const vaults = mergeVaults(listed.vaults, store.current.vaults, startedAt, listed.unopened);
+    const vaults = mergeVaults(listed.vaults, store.current.vaults, startedAt, new Set([...store.current.changing, ...listed.unopened]));
     const { contents, vaultId } = store.current;
     const here = new Set(vaults.map((vault) => vault.shareId));
     const isAllHere = Object.keys(contents).every((shareId) => here.has(shareId));
-    const homeless = new Set(unsavedNotes(store.current).filter((note) => !here.has(note.shareId)));
+    const homeless = new Set([...unsavedNotes(store.current), ...waitingNotes(store.current)].filter((note) => !here.has(note.shareId)));
     const open = vaults.find((vault) => vault.shareId === (vaultId ?? (store.current.phase === "loading" ? last().vault : null)));
     store.set({
       phase: "ready",
@@ -185,6 +190,20 @@ export async function readAll(): Promise<void> {
   store.set({ refreshing: vaultId !== null && isReading(vaultId), ...(vaultId === null && isAllRead ? { refreshedAt: Date.now() } : {}) });
 }
 
+const isSaved = (note: Note): boolean => !note.local && !note.moving && !note.waiting;
+
+/** Shows other kinds of items beside the notes. The ones not wanted any more go from this device at once, except what Proton does not have yet. */
+export function showKinds(kinds: readonly ItemKind[]): void {
+  const isMore = kinds.some((kind) => !settings().kinds.includes(kind));
+  changeSettings({ kinds });
+  const contents = Object.entries(store.current.contents).map(([shareId, content]) => {
+    const notes = content.notes.filter((note) => !note.kind || kinds.includes(note.kind) || !isSaved(note));
+    return [shareId, notes.length === content.notes.length ? content : { ...content, notes }] as const;
+  });
+  store.set({ contents: Object.fromEntries(contents) });
+  if (isMore) void Promise.allSettled(reading.values()).then(readAll); // (one on its way does not have them)
+}
+
 /** Shows what was kept of the last account at once, then connects. */
 export async function start(): Promise<void> {
   if (!last().account) await readLast();
@@ -211,14 +230,15 @@ async function goOn(): Promise<void> {
   await connecting;
   if (store.current.offline || store.current.phase !== "ready") return;
   const { vaults, folders } = localPlaces(store.current);
-  const waits = unsavedNotes(store.current).some((note) => note.local === "dirty") || movingNotes(store.current).length > 0 || vaults.length > 0 || folders.length > 0;
+  const waits = unsavedNotes(store.current).some((note) => note.local === "dirty") || movingNotes(store.current).length > 0 || waitingNotes(store.current).length > 0 || vaults.length > 0 || folders.length > 0;
   if (store.current.vaults.some(isDue)) await connect();
   else if (waits) await saveAll();
 }
 
-/** Tries again by itself while Proton cannot be reached, and saves what waited when it can be. */
+/** Tries again by itself while Proton cannot be reached, and goes on with what waited when it can be, or when the rest after too many requests is over. */
 export function watchConnection(): void {
   let wasOffline = store.current.offline;
+  let wasResting = false;
   store.subscribe(({ offline }) => {
     const isBack = wasOffline && !offline;
     wasOffline = offline;
@@ -230,5 +250,7 @@ export function watchConnection(): void {
   });
   setInterval(() => {
     if (store.current.offline) void connect();
+    else if (wasResting && !isResting()) void goOn();
+    wasResting = isResting();
   }, RECONNECT_MS);
 }

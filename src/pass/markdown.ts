@@ -376,19 +376,27 @@ export function formatAtCursor(text: string, cursor: number, format: Format): Ed
   return { text: text.slice(0, start) + open + text.slice(start, end) + close + text.slice(end), start: at + open.length, end: at + open.length };
 }
 
-/** A part of the text without the signs of its marks, and without its pictures. */
-function withoutSigns(src: string, from: number, to: number): string {
-  const signs = parseMarks(src, from, to).flatMap((mark) =>
-    mark.kind === "image" ? [[mark.from, mark.to]] : [[mark.from, mark.innerFrom], [mark.innerTo, mark.to]],
-  );
-  let out = "";
-  let at = from;
-  for (const [start, end] of signs.sort((a, b) => a[0]! - b[0]!)) {
-    out += src.slice(at, start);
-    at = end!;
-  }
-  return out + src.slice(at, to);
+/** Words of a text without their signs, highlighted or not. */
+export interface Words {
+  text: string;
+  isMarked: boolean;
 }
+
+/** A part of the text without the signs of its marks, and without its pictures. */
+function wordsIn(src: string, from: number, to: number): Words[] {
+  const marks = parseMarks(src, from, to);
+  const signs = marks.flatMap((mark) => (mark.kind === "image" ? [[mark.from, mark.to]] : [[mark.from, mark.innerFrom], [mark.innerTo, mark.to]]));
+  const isMarked = (at: number): boolean => marks.some(({ kind, innerFrom, innerTo }) => kind === "mark" && innerFrom <= at && at < innerTo);
+  const out: Words[] = [];
+  let at = from;
+  for (const [start, end] of [...signs.sort((a, b) => a[0]! - b[0]!), [to, to]]) {
+    if (start! > at) out.push({ text: src.slice(at, start), isMarked: isMarked(at) });
+    at = Math.max(at, end!);
+  }
+  return out;
+}
+
+const withoutSigns = (src: string, from: number, to: number): string => wordsIn(src, from, to).map(({ text }) => text).join("");
 
 /** The text of a note without its marks. */
 export function plainText(src: string): string {
@@ -400,4 +408,26 @@ export function plainText(src: string): string {
       return withoutSigns(src, line.contentFrom, line.to);
     })
     .join("\n");
+}
+
+/** A line of the start of a note; a task has its box. */
+export interface PreviewLine {
+  words: Words[];
+  box?: "open" | "done";
+}
+
+/** More of a text than this is never seen in a list. */
+const PREVIEW_CHARS = 600;
+
+/** The first lines of a note that have words in them. */
+export function previewOf(src: string, max: number): PreviewLine[] {
+  const start = src.slice(0, PREVIEW_CHARS);
+  return parseLines(start)
+    .filter(({ kind }) => kind !== "fence" && kind !== "rule" && kind !== "columns")
+    .map(({ kind, from, to, contentFrom, row, isDone }): PreviewLine => ({
+      words: kind === "code" ? [{ text: start.slice(from, to), isMarked: false }] : (row?.cells ?? [{ from: contentFrom, to }]).flatMap((part, at) => [...(at ? [{ text: " ", isMarked: false }] : []), ...wordsIn(start, part.from, part.to)]),
+      ...(kind === "task" ? { box: isDone ? "done" : "open" } : {}),
+    }))
+    .filter(({ words }) => words.some(({ text }) => text.trim()))
+    .slice(0, max);
 }

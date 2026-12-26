@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   listVaults: vi.fn(),
   pickFolder: vi.fn(),
   readContent: vi.fn(),
+  readItem: vi.fn(),
   readPicked: vi.fn(),
   localStore: {},
   OfflineError: class OfflineError extends Error {},
@@ -23,16 +24,19 @@ vi.mock("../src/phone", () => ({ isPhone: false }));
 const { store } = await import("../src/app-store");
 const { INITIAL_STATE } = await import("../src/state");
 const { TEXT } = await import("../src/text");
-const { exportVault, importInto } = await import("../src/transfer");
+const { EVERYTHING } = await import("../src/pass/choice");
+const { dropRefused, exportVault, importInto, survey } = await import("../src/transfer");
 
 const file = (id: number, place: string) => ({ id, place, size: 1, created: 1, modified: 2 });
 const TEXTS: Record<number, string> = { 1: "# Beds\nsee [[Welcome]]\n![[bed.png]]", 2: "hello" };
 const BEDS = file(1, "Garden/Beds.md");
 const WELCOME = file(2, "Welcome.md");
 const PICTURE = file(3, "bed.png");
-const SOURCE = { folder: { name: "Vault", files: [] }, notes: [BEDS, WELCOME], folders: ["Garden"], others: [PICTURE, file(4, "unused.png")] };
+const UNUSED = file(4, "unused.png");
+const surveyed = (of: ReturnType<typeof file>, files: ReturnType<typeof file>[] = []) => ({ file: of, title: "", length: 10, fitsWhole: true, files });
+const SOURCE = { folder: { name: "Vault", files: [BEDS, WELCOME, PICTURE, UNUSED] }, notes: [surveyed(BEDS, [PICTURE]), surveyed(WELCOME)], others: [PICTURE, UNUSED] };
 const note = (id: string, over: Partial<Note>): Note => ({ id, itemId: id, shareId: "v", folderId: null, title: id, text: "", modified: "2026-01-02 10:00:00", fields: [], hasFiles: false, ...over }) as Note;
-const quiet = { step: () => undefined, isStopped: () => false };
+const quiet = { step: () => undefined, rests: () => undefined, isStopped: () => false };
 
 let there: Note[];
 
@@ -47,9 +51,107 @@ beforeEach(() => {
   api.importNotes.mockImplementation(async (_: string, notes: unknown[]) => notes.map((_note, index) => `new${index}`));
 });
 
+describe("survey", () => {
+  it("tells how long each note is and which files are in it, and makes nothing", async () => {
+    api.readPicked.mockImplementation(async (id: number) => new TextEncoder().encode(id === 2 ? "x".repeat(25_001) : TEXTS[id]));
+    const found = await survey({ name: "Vault", files: [BEDS, WELCOME, PICTURE, file(4, "unused.png")] } as never);
+    expect(found.notes).toMatchObject([{ file: BEDS, title: "Beds", files: [PICTURE] }, { file: WELCOME, length: 25_001, fitsWhole: true, files: [] }]);
+    expect(api.importNotes).not.toHaveBeenCalled();
+  });
+});
+
+describe("a note over what Proton takes", () => {
+  it("is known before the import", async () => {
+    api.readPicked.mockResolvedValue(new TextEncoder().encode("ő".repeat(24_000)));
+    expect((await survey({ name: "Vault", files: [WELCOME] } as never)).notes).toMatchObject([{ length: 24_000, fitsWhole: false }]);
+  });
+});
+
 describe("importInto", () => {
+  it("makes nothing when it cannot see what the vault has", async () => {
+    api.readContent.mockRejectedValue(new Error("no answer"));
+    await expect(importInto(SOURCE as never, EVERYTHING, "v", quiet)).rejects.toThrow(TEXT.refreshFailed);
+    expect(api.importNotes).not.toHaveBeenCalled();
+  });
+
+  it("sends no note again when it cannot see which ones an error left there", async () => {
+    api.importNotes.mockImplementation(async () => {
+      api.readContent.mockRejectedValue(new Error("no answer"));
+      throw new Error("unexpected answer");
+    });
+    await expect(importInto(SOURCE as never, EVERYTHING, "v", quiet)).rejects.toThrow(TEXT.refreshFailed);
+    expect(api.importNotes).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves no folder behind that Proton did not make, and makes it with the next try", async () => {
+    api.createFolder.mockRejectedValueOnce(new Error("not allowed by policy"));
+    await expect(importInto(SOURCE as never, EVERYTHING, "v", quiet)).rejects.toThrow();
+    expect(store.current.contents.v!.folders).toEqual([]);
+    expect(api.importNotes).not.toHaveBeenCalled();
+    await importInto(SOURCE as never, EVERYTHING, "v", quiet);
+    expect(api.importNotes.mock.calls.at(-1)![1][0].folderId).toBe("f");
+  });
+
+  it("waits for a folder that is only here", async () => {
+    store.set({ contents: { v: { folders: [{ id: "new-1", parentId: null, name: "Garden", local: "failed" }], notes: [] } } });
+    await importInto(SOURCE as never, EVERYTHING, "v", quiet);
+    expect(api.createFolder).toHaveBeenCalledTimes(1);
+    expect(api.importNotes.mock.calls[0]![1][0].folderId).toBe("f");
+  });
+
+  it("takes a long note over whole when that is chosen", async () => {
+    api.readPicked.mockResolvedValue(new TextEncoder().encode("x".repeat(30_000)));
+    await importInto({ ...SOURCE, notes: [surveyed(WELCOME)] } as never, { ...EVERYTHING, split: "whole" }, "v", quiet);
+    expect(api.importNotes.mock.calls[0]![1][0].note).toHaveLength(30_000);
+  });
+
+  it("does not send a whole note that Proton would refuse, and tells it", async () => {
+    api.readPicked.mockResolvedValue(new TextEncoder().encode("x".repeat(60_000)));
+    const result = await importInto({ ...SOURCE, notes: [surveyed(WELCOME)] } as never, { ...EVERYTHING, split: "whole" }, "v", quiet);
+    expect(api.importNotes).not.toHaveBeenCalled();
+    expect(result.failures).toEqual([{ name: "Welcome.md", why: TEXT.tooLong }]);
+  });
+
+  it("makes more notes of a long one, each with the dates and the files of its part", async () => {
+    api.readPicked.mockResolvedValue(new TextEncoder().encode(`${"one ".repeat(4000)}\n\n## Two\n![[bed.png]]\n${"two ".repeat(4000)}`));
+    await importInto({ ...SOURCE, notes: [surveyed(BEDS, [PICTURE])] } as never, EVERYTHING, "v", quiet);
+    expect(api.importNotes.mock.calls[0]![1]).toMatchObject([{ title: "Beds", folderId: "f", modified: 2 }, { title: "Beds (2): Two", folderId: "f", modified: 2 }]);
+    expect(api.attachFile.mock.calls).toEqual([["v", "new1", 3, "bed.png"]]);
+  });
+
+  it("leaves out a folder and the sort of a file that were not chosen", async () => {
+    await importInto(SOURCE as never, { ...EVERYTHING, without: new Set(["Garden"]) }, "v", quiet);
+    expect(api.createFolder).not.toHaveBeenCalled();
+    expect(api.importNotes.mock.calls[0]![1]).toMatchObject([{ title: "Welcome" }]);
+    await importInto(SOURCE as never, { ...EVERYTHING, sorts: new Set() }, "v", quiet);
+    expect(api.attachFile).not.toHaveBeenCalled();
+  });
+
+  it("puts the files no note has into one note when that is chosen", async () => {
+    const result = await importInto({ ...SOURCE, notes: [surveyed(BEDS, [PICTURE]), surveyed(WELCOME)] } as never, { ...EVERYTHING, unlinked: true }, "v", quiet);
+    expect(api.importNotes.mock.calls[0]![1].at(-1)).toMatchObject({ title: TEXT.attachments, note: "", folderId: null });
+    expect(api.attachFile.mock.calls.at(-1)).toEqual(["v", "new2", 4, "unused.png"]);
+    expect(result.left).toBe(0);
+  });
+
+  it("tells what it does and how much of each is done", async () => {
+    const seen: string[] = [];
+    await importInto(SOURCE as never, EVERYTHING, "v", { ...quiet, step: ({ now, counts }) => void seen.push(`${now}: ${counts.map(({ done, total }) => `${done}/${total}`).join(" ")}`) });
+    expect(seen).toEqual(["Garden/Beds.md: 0/2", "Welcome.md: 1/2", `${TEXT.importChecks}: 0/1 0/2 0/1`, "Garden: 0/1 0/2 0/1", ": 1/1 0/2 0/1", "Beds: 1/1 0/2 0/1", "bed.png: 1/1 0/2 0/1"]);
+  });
+
+  it("counts a note whose files it did not get to as not reached", async () => {
+    let isStopped = false;
+    api.importNotes.mockImplementation(async (_: string, notes: unknown[]) => {
+      isStopped = true;
+      return notes.map((_note, index) => `new${index}`);
+    });
+    expect(await importInto(SOURCE as never, EVERYTHING, "v", { ...quiet, isStopped: () => isStopped })).toMatchObject({ notes: 2, files: 0, rest: 1 });
+    expect(api.attachFile).not.toHaveBeenCalled();
+  });
+
   it("makes the folders, then the notes in them, then attaches what their text shows", async () => {
-    const result = await importInto(SOURCE as never, "v", quiet);
+    const result = await importInto(SOURCE as never, EVERYTHING, "v", quiet);
     expect(api.createFolder.mock.calls[0]).toContain("Garden");
     expect(api.importNotes.mock.calls[0]![1]).toMatchObject([{ title: "Beds", folderId: "f", created: 1, modified: 2 }, { title: "Welcome", note: "hello", folderId: null }]);
     expect(api.attachFile.mock.calls).toEqual([["v", "new0", 3, "bed.png"]]);
@@ -57,7 +159,7 @@ describe("importInto", () => {
   });
 
   it("does not make a note again, but attaches the file it still lacks", async () => {
-    await importInto(SOURCE as never, "v", quiet);
+    await importInto(SOURCE as never, EVERYTHING, "v", quiet);
     const made = api.importNotes.mock.calls[0]![1] as { title: string; note: string }[];
     const folders = [{ id: "f", parentId: null, name: "Garden" }];
     there = [note("a", { title: made[0]!.title, text: made[0]!.note, folderId: "f" }), note("b", { title: "Welcome", text: "hello" })];
@@ -65,10 +167,36 @@ describe("importInto", () => {
     store.set({ contents: { v: { folders, notes: there } } as never });
     api.importNotes.mockClear();
     api.attachFile.mockClear();
-    const result = await importInto(SOURCE as never, "v", quiet);
+    const result = await importInto(SOURCE as never, EVERYTHING, "v", quiet);
     expect(api.importNotes).not.toHaveBeenCalled();
     expect(api.attachFile.mock.calls).toEqual([["v", "a", 3, "bed.png"]]);
     expect(result).toMatchObject({ notes: 0, same: 2 });
+  });
+
+  it("puts the notes of a folder Proton refuses, and of the folders in it, into the one above", async () => {
+    api.createFolder.mockImplementation(async (_: string, _parent: string | null, name: string) => {
+      if (name === "Beds") throw new Error("too many folders");
+      return "f";
+    });
+    const source = { ...SOURCE, notes: [surveyed(file(2, "Garden/Beds/Old/Welcome.md"))] };
+    const result = await importInto(source as never, EVERYTHING, "v", quiet);
+    expect(api.createFolder).toHaveBeenCalledTimes(2);
+    expect(api.importNotes.mock.calls[0]![1]).toMatchObject([{ title: "Welcome", folderId: "f" }]);
+    expect(store.current.contents.v!.folders.map(({ name }) => name)).toEqual(["Garden"]);
+    expect(result).toMatchObject({ notes: 1, failures: [{ name: "Garden/Beds", why: "too many folders" }] });
+  });
+
+  it("does not take an item that is not a note for the note", async () => {
+    there = [note("a", { kind: "wifi", title: "Welcome", text: "hello" })];
+    expect(await importInto({ ...SOURCE, notes: [surveyed(WELCOME)] } as never, EVERYTHING, "v", quiet)).toMatchObject({ notes: 1, same: 0 });
+  });
+
+  it("knows a note again that went into the folder above", async () => {
+    api.createFolder.mockRejectedValue(new Error("too many folders"));
+    there = [note("a", { title: "Welcome", text: "hello" })];
+    const source = { ...SOURCE, notes: [surveyed(file(2, "Garden/Welcome.md"))] };
+    expect(await importInto(source as never, EVERYTHING, "v", quiet)).toMatchObject({ notes: 0, same: 1 });
+    expect(api.importNotes).not.toHaveBeenCalled();
   });
 
   it("takes over the rest when Proton refuses one note", async () => {
@@ -76,7 +204,7 @@ describe("importInto", () => {
       if (notes.some(({ title }) => title === "Welcome")) throw new Error("refused");
       return ["new"];
     });
-    const result = await importInto(SOURCE as never, "v", quiet);
+    const result = await importInto(SOURCE as never, EVERYTHING, "v", quiet);
     expect(result.notes).toBe(1);
     expect(result.failures).toEqual([{ name: "Welcome.md", why: "refused" }]);
   });
@@ -86,19 +214,63 @@ describe("importInto", () => {
       there = [note("w", { title: notes[1]!.title, text: notes[1]!.note })];
       throw new Error("unexpected answer");
     });
-    const result = await importInto(SOURCE as never, "v", quiet);
+    const result = await importInto(SOURCE as never, EVERYTHING, "v", quiet);
     expect(api.importNotes.mock.calls.map(([, notes]) => notes.map(({ title }: Note) => title))).toEqual([["Beds", "Welcome"], ["Beds"]]);
     expect(result).toMatchObject({ notes: 2, failures: [] });
   });
 
+  it("ends with what is done when it is stopped after too many requests", async () => {
+    let isStopped = false;
+    api.importNotes.mockImplementation(async () => {
+      isStopped = true;
+      throw new Error("429 Too Many Requests");
+    });
+    expect(await importInto(SOURCE as never, EVERYTHING, "v", { ...quiet, isStopped: () => isStopped })).toMatchObject({ notes: 0, failures: [] });
+  });
+
+  it("goes on without a file whose upload broke off while Proton can be reached", async () => {
+    api.attachFile.mockRejectedValue(new api.OfflineError("offline"));
+    api.readItem.mockResolvedValue({ note: null, files: [] });
+    expect(await importInto(SOURCE as never, EVERYTHING, "v", quiet)).toMatchObject({ notes: 2, files: 0, rest: 0, failures: [{ name: "bed.png", why: TEXT.uploadBroke }] });
+  });
+
+  it("stops at a file when Proton cannot be reached either", async () => {
+    api.attachFile.mockRejectedValue(new api.OfflineError("offline"));
+    api.readItem.mockRejectedValue(new api.OfflineError("offline"));
+    await expect(importInto(SOURCE as never, EVERYTHING, "v", quiet)).rejects.toBeInstanceOf(api.OfflineError);
+  });
+
   it("stops at once when the connection is lost", async () => {
     api.importNotes.mockRejectedValue(new api.OfflineError("offline"));
-    await expect(importInto(SOURCE as never, "v", quiet)).rejects.toThrow();
+    await expect(importInto(SOURCE as never, EVERYTHING, "v", quiet)).rejects.toThrow();
     expect(api.importNotes).toHaveBeenCalledTimes(1);
   });
 });
 
+describe("a vault Proton refused for an import", () => {
+  const show = (notes: Note[]): void => store.set({ vaults: [{ shareId: "new-1", name: "Mine", local: "failed" }], contents: { "new-1": { folders: [], notes } } });
+
+  it("goes when nothing is in it", () => {
+    show([]);
+    dropRefused("new-1");
+    expect(store.current.vaults).toEqual([]);
+  });
+
+  it("stays with the notes that are only in it", () => {
+    show([note("a", { shareId: "new-1", itemId: null })]);
+    dropRefused("new-1");
+    expect(store.current.contents["new-1"]!.notes).toHaveLength(1);
+  });
+});
+
 describe("exportVault", () => {
+  it("tells how many notes it did not get to when the connection is lost", async () => {
+    store.set({ contents: { v: { folders: [], notes: [note("a", {}), note("b", {})] } } });
+    api.exportHost.open.mockResolvedValue(1);
+    api.exportHost.note.mockResolvedValueOnce(undefined).mockRejectedValue(new api.OfflineError("offline"));
+    expect(await exportVault("v", "Mine", quiet)).toMatchObject({ notes: 1, rest: 1, problem: TEXT.offline });
+  });
+
   it("leaves the secrets out and counts them", async () => {
     store.set({ contents: { v: { folders: [], notes: [note("a", { title: "Door", text: "inside", fields: [{ name: "PIN", kind: "hidden", value: "4711" }] })] } } });
     api.exportHost.open.mockResolvedValue(1);

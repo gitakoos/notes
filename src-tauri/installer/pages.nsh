@@ -387,19 +387,73 @@ Var H
   !insertmacro MUI_PAGEDECLARATION_INSTFILES
 !macroend
 
-; Into another folder than before: the copy in the old one goes, the notes and settings are not in there
+; Moves what the app keeps out of the old folder. What an earlier installation left in the new one goes aside, and a move that fails changes nothing.
+!macro MOVE_KEPT
+  ${If} ${FileExists} "$OldFolder\notes-data\*.*"
+    ${If} ${FileExists} "$INSTDIR\notes-data\*.*"
+      CreateDirectory "$INSTDIR\notes-data-earlier"
+      StrCpy $R1 1
+      ${While} ${FileExists} "$INSTDIR\notes-data-earlier\$R1\*.*"
+        IntOp $R1 $R1 + 1
+      ${EndWhile}
+      Rename "$INSTDIR\notes-data" "$INSTDIR\notes-data-earlier\$R1"
+    ${EndIf}
+    CreateDirectory "$INSTDIR"
+    ClearErrors
+    Rename "$OldFolder\notes-data" "$INSTDIR\notes-data"
+    ${If} ${Errors}
+      ; Rename does not go to another drive
+      RMDir /r "$INSTDIR\notes-data.new"
+      CreateDirectory "$INSTDIR\notes-data.new"
+      ClearErrors
+      CopyFiles /SILENT "$OldFolder\notes-data\*.*" "$INSTDIR\notes-data.new"
+      ; (asking for the errors forgets them, so what counts is whether it is there in the end)
+      ${IfNot} ${Errors}
+        Rename "$INSTDIR\notes-data.new" "$INSTDIR\notes-data"
+      ${EndIf}
+      ${IfNot} ${FileExists} "$INSTDIR\notes-data\*.*"
+        RMDir /r "$INSTDIR\notes-data.new"
+        MessageBox MB_OK|MB_ICONSTOP "$(dataNotMoved)" /SD IDOK
+        SetErrorLevel 1
+        Abort
+      ${EndIf}
+      RMDir /r "$OldFolder\notes-data"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; Into another folder than before: what the app keeps moves along, then the copy in the old one goes
 !macro NSIS_HOOK_PREINSTALL
   ${If} $OldFolder != ""
     !insertmacro CheckIfAppIsRunning "$OldFolder\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    !insertmacro MOVE_KEPT
     ExecWait '"$OldFolder\uninstall.exe" /S _?=$OldFolder'
     Delete "$OldFolder\uninstall.exe"
     RMDir "$OldFolder"
   ${EndIf}
 !macroend
 
+; Programs Windows makes no error report of: one could have a part of their memory in it
+!define NO_REPORTS "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"
+
+; What the app keeps is beside the program (storage.rs)
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "${NO_REPORTS}" "${MAINBINARYNAME}.exe"
+    DeleteRegValue HKCU "${NO_REPORTS}" "notes-pass.exe"
+    ${If} $DeleteAppDataCheckboxState = 1
+      RMDir /r "$INSTDIR\notes-data"
+      RMDir /r "$INSTDIR\notes-data-earlier"
+      RMDir "$INSTDIR"
+    ${EndIf}
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   ; The first builds had Proton's own there
   Delete "$INSTDIR\pass-cli\pass-cli.exe"
+  WriteRegDWORD HKCU "${NO_REPORTS}" "${MAINBINARYNAME}.exe" 1
+  WriteRegDWORD HKCU "${NO_REPORTS}" "notes-pass.exe" 1
   ; A silent installation does not keep it, and the uninstaller would then ask for a language
   WriteRegStr HKCU "${MANUPRODUCTKEY}" "Installer Language" $LANGUAGE
   ${If} $WantsShortcut = 1

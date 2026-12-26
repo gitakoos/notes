@@ -1,30 +1,31 @@
 import { message } from "../app-store";
+import { fieldLabel } from "../field-names";
 import { formatSize } from "../format";
 import { ICONS } from "../icons";
 import type { PickedFile } from "../pass/api";
+import { daySeconds, isoDay } from "../pass/day";
 import { renamedFile } from "../pass/files";
-import { isFreeName, type ExtraField, type FieldKind, type Note } from "../pass/model";
+import { fits, MAX_ITEM_BYTES, MAX_NAME, MAX_TEXT, weightOf } from "../pass/lengths";
+import { isFixed, isFreeName, type ExtraField, type FieldKind, type Note } from "../pass/model";
 import { parseTotp } from "../pass/totp";
+import { fieldsOf } from "../pass/waiting";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
+import { limited } from "./counter";
 import { ask } from "./dialog";
 import { button, el, icon, iconButton } from "./dom";
 import type { MenuItem } from "./popover";
 
-type NewKind = Exclude<FieldKind, "timestamp">;
-
-const KINDS: Record<NewKind, { label: string; icon: string }> = {
+const KINDS: Record<FieldKind, { label: string; icon: string }> = {
   hidden: { label: TEXT.addSecret, icon: ICONS.secret },
   totp: { label: TEXT.addTotp, icon: ICONS.totp },
   text: { label: TEXT.addText, icon: ICONS.text },
+  timestamp: { label: TEXT.addDate, icon: ICONS.today },
 };
 
-/** The longest name Proton gets from here (`check_title` in the Rust host). */
-const MAX_NAME = 500;
-
 /** What can be added to a note besides its text. */
-export const addItems = (askField: (kind: NewKind) => void, askFile: () => void): MenuItem[] => [
-  ...(Object.keys(KINDS) as NewKind[]).map((kind) => ({ ...KINDS[kind], run: () => askField(kind) })),
+export const addItems = (askField: (kind: FieldKind) => void, askFile: () => void): MenuItem[] => [
+  ...(Object.keys(KINDS) as FieldKind[]).map((kind) => ({ ...KINDS[kind], run: () => askField(kind) })),
   { label: TEXT.addFile, icon: ICONS.file, run: askFile, divider: true },
 ];
 
@@ -39,11 +40,7 @@ function plain<T extends Input>(input: T, value: string): T {
   return input;
 }
 
-function lineInput(value: string): HTMLInputElement {
-  const input = plain(el("input"), value);
-  input.maxLength = MAX_NAME;
-  return input;
-}
+const lineInput = (value: string): HTMLInputElement => plain(el("input"), value);
 
 function linesInput(value: string): HTMLTextAreaElement {
   const input = plain(el("textarea"), value);
@@ -51,11 +48,18 @@ function linesInput(value: string): HTMLTextAreaElement {
   return input;
 }
 
-const labelled = (label: string, content: HTMLElement): HTMLLabelElement => el("label", "field-label", [label, content]);
+/** What is typed under its label, which counts the characters when little room is left. */
+const labelled = (label: string, input: Input, max: number, content: HTMLElement = input): HTMLLabelElement => el("label", "field-label", [el("span", "field-head", [label, limited(input, max)]), content]);
 
-/** Where a value is typed. A hidden one is covered until the eye is pressed; one that has lines keeps them. */
-function valueInput(actions: Actions, kind: NewKind, value: string): { input: Input; node: HTMLElement } {
-  const input = kind === "text" || value.includes("\n") ? linesInput(value) : plain(el("input"), value);
+/** Where a value is typed. A hidden one is covered until the eye is pressed; one that has lines keeps them. A date is picked. */
+function valueInput(actions: Actions, kind: FieldKind, value: string, hasLines = value.includes("\n")): { input: Input; node: HTMLElement } {
+  if (kind === "timestamp") {
+    const day = plain(el("input"), "");
+    day.type = "date";
+    day.value = value ? isoDay(value) : "";
+    return { input: day, node: day };
+  }
+  const input = kind === "text" || hasLines ? linesInput(value) : plain(el("input"), value);
   if (kind === "text") return { input, node: input };
   input.classList.add("is-covered");
   input.dataset.secret = "";
@@ -80,6 +84,9 @@ function valueInput(actions: Actions, kind: NewKind, value: string): { input: In
   return { input, node: el("div", "field-covered", [input, eye]) };
 }
 
+/** What was typed, as the field has it. */
+const typed = (kind: FieldKind, input: Input): string => (kind === "timestamp" ? (daySeconds(input.value) ?? "") : input.value);
+
 interface Form {
   glyph: string;
   title: string;
@@ -92,7 +99,7 @@ interface Form {
   /** What is wrong with what was typed; empty when it can be sent. */
   check?: () => string;
   isReady: () => boolean;
-  submit: () => Promise<void>;
+  submit: () => Promise<void> | void;
   close: () => void;
 }
 
@@ -129,7 +136,7 @@ function inPlace({ glyph, title, hint, rows, send, drop, check, isReady, submit,
     save.disabled = cancel.disabled = true;
     if (remove) remove.disabled = true;
     save.textContent = TEXT.pending;
-    void submit().then(close, (error) => {
+    void Promise.resolve(submit()).then(close, (error) => {
       save.textContent = send;
       cancel.disabled = false;
       if (remove) remove.disabled = false;
@@ -149,51 +156,57 @@ export function fileForm(actions: Actions, note: Note, file: PickedFile, close: 
     glyph: ICONS.file,
     title: TEXT.addFile,
     hint: formatSize(file.size),
-    rows: [labelled(TEXT.fileName, name)],
+    rows: [labelled(TEXT.fileName, name, MAX_NAME)],
     send: TEXT.attach,
     isReady: () => name.value.trim() !== "",
-    submit: () => actions.attach(note.id, file.id, renamedFile(name.value, file.name)),
+    submit: () => actions.attach(note.id, file, renamedFile(name.value, file.name)),
     close,
   });
 }
 
+/** Why a note has no room for these fields; empty when it has. */
+const noRoom = ({ title, text }: Note, before: readonly ExtraField[], after: readonly ExtraField[]): string =>
+  fits(weightOf({ title, text, fields: after }), weightOf({ title, text, fields: before }), MAX_ITEM_BYTES) ? "" : `${TEXT.doesNotFit} ${TEXT.itemFull}`;
+
 /** The name and the value of a new field, written where it will be. */
-export function fieldForm(actions: Actions, note: Note, kind: NewKind, close: () => void): HTMLFormElement {
-  const name = lineInput(kind === "totp" && isFreeName("TOTP", note.fields) ? "TOTP" : "");
+export function fieldForm(actions: Actions, note: Note, kind: FieldKind, close: () => void): HTMLFormElement {
+  const name = lineInput(kind === "totp" && isFreeName("TOTP", fieldsOf(note)) ? "TOTP" : "");
   const { input, node } = valueInput(actions, kind, "");
   return inPlace({
     glyph: KINDS[kind].icon,
     title: KINDS[kind].label,
-    rows: [labelled(TEXT.fieldName, name), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, node)],
+    rows: [labelled(TEXT.fieldName, name, MAX_NAME), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, input, MAX_TEXT, node)],
     send: TEXT.save,
-    isReady: () => name.value.trim() !== "" && input.value.trim() !== "",
-    check: () => (!isFreeName(name.value, note.fields) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : ""),
-    submit: () => actions.changeField(note.id, null, { kind, name: name.value.trim(), value: input.value.trim() }),
+    isReady: () => name.value.trim() !== "" && typed(kind, input).trim() !== "",
+    check: () => (!isFreeName(name.value, fieldsOf(note)) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : noRoom(note, fieldsOf(note), [...fieldsOf(note), { kind, name: name.value, value: typed(kind, input) }])),
+    submit: () => actions.changeField(note.id, null, { kind, name: name.value.trim(), value: typed(kind, input).trim() }),
     close,
   });
 }
 
 /** Asks, then deletes a field; the earlier versions of the note still have it. */
 export const askDrop = (actions: Actions, note: Note, field: ExtraField, done: () => void = () => undefined): void =>
-  ask({ title: `${TEXT.trash}: ${field.name}`, text: TEXT.dropFieldAsk, action: TEXT.trash, isDanger: true, run: () => actions.changeField(note.id, field, null).then(done) });
+  ask({ title: `${TEXT.trash}: ${field.name}`, text: TEXT.dropFieldAsk, action: TEXT.trash, isDanger: true, run: async () => (actions.changeField(note.id, field, null), done()) });
 
 /** Another name or value for a field, written in its place, and its deletion. */
 export function changeForm(actions: Actions, note: Note, field: ExtraField, close: () => void): HTMLFormElement {
-  const kind = field.kind === "timestamp" ? "text" : field.kind;
-  const others = note.fields.filter((other) => other !== field);
+  const { kind } = field;
+  const isNamed = !isFixed(field);
+  const before = field.isEmpty ? "" : field.value;
+  const others = fieldsOf(note).filter((other) => other !== field);
   const name = lineInput(field.name);
-  const { input, node } = valueInput(actions, kind, field.value);
+  const { input, node } = valueInput(actions, kind, before, before.includes("\n") || field.place === "private-key");
   const isRenamed = (): boolean => name.value.trim() !== field.name;
-  const isChanged = (): boolean => input.value !== field.value;
+  const isChanged = (): boolean => typed(kind, input) !== before;
   return inPlace({
     glyph: KINDS[kind].icon,
-    title: KINDS[kind].label,
-    rows: [labelled(TEXT.fieldName, name), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, node)],
+    title: isNamed ? KINDS[kind].label : fieldLabel(field),
+    rows: [...(isNamed ? [labelled(TEXT.fieldName, name, MAX_NAME)] : []), labelled(kind === "totp" ? TEXT.totpValue : TEXT.fieldValue, input, MAX_TEXT, node)],
     send: TEXT.save,
-    drop: () => askDrop(actions, note, field, close),
-    isReady: () => name.value.trim() !== "" && input.value.trim() !== "" && (isRenamed() || isChanged()),
-    check: () => (isRenamed() && !isFreeName(name.value, others) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : ""),
-    submit: () => actions.changeField(note.id, field, { kind, name: isRenamed() ? name.value.trim() : field.name, value: input.value }),
+    drop: isNamed ? () => askDrop(actions, note, field, close) : undefined,
+    isReady: () => name.value.trim() !== "" && typed(kind, input).trim() !== "" && (isRenamed() || isChanged()),
+    check: () => (isRenamed() && !isFreeName(name.value, others) ? TEXT.badFieldName : kind === "totp" && !parseTotp(input.value) ? TEXT.badTotp : noRoom(note, fieldsOf(note), [...others, { kind, name: name.value, value: typed(kind, input) }])),
+    submit: () => actions.changeField(note.id, field, { ...field, name: isRenamed() ? name.value.trim() : field.name, value: typed(kind, input), isEmpty: undefined }),
     close,
   });
 }

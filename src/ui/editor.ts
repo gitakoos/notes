@@ -1,6 +1,7 @@
 import { history, historyKeymap, isolateHistory, indentWithTab, standardKeymap, undo, undoDepth } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
+import { fitsNote, MAX_ITEM_BYTES } from "../pass/lengths";
 import { formatAtCursor, nextLineSign, parseLines, plainText, snapToMarks, toggleFormat } from "../pass/markdown";
 import type { Range } from "../pass/search";
 import { cellAt, EMPTY_TABLE, rowBelow, type TableEdit } from "../pass/table";
@@ -10,10 +11,10 @@ import { TEXT } from "../text";
 import { callPill, pillField, placePill, type AskPill } from "./ask-pill";
 import { formatOf, type Tool } from "./formats";
 import { foundPlaces, showPlaces } from "./found";
-import { linkPicker } from "./link-picker";
 import { liveText } from "./live-text";
 import { changeTable, tableKeys } from "./table-keys";
 import { drawAgain, textWorld, type TextWorld } from "./text-world";
+import { typingMenu, type MenuSource } from "./typing-menu";
 
 /** The part of a text that differs from another, so only that is replaced and the cursor stays. */
 function difference(old: string, next: string): { from: number; to: number; insert: string } {
@@ -45,7 +46,7 @@ export interface Picked {
   text: string;
 }
 
-export interface EditorEvents {
+export interface EditorEvents extends MenuSource {
   /** The text was changed by the user, with keys or with a mark. */
   changed(): void;
   /** A double click while the text is only read. */
@@ -60,16 +61,27 @@ export interface EditorEvents {
   call(at: number): void;
   /** Pictures were pasted. */
   pasted(files: readonly File[]): void;
-  /** The titles a link can go to. */
-  titles(): readonly string[];
+  /** The bytes the text may take, beside the title and the fields. */
+  room(): number;
+  /** What was pasted is longer than the room that is left. */
+  tooLong(): void;
 }
 
 const nothing = (): void => undefined;
 /** For a text that is only shown. */
-export const SILENT: EditorEvents = { changed: nothing, edit: nothing, done: nothing, selected: nothing, unselected: nothing, call: nothing, pasted: nothing, titles: () => [] };
+export const SILENT: EditorEvents = { changed: nothing, edit: nothing, done: nothing, selected: nothing, unselected: nothing, call: nothing, pasted: nothing, room: () => MAX_ITEM_BYTES, tooLong: nothing, titles: () => [], commands: () => [], callable: () => [] };
 
 /** On a phone the line that is written stays this far over the keyboard, so the bar of the tools does not cover it. */
 const BAR_PX = 64;
+
+/** Lets nothing in that would make the text longer than a note can be. */
+const lengthLimit = (room: () => number, tooLong: () => void): Extension =>
+  EditorState.transactionFilter.of((change) => {
+    const { newDoc, startState } = change;
+    if (!change.docChanged || !change.isUserEvent("input") || fitsNote(newDoc.toString(), startState.doc.toString(), room())) return change;
+    if (change.isUserEvent("input.paste") || change.isUserEvent("input.drop")) queueMicrotask(tooLong);
+    return [];
+  });
 
 /** The text of a note: one view for reading and for writing, so nothing moves between the two. */
 export class Editor {
@@ -87,7 +99,8 @@ export class Editor {
         doc: text,
         extensions: [
           history(),
-          linkPicker(() => events.titles()),
+          lengthLimit(events.room, () => events.tooLong()),
+          typingMenu(events),
           world ? textWorld.of(world) : [],
           tableKeys,
           keymap.of([{ key: "Enter", run: continueList }, indentWithTab, ...historyKeymap, ...standardKeymap]),
@@ -119,6 +132,11 @@ export class Editor {
 
   get text(): string {
     return this.view.state.doc.toString();
+  }
+
+  /** How many characters the text has. */
+  get length(): number {
+    return this.view.state.doc.length;
   }
 
   get selected(): string {
@@ -235,6 +253,14 @@ export class Editor {
     this.view.dispatch({ changes: { from: at, insert }, selection: { anchor: at + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
   }
 
+  /** Gives the line of the cursor another sign, like that of a list or a heading. */
+  signLine(sign: string): void {
+    const line = parseLines(this.text).find(({ to }) => this.cursor <= to)!;
+    const words = this.view.state.sliceDoc(line.contentFrom, line.to);
+    this.view.focus();
+    this.view.dispatch({ changes: { from: line.from, to: line.to, insert: sign + words }, selection: { anchor: line.from + sign.length + words.length }, scrollIntoView: true, userEvent: "input.format" });
+  }
+
   /** Brings a heading of the note to the top of the window. */
   showHeading(words: string): void {
     const wanted = words.trim().toLowerCase();
@@ -284,7 +310,7 @@ export class Editor {
   }
 
   private modeExtension(on: boolean): Extension {
-    return [EditorView.editable.of(on), EditorState.readOnly.of(!on), on ? placeholder(TEXT.noteText) : []];
+    return [EditorView.editable.of(on), EditorState.readOnly.of(!on), on ? placeholder(TEXT.writeHint) : []];
   }
 
   private onKey(event: KeyboardEvent): boolean {

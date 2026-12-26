@@ -4,7 +4,9 @@ import { findParts, flowing, type Licences, type Part } from "../licences";
 import { assistantError, hasKey, isKeyTaken, listModels, setKey } from "../assistant/ask";
 import { ICONS } from "../icons";
 import { isPhone } from "../phone";
-import { applyTheme, changeAssistant, changeSettings, languageCodes, LANGUAGES, settings, type Service, type Theme } from "../settings";
+import { applyTheme, changeAssistant, changeSettings, languageCodes, LANGUAGES, LOCAL_URL, settings, type Service, type Theme } from "../settings";
+import type { ItemKind } from "../pass/model";
+import { showKinds } from "../reading";
 import type { AppState } from "../state";
 import { TEXT } from "../text";
 import { version } from "../../package.json";
@@ -12,14 +14,30 @@ import { aboutRows, accessRows } from "./about-page";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, takeWordsAsTyped } from "./dom";
 import { lockSettings } from "./lock-settings";
+import { logRows } from "./log-page";
 import { play } from "./motion";
 import type { ContextMenu, MenuItem } from "./popover";
 import { askSignOut } from "./prompts";
 import { choiceRow, group, wayRow } from "./setting-rows";
+import { storageRows } from "./storage-page";
 import { SyncPage } from "./sync-page";
 import { menuTool } from "./tool";
 
-/** Who the assistant is: nobody, Lumo with a key, or a model on this computer. */
+/** The items beside notes that can be shown, each with what it is. */
+function itemSettings(): HTMLElement {
+  const row = (kind: ItemKind, label: string, hint = ""): HTMLElement => {
+    const { kinds } = settings();
+    const node = choiceRow(label, [["off", TEXT.off], ["on", TEXT.on]], kinds.includes(kind) ? "on" : "off", (value) => {
+      const others = settings().kinds.filter((one) => one !== kind);
+      showKinds(value === "on" ? [...others, kind] : others);
+    });
+    if (hint) node.firstElementChild!.append(el("span", "setting-status", [hint]));
+    return node;
+  };
+  return group(TEXT.otherItems, [row("custom", TEXT.customItems, TEXT.customItemsHint), row("ssh-key", TEXT.sshKeys), row("wifi", TEXT.wifiNetworks), el("p", "hint", [TEXT.otherItemsHint])]);
+}
+
+/** Who the assistant is: nobody, Lumo with a key, or a model of the user's own. */
 function assistantSettings(menu: ContextMenu): HTMLElement {
   const rows = el("div", "setting-group");
   const problem = el("p", "hint is-error");
@@ -54,9 +72,15 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
       draw(assistantError(error));
     }
   };
+  /** The address as it is shown: the one of this device says nothing on a phone, where no server runs. */
+  const shownUrl = (): string => {
+    const { localUrl } = settings().assistant;
+    return isPhone && localUrl === LOCAL_URL ? "" : localUrl;
+  };
   const restart = (): void => {
     draw();
-    if (settings().assistant.service === "local" || hasKey()) void loadModels();
+    const { service } = settings().assistant;
+    if (service === "local" ? shownUrl() : hasKey()) void loadModels();
   };
   const field = (label: string, input: HTMLInputElement, tool: HTMLElement | null): HTMLElement => {
     input.setAttribute("aria-label", label);
@@ -74,7 +98,9 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
   };
   const urlRow = (): HTMLElement => {
     const input = el("input", "field-input");
-    input.value = settings().assistant.localUrl;
+    input.value = shownUrl();
+    input.type = "url";
+    input.placeholder = isPhone ? "http://192.168.1.10:11434/v1" : LOCAL_URL;
     input.addEventListener("change", () => {
       changeAssistant({ localUrl: input.value.trim(), localModel: "" });
       restart();
@@ -103,7 +129,7 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
   const services: [Service, string][] = [
     ["off", TEXT.off],
     ["lumo", "Lumo"],
-    ...(isPhone ? [] : [["local", TEXT.localModel] as [Service, string]]),
+    ["local", TEXT.localModel],
   ];
   const node = el("div", "setting-group", [
     choiceRow(TEXT.assistant, services, settings().assistant.service, (service) => {
@@ -219,7 +245,7 @@ export class SettingsPage {
   }
 
   private settingRows(): HTMLElement[] {
-    const { theme, language, onlyWithNotes, previews } = settings();
+    const { theme, language, onlyWithNotes, notePreviews } = settings();
     const themes: [Theme, string][] = [
       ["system", TEXT.themeSystem],
       ["dark", TEXT.themeDark],
@@ -236,8 +262,9 @@ export class SettingsPage {
       ]),
       group(TEXT.lists, [
         choiceRow(TEXT.vaultList, [["some", TEXT.withNotes], ["all", TEXT.all]], onlyWithNotes ? "some" : "all", (value) => changeSettings({ onlyWithNotes: value === "some" })),
-        choiceRow(TEXT.previews, [["off", TEXT.off], ["on", TEXT.on]], previews ? "on" : "off", (value) => changeSettings({ previews: value === "on" })),
+        choiceRow(TEXT.previews, [["off", TEXT.off], ["on", TEXT.on]], notePreviews ? "on" : "off", (value) => changeSettings({ notePreviews: value === "on" })),
       ]),
+      itemSettings(),
       group(null, [assistantSettings(this.menu)]),
       lockSettings(this.menu),
       group(TEXT.account, [
@@ -246,6 +273,8 @@ export class SettingsPage {
       ]),
       group(null, [
         wayRow(TEXT.access, "", () => this.enter(TEXT.access, accessRows())),
+        wayRow(TEXT.storage, "", () => this.enter(TEXT.storage, storageRows())),
+        wayRow(TEXT.log, "", () => this.enter(TEXT.log, logRows())),
         wayRow(TEXT.about, `${TEXT.app} ${version}`, () => this.enter(TEXT.about, aboutRows(() => void this.openLicences()))),
       ]),
     ];

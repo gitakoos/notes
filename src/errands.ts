@@ -4,7 +4,7 @@ import type { Vault } from "./pass/model";
 import { placeName, placeState } from "./pass/widget";
 import { readVault } from "./reading";
 import { TEXT } from "./text";
-import { nameTile } from "./ui/dom";
+import { vaultTile } from "./ui/dom";
 import type { MenuItem } from "./ui/popover";
 import { folderChoices } from "./ui/prompts";
 
@@ -68,7 +68,7 @@ export class Errands {
     if (!vaults.length) return notify("error", TEXT.noVaults);
     this.window.ask(
       TEXT.widgetVault,
-      vaults.map((vault) => ({ label: vault.name, lead: nameTile(vault.name), current: vault.shareId === errand.shareId, run: () => void this.askFolder(errand, vault).catch((error) => notify("error", message(error))) })),
+      vaults.map((vault) => ({ label: vault.name, lead: vaultTile(vault), current: vault.shareId === errand.shareId, run: () => void this.askFolder(errand, vault).catch((error) => notify("error", message(error))) })),
     );
   }
 

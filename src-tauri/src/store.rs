@@ -3,10 +3,14 @@
 //! or device cannot read it.
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
+
+/// A file that waits to be attached is encrypted in parts of this size, so a big one never stands in memory whole.
+const PART_BYTES: u64 = 4 * 1024 * 1024;
+const DAMAGED: &str = "the kept file is damaged";
 
 #[cfg(windows)]
 mod sealing {
@@ -118,6 +122,13 @@ pub fn write(file: &Path, text: &str) -> Result<(), String> {
     fs::rename(&fresh, file).map_err(|e| e.to_string())
 }
 
+/// Writes everything anew. The changes beside it belong to the earlier writing and go, with the hidden values that waited in them.
+pub fn write_whole(file: &Path, text: &str) -> Result<(), String> {
+    write(file, text)?;
+    let old = changes(file);
+    if old.exists() { fs::remove_file(old).map_err(|e| e.to_string()) } else { Ok(()) }
+}
+
 /// The text kept in a file, or `None` without one.
 pub fn read(file: &Path) -> Result<Option<String>, String> {
     if !file.exists() {
@@ -133,27 +144,104 @@ pub fn changes(file: &Path) -> PathBuf {
     file.with_extension("changes")
 }
 
-fn aside(file: &Path, n: usize) -> [PathBuf; 2] {
-    [file.with_extension(format!("unreadable-{n}")), file.with_extension(format!("unreadable-{n}-changes"))]
+/// The folder beside an account's file with the files that wait to be attached.
+pub fn files_folder(file: &Path) -> PathBuf {
+    file.with_extension("files")
 }
 
-/// Renames a file that cannot be used, and its changes, so that nothing overwrites them or earlier ones set aside.
+fn next_part(from: &mut impl Read) -> Result<Vec<u8>, String> {
+    let mut part = Vec::new();
+    from.take(PART_BYTES).read_to_end(&mut part).map_err(|e| e.to_string())?;
+    Ok(part)
+}
+
+/// Writes an encrypted copy of a file. Every part has its number and whether it is the last one in it, so parts cannot be mixed up or left out.
+pub fn seal_file(mut from: impl Read, to: &Path) -> Result<(), String> {
+    if let Some(folder) = to.parent() {
+        fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    }
+    let fresh = to.with_extension("new");
+    let mut write = || -> Result<(), String> {
+        let mut out = fs::File::create(&fresh).map_err(|e| e.to_string())?;
+        let mut part = next_part(&mut from)?;
+        for number in 0u64.. {
+            let next = next_part(&mut from)?;
+            let head = [number.to_le_bytes().as_slice(), &[u8::from(next.is_empty())]].concat();
+            let sealed = sealing::seal(&[head.as_slice(), &part].concat())?;
+            let length = u32::try_from(sealed.len()).map_err(|e| e.to_string())?;
+            out.write_all(&length.to_le_bytes()).and_then(|()| out.write_all(&sealed)).map_err(|e| e.to_string())?;
+            if next.is_empty() {
+                break;
+            }
+            part = next;
+        }
+        out.sync_all().map_err(|e| e.to_string())
+    };
+    write().and_then(|()| fs::rename(&fresh, to).map_err(|e| e.to_string())).inspect_err(|_| {
+        let _ = fs::remove_file(&fresh);
+    })
+}
+
+/// Writes out what `seal_file` encrypted.
+pub fn open_file(from: &Path, out: &mut (impl Write + ?Sized)) -> Result<(), String> {
+    let mut from = fs::File::open(from).map_err(|_| "the waiting file is gone")?;
+    for number in 0u64.. {
+        let mut length = [0; 4];
+        from.read_exact(&mut length).map_err(|_| DAMAGED)?;
+        let length = u64::from(u32::from_le_bytes(length));
+        if length > PART_BYTES * 2 {
+            return Err(DAMAGED.into());
+        }
+        let mut sealed = Vec::new();
+        (&mut from).take(length).read_to_end(&mut sealed).map_err(|e| e.to_string())?;
+        let part = sealing::open(&sealed)?;
+        let (head, data) = part.split_at_checked(9).ok_or(DAMAGED)?;
+        if head[..8] != number.to_le_bytes() {
+            return Err(DAMAGED.into());
+        }
+        out.write_all(data).map_err(|e| e.to_string())?;
+        if head[8] == 1 {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Deletes the files in a folder that are not among these.
+pub fn keep_only(folder: &Path, wanted: &[PathBuf]) -> Result<(), String> {
+    if !folder.exists() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(folder).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if !wanted.contains(&path) {
+            fs::remove_file(path).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
+fn aside(file: &Path, n: usize) -> [PathBuf; 3] {
+    ["", "-changes", "-files"].map(|part| file.with_extension(format!("unreadable-{n}{part}")))
+}
+
+/// Renames a file that cannot be used, its changes and its waiting files, so that nothing overwrites them or earlier ones set aside.
 pub fn set_aside(file: &Path) -> Result<(), String> {
     let Some(places) = (1..).map(|n| aside(file, n)).find(|places| !places.iter().any(|path| path.exists())) else {
         return Ok(());
     };
-    for (from, to) in [file.to_path_buf(), changes(file)].into_iter().zip(places).filter(|(from, _)| from.exists()) {
+    for (from, to) in [file.to_path_buf(), changes(file), files_folder(file)].into_iter().zip(places).filter(|(from, _)| from.exists()) {
         fs::rename(from, to).map_err(|e| e.to_string())?;
     }
     Ok(())
 }
 
-/// Deletes a file, its changes, the ones that were set aside, and one that a crash left half written.
+/// Deletes a file, its changes, its waiting files, the ones that were set aside, and one that a crash left half written.
 pub fn clear(file: &Path) -> Result<(), String> {
     let set_aside = (1..).map(|n| aside(file, n)).take_while(|places| places.iter().any(|path| path.exists())).flatten();
-    let all = [file.to_path_buf(), changes(file), file.with_extension("new")].into_iter().chain(set_aside);
+    let all = [file.to_path_buf(), changes(file), files_folder(file), file.with_extension("new")].into_iter().chain(set_aside);
     for path in all.filter(|path| path.exists()) {
-        fs::remove_file(path).map_err(|e| e.to_string())?;
+        if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }.map_err(|e| e.to_string())?;
     }
     Ok(())
 }
@@ -174,6 +262,17 @@ mod tests {
         write(&file, "régi").unwrap();
         write(&file, "árvíz\nkettő").unwrap();
         assert_eq!(read(&file).unwrap().as_deref(), Some("árvíz\nkettő"));
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn changes_of_an_earlier_writing_do_not_stay() {
+        let file = file("anew");
+        write_whole(&file, "one").unwrap();
+        write(&changes(&file), "secret").unwrap();
+        write_whole(&file, "two").unwrap();
+        assert_eq!(read(&changes(&file)).unwrap(), None);
+        assert_eq!(read(&file).unwrap().as_deref(), Some("two"));
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 
@@ -213,6 +312,8 @@ mod tests {
         for _ in 0..2 {
             fs::write(&file, b"old").unwrap();
             fs::write(changes(&file), b"old").unwrap();
+            fs::create_dir_all(files_folder(&file)).unwrap();
+            fs::write(files_folder(&file).join("a.bin"), b"old").unwrap();
             set_aside(&file).unwrap();
         }
         write(&file, "new").unwrap();
@@ -221,6 +322,63 @@ mod tests {
         clear(&file).unwrap();
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 0);
         fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    /// A file with these bytes, encrypted: its folder, and where the encrypted one is.
+    fn sealed(name: &str, bytes: &[u8]) -> (PathBuf, PathBuf) {
+        let sealed = file(name).with_file_name("sealed.bin");
+        seal_file(bytes, &sealed).unwrap();
+        (sealed.parent().unwrap().to_path_buf(), sealed)
+    }
+
+    #[test]
+    fn a_waiting_file_longer_than_a_part_comes_back_whole() {
+        let bytes: Vec<u8> = (0..PART_BYTES + 5).map(|at| (at % 251) as u8).collect();
+        let (folder, sealed) = sealed("parts", &bytes);
+        let mut out = Vec::new();
+        open_file(&sealed, &mut out).unwrap();
+        assert!(out == bytes);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_waiting_file_as_long_as_a_part_comes_back_whole() {
+        let bytes = vec![7; PART_BYTES as usize];
+        let (folder, sealed) = sealed("one-part", &bytes);
+        let mut out = Vec::new();
+        open_file(&sealed, &mut out).unwrap();
+        assert!(out == bytes);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_waiting_file_is_not_readable_and_leaves_no_half() {
+        let (folder, sealed) = sealed("unreadable", b"very secret words");
+        assert!(!fs::read(&sealed).unwrap().windows(6).any(|part| part == b"secret"));
+        assert!(!sealed.with_extension("new").exists());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_waiting_file_without_its_last_part_is_an_error() {
+        let (folder, sealed) = sealed("cut", &vec![7; PART_BYTES as usize + 5]);
+        let bytes = fs::read(&sealed).unwrap();
+        let first = 4 + u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
+        fs::write(&sealed, &bytes[..first]).unwrap();
+        assert_eq!(open_file(&sealed, &mut Vec::new()), Err(DAMAGED.into()));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn only_the_wanted_waiting_files_stay() {
+        let folder = files_folder(&file("wanted"));
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["a.bin", "b.bin", "c.new"] {
+            fs::write(folder.join(name), b"x").unwrap();
+        }
+        keep_only(&folder, &[folder.join("b.bin")]).unwrap();
+        assert_eq!(fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().file_name()).collect::<Vec<_>>(), ["b.bin"]);
+        fs::remove_dir_all(folder.parent().unwrap()).unwrap();
     }
 
     #[test]

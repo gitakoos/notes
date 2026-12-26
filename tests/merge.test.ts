@@ -6,10 +6,35 @@ const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: i
 const none = new Set<string>();
 const untouched = new Map<string, number>();
 
+describe("the items of a kind that was not asked for", () => {
+  const isLeftOut = ({ kind }: Note): boolean => kind === "wifi";
+
+  it("go, unless something of them is not in Proton yet", () => {
+    const saved = note("a", { kind: "wifi" });
+    const written = note("b", { kind: "wifi", local: "dirty" });
+    expect(mergeNotes([], [saved, written], 100, untouched, none, isLeftOut)).toEqual([written]);
+  });
+
+  it("stay while a move or a deletion of something in them waits", () => {
+    const moving = note("a", { kind: "wifi", moving: true });
+    const without = note("b", { kind: "wifi", waiting: [{ id: "c", kind: "field", from: { name: "Pin", kind: "hidden", value: "" }, to: null }] });
+    expect(mergeNotes([], [moving, without], 100, untouched, none, isLeftOut)).toEqual([moving, without]);
+  });
+
+  it("do not become new ones as if they were gone from Proton", () => {
+    expect(mergeNotes([], [note("a", { local: "dirty" })], 100, untouched, none, isLeftOut)[0]?.itemId).toBeNull();
+    expect(mergeNotes([], [note("a", { local: "dirty", kind: "wifi" })], 100, untouched, none, isLeftOut)[0]?.itemId).toBe("a");
+  });
+});
+
 describe("findSaved", () => {
   it("finds the new note with the same title and text", () => {
     const saved = note("b", { text: "x\n" });
     expect(findSaved([note("a"), saved], { title: "t", text: "x" }, ["a"])).toBe(saved);
+  });
+
+  it("does not take an item of another kind", () => {
+    expect(findSaved([note("b", { kind: "custom" })], { title: "t", text: "x" }, ["a"])).toBeUndefined();
   });
 
   it("does not take a note that was there before", () => {
@@ -99,6 +124,25 @@ describe("mergeNotes", () => {
     expect(mergeNotes([fresh], [note("a", { text: "mine", local: "dirty" })], 100, untouched)).toEqual([note("a", { text: "mine", local: "dirty", fields, hasFiles: true, folderId: "f" })]);
   });
 
+  it("keeps the field that waits here, in a note that is saved too", () => {
+    const waiting = [{ id: "c", kind: "field" as const, from: null, to: { name: "k", kind: "hidden" as const, value: "v" } }];
+    expect(mergeNotes([note("a", { text: "theirs" })], [note("a", { waiting })], 100, untouched)).toEqual([note("a", { text: "theirs", waiting })]);
+  });
+
+  it("does not undo a field saved after the reading started", () => {
+    const fields = [{ name: "k", kind: "hidden" as const, value: "v" }];
+    const here = [note("a", { fields, partsAt: 150 })];
+    expect(mergeNotes([note("a")], here, 100, untouched)).toBe(here);
+    expect(mergeNotes([note("a")], here, 200, untouched)[0]?.fields).toEqual([]);
+  });
+
+  it("makes a new note of one gone from Proton when a file waits in it, not when one is only to be deleted", () => {
+    const attach = { id: "c", kind: "attach" as const, name: "a.png", size: 1 };
+    const detach = { id: "c", kind: "detach" as const, file: { id: "f", name: "a.png", mime: "", size: 1 } };
+    expect(mergeNotes([], [note("a", { waiting: [attach] })], 100, untouched)).toEqual([note("a", { itemId: null, local: "dirty", waiting: [attach] })]);
+    expect(mergeNotes([], [note("a", { waiting: [detach] })], 100, untouched)).toEqual([]);
+  });
+
   it("shows a trashed note that was put back somewhere else", () => {
     expect(mergeNotes([note("a")], [], 100, new Map([["a", 50]])).map((n) => n.id)).toEqual(["a"]);
   });
@@ -146,6 +190,10 @@ describe("mergeFolders", () => {
 });
 
 describe("mergeVaults", () => {
+  it("takes a new icon and colour of a vault it has already", () => {
+    expect(mergeVaults([{ name: "A", shareId: "a", icon: 2, color: 5 }], [{ name: "A", shareId: "a" }], 100)).toEqual([{ name: "A", shareId: "a", icon: 2, color: 5 }]);
+  });
+
   it("keeps a vault that is only here", () => {
     expect(mergeVaults([{ name: "B", shareId: "b" }], [{ name: "A", shareId: "new", local: "failed" }], 100).map((v) => v.shareId)).toEqual(["new", "b"]);
   });

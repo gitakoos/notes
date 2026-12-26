@@ -9,6 +9,9 @@ export function formatTime(ms: number): string {
   return new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit" });
 }
 
+/** A number as "25,000". */
+export const formatNumber = (value: number): string => value.toLocaleString(LOCALE);
+
 /** A size in bytes as "2,3 MB", "184 KB" or "812 B". */
 export function formatSize(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;
@@ -43,6 +46,21 @@ export function readDate(value: string): Date | null {
 export function formatDate(value: string): string {
   const date = readDate(value);
   return date ? dateFormat.format(date) : "";
+}
+
+const utcDayFormat = new Intl.DateTimeFormat(LOCALE, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** The day of a date field, which has its seconds at midnight in UTC. */
+export function formatDay(seconds: string): string {
+  const date = new Date(Number(seconds) * 1000);
+  return Number.isNaN(date.getTime()) ? seconds : utcDayFormat.format(date);
+}
+
+/** A length of time in whole hours or days, such as "7 days". */
+export function formatDuration(seconds: number): string {
+  const hours = seconds / 3_600;
+  const [value, unit] = hours < 24 ? [hours, "hour"] : [hours / 24, "day"];
+  return new Intl.NumberFormat(LOCALE, { style: "unit", unit, unitDisplay: "long" }).format(value);
 }
 
 const inYearOf = (date: Date, now: Date): string => (date.getFullYear() === now.getFullYear() ? dayFormat : dateFormat).format(date);

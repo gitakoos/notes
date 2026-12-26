@@ -1,26 +1,23 @@
 import { ICONS } from "../icons";
-import { counted, formatShortDate } from "../format";
+import { counted } from "../format";
 import { last } from "../last";
-import type { Note, Vault } from "../pass/model";
+import type { Vault } from "../pass/model";
 import { isPhone } from "../phone";
 import { changeSettings, settings } from "../settings";
-import { lastNotes, placeOf, type AppState } from "../state";
+import type { AppState } from "../state";
 import { TEXT } from "../text";
-import { findVaults, noteCount, readingProgress, sortVaults, vaultsWithNotes } from "../vaults";
+import { findVaults, noteCount, readingProgress, shownVaults, sortVaults, vaultsWithNotes } from "../vaults";
 import type { Actions } from "./actions";
-import { button, el, icon, iconButton, nameTile, rowGroup, takeWordsAsTyped } from "./dom";
+import { button, el, icon, iconButton, nameTile, takeWordsAsTyped, vaultTile } from "./dom";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
 import { vaultItems } from "./prompts";
-import { withTools } from "./row-tools";
+import { isInField, withTools } from "./row-tools";
 import { vaultSortItem, vaultSortTool } from "./sorting";
 import { menuTool } from "./tool";
 
-/** How many notes the first page of a phone has to go on with. */
-const LAST_NOTES = 4;
-
-/** Choosing the vault to write in: a search, the order, only the ones with notes or all of them, and a new one. On a phone it is the first page: the last notes stand over the vaults, the bar at the bottom has the search, and a menu the rest. */
+/** Choosing the vault to write in: a search, the order, only the ones with notes or all of them, and a new one. On a phone a menu has all of that but the search. */
 export class VaultPage {
   readonly node: HTMLElement;
   private readonly search = el("input", "search-input");
@@ -29,9 +26,7 @@ export class VaultPage {
   /** How far the first reading of the notes is. */
   private readonly progress = el("div", "progress");
   private readonly list = el("div", isPhone ? "vault-list group-rows" : "vault-list");
-  private readonly recent = el("div");
-  /** The last notes were shown already; a later reading of a new vault does not take them away. */
-  private hasShownRecent = false;
+  private readonly bringIn = button("pill", [], () => this.actions.importNotes());
   private state: AppState | null = null;
 
   constructor(
@@ -52,14 +47,22 @@ export class VaultPage {
     });
     const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, this.menuItems()));
     const tools = el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]);
+    this.list.addEventListener("contextmenu", (event) => {
+      if (event.defaultPrevented || isPhone || isInField(event)) return;
+      event.preventDefault();
+      menu.show(event.clientX, event.clientY, [
+        { label: TEXT.newVault, icon: ICONS.add, run: () => this.create() },
+        { label: TEXT.importNotes, icon: ICONS.importNotes, run: () => this.actions.importNotes() },
+        { label: TEXT.refresh, icon: ICONS.refresh, keys: "F5", run: () => this.actions.reload(), divider: true },
+      ]);
+    });
     this.node = el("div", "picker", [
       el("div", "picker-head", [
-        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [isPhone ? TEXT.notes : TEXT.vaults]), this.count]), ...(isPhone ? [more] : [button("pill", [icon(ICONS.importNotes), TEXT.importNotes], () => this.actions.importNotes()), button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())])]),
+        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), ...(isPhone ? [more] : [this.bringIn, button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())])]),
         !isPhone && tools,
         this.progress,
       ]),
-      isPhone && this.recent,
-      isPhone ? el("section", "group", [el("h2", "group-name", [TEXT.vaults]), this.list]) : this.list,
+      this.list,
     ]);
   }
 
@@ -79,6 +82,8 @@ export class VaultPage {
 
   render(state: AppState): void {
     this.state = state;
+    const { transfer } = state;
+    this.bringIn.replaceChildren(icon(ICONS.importNotes), !transfer ? TEXT.importNotes : transfer.isOver ? transfer.title : `${transfer.title} ${Math.floor(transfer.part * 100)}%`);
     this.draw();
   }
 
@@ -110,31 +115,16 @@ export class VaultPage {
     const query = this.search.value.trim();
     const some = vaultsWithNotes(state);
     const isFiltered = settings().onlyWithNotes && some.length > 0;
-    const vaults = query ? findVaults(state.vaults, query) : isFiltered ? some : state.vaults;
+    const { recentVaults } = last();
+    const vaults = query ? sortVaults(state, findVaults(state.vaults, query), settings().vaultSort, recentVaults) : shownVaults(state, settings(), recentVaults);
     const total = state.vaults.length;
     const progress = readingProgress(state);
     this.showProgress(progress ? progress.done / progress.total : null);
     this.count.hidden = isPhone && !progress;
     this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? "" : `${vaults.length} / `}${counted(total, TEXT.oneVault, TEXT.vaultsCounted)}`;
     this.filter.replaceChildren(menuTool(this.menu, TEXT.filter, ICONS.filter, () => this.filterItems(some.length, total), isFiltered && some.length < total ? TEXT.withNotes : ""));
-    if (isPhone) this.drawRecent(state, progress !== null);
-    const { vaultSort } = settings();
-    const rows = sortVaults(state, vaults, vaultSort, last().recentVaults).map((vault) => this.row(vault, state));
+    const rows = vaults.map((vault) => this.row(vault, state));
     this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [total ? TEXT.noMatch : TEXT.noVaults])]));
-  }
-
-  /** The notes to go on with; while the first reading is on, rows without words keep their place. */
-  private drawRecent(state: AppState, isFirstReading: boolean): void {
-    const isWaiting = isFirstReading && !this.hasShownRecent;
-    const rows = isWaiting ? Array.from({ length: LAST_NOTES }, () => el("div", "place-row is-two", [el("span", "skeleton skel-line")])) : lastNotes(state, LAST_NOTES).map((note) => this.noteRow(note, state));
-    this.hasShownRecent ||= !isWaiting && rows.length > 0;
-    this.recent.replaceChildren(...(rows.length ? [rowGroup(TEXT.recent, rows)] : []));
-  }
-
-  private noteRow(note: Note, state: AppState): HTMLElement {
-    const words = el("span", "row-two", [el("span", "row-title", [note.title || TEXT.untitled]), el("span", "row-place", [placeOf(state, note)])]);
-    const open = button("place-open", [icon(ICONS.note), words, savingDot(note.local), el("span", "row-meta", [formatShortDate(note.modified)])], () => this.actions.openNote(note.id));
-    return el("div", "place-row is-two", [open]);
   }
 
   /** The line starts from nothing at each reading, and fades out full. */
@@ -157,11 +147,12 @@ export class VaultPage {
 
   private row(vault: Vault, state: AppState): HTMLElement {
     const count = noteCount(state, vault.shareId);
-    const open = button("place-open", [nameTile(vault.name), el("span", "row-title", [vault.name]), savingDot(vault.local), state.indexing.has(vault.shareId) && count === null ? el("span", "row-meta skeleton skel-count") : el("span", "row-meta", [String(count ?? "")])], () => this.actions.openVault(vault.shareId));
+    const open = button("place-open", [vaultTile(vault), el("span", "row-title", [vault.name]), savingDot(state.changing.has(vault.shareId) ? "pending" : vault.local), state.indexing.has(vault.shareId) && count === null ? el("span", "row-meta skeleton skel-count") : el("span", "row-meta", [String(count ?? "")])], () => this.actions.openVault(vault.shareId));
     open.dataset.open = "";
     const row = el("div", "place-row", [open]);
-    if (vault.local !== "failed") return row;
-    const rename = (): void => renameRow(row, vault.name, TEXT.vaultName, (name) => this.actions.renameVault(vault.shareId, name), this.redraw);
-    return withTools(row, this.menu, [{ label: TEXT.retry, icon: ICONS.refresh, run: () => this.actions.retryPlace(vault.shareId) }], () => vaultItems(this.actions, vault, count ?? 0, rename));
+    row.dataset.id = row.dataset.vault = vault.shareId;
+    const rename = (): void => renameRow(row, vault.name, TEXT.vaultName, (name) => this.actions.changeVault(vault.shareId, { name }), this.redraw);
+    const retry = { label: TEXT.retry, icon: ICONS.refresh, run: () => this.actions.retryPlace(vault.shareId) };
+    return withTools(row, this.menu, vault.local === "failed" ? [retry] : [], () => vaultItems(this.actions, vault, count ?? 0, this.menu, rename));
   }
 }

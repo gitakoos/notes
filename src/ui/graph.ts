@@ -1,7 +1,7 @@
 import { ICONS } from "../icons";
 import { Layout, type Dot } from "../pass/graph";
 import { NoteIndex } from "../pass/links";
-import type { Note } from "../pass/model";
+import type { VaultContent } from "../pass/model";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { openDialog } from "./dialog";
@@ -37,11 +37,11 @@ class GraphView {
   private isFitted = true;
 
   constructor(
-    notes: readonly Note[],
+    { notes, folders }: VaultContent,
     private readonly hereId: string | null,
     private readonly open: (id: string) => void,
   ) {
-    const index = new NoteIndex(notes);
+    const index = new NoteIndex(notes, folders);
     this.layout = new Layout(notes.filter((note) => note.local !== "draft").map(({ id, title }) => ({ id, title: title || TEXT.untitled })), index.pairs());
     for (const [a, b] of this.layout.lines) {
       this.neighboursOf(a).add(b);
@@ -223,8 +223,8 @@ class GraphView {
 }
 
 /** Shows the notes of a vault and the links between them over the window. */
-export function openGraph(vault: string, notes: readonly Note[], hereId: string | null, open: (id: string) => void): void {
-  const view = new GraphView(notes, hereId, (id) => {
+export function openGraph(vault: string, content: VaultContent, hereId: string | null, open: (id: string) => void): void {
+  const view = new GraphView(content, hereId, (id) => {
     dialog.close();
     open(id);
   });

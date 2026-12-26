@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder, Note } from "../src/pass/model";
-import { canMoveFolder, childFolders, countNotes, folderPath, notesIn } from "../src/pass/tree";
+import { canMoveFolder, childFolders, countNotes, folderPath, notesIn, notesUnder } from "../src/pass/tree";
 
 const folders: Folder[] = [
   { id: "linux", name: "Linux", parentId: null },
@@ -72,5 +72,24 @@ describe("canMoveFolder", () => {
 describe("countNotes", () => {
   it("counts the notes of the subfolders too", () => {
     expect(countNotes(notes, folders, "linux")).toBe(2);
+  });
+});
+
+describe("notesUnder", () => {
+  it("has the notes of a folder and its subfolders", () => {
+    expect(notesUnder(notes, folders, "linux").map((n) => n.id)).toEqual(["a", "b"]);
+    expect(notesUnder(notes, folders, "systemd").map((n) => n.id)).toEqual(["b"]);
+  });
+
+  it("has every note without a folder, also one whose folder is gone", () => {
+    expect(notesUnder(notes, folders, null).map((n) => n.id)).toEqual(["top", "a", "b", "orphan"]);
+  });
+
+  it("ends when folders point at each other", () => {
+    const loop: Folder[] = [
+      { id: "a", name: "A", parentId: "b" },
+      { id: "b", name: "B", parentId: "a" },
+    ];
+    expect(notesUnder([note("n", "a")], loop, "b").map((n) => n.id)).toEqual(["n"]);
   });
 });

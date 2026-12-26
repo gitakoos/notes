@@ -19,10 +19,12 @@ export interface AppState {
   phase: Phase;
   account: Account | null;
   vaults: Vault[];
-  /** Where the window is: the vault, the folder in it, the note. All null: choosing a vault. */
+  /** Where the window is: the vault, the folder in it, the note. All null: choosing a vault. On a computer the folder is the one listed beside the note, null for all notes of the vault. */
   vaultId: string | null;
   folderId: string | null;
   noteId: string | null;
+  /** On a phone: the page with all vaults is open, not the first page. */
+  showsVaults: boolean;
   /** Whether the open note is written or only read. */
   editing: boolean;
   /** The notes and folders of every vault read so far. */
@@ -33,7 +35,7 @@ export interface AppState {
   uploads: readonly Upload[];
   /** When each vault was last read, by the computer's clock. */
   readAt: Readonly<Record<string, number>>;
-  /** The notes selected in the sidebar to move or trash together. */
+  /** The notes selected in the list to move or trash together. */
   selected: ReadonlySet<string>;
   /** The vaults made since the app started: they are listed although they have no notes yet. */
   madeHere: ReadonlySet<string>;
@@ -53,6 +55,8 @@ export interface AppState {
   offline: boolean;
   /** Why the encrypted copy on this computer cannot be written, if it cannot. */
   keepError: string;
+  /** An import or an export that runs, or that ended and was not looked at. */
+  transfer: { title: string; part: number; isOver: boolean } | null;
   /** The lock stands over everything. */
   locked: boolean;
   toast: Toast | null;
@@ -66,6 +70,7 @@ export const INITIAL_STATE: AppState = {
   vaultId: null,
   folderId: null,
   noteId: null,
+  showsVaults: false,
   editing: false,
   contents: {},
   recent: [],
@@ -82,6 +87,7 @@ export const INITIAL_STATE: AppState = {
   refreshedAt: null,
   offline: false,
   keepError: "",
+  transfer: null,
   locked: false,
   toast: null,
   error: "",
@@ -109,6 +115,12 @@ export const openNote = (state: AppState): Note | undefined => openContent(state
 /** The folders from the top of the vault to the open one. */
 export const openPath = (state: AppState): Folder[] => folderPath(openContent(state).folders, state.folderId);
 
+/** The folder listed beside a note on a computer: the open one when the note is in it, otherwise the note's own. */
+export function folderBeside({ vaultId, folderId, contents }: Pick<AppState, "vaultId" | "folderId" | "contents">, shareId: string, noteFolder: string | null): string | null {
+  const isListed = folderId === null || folderPath(contents[shareId]?.folders ?? [], noteFolder).some(({ id }) => id === folderId);
+  return vaultId === shareId && isListed ? folderId : noteFolder;
+}
+
 /** A note is only written once its vault is read: before that today's note could be made twice. */
 export const isRead = (state: AppState): boolean => state.contents[state.vaultId ?? ""] !== undefined;
 
@@ -134,11 +146,17 @@ export const findNote = (state: AppState, id: string): Note | undefined => allNo
 /** The notes Proton does not have as they are here. */
 export const unsavedNotes = (state: AppState): Note[] => allNotes(state).filter((note) => note.local && note.local !== "draft");
 
+/** The notes with fields or files Proton does not have as they are here. */
+export const waitingNotes = (state: AppState): Note[] => allNotes(state).filter((note) => note.waiting);
+
+/** The notes that are in some way not in Proton as they are here. */
+export const notSentNotes = (state: AppState): Note[] => [...new Set([...unsavedNotes(state), ...movingNotes(state), ...waitingNotes(state)])];
+
 /** Whether a note is in a vault that is gone from Proton, or not shared with this account any more: it stays only while it is not saved. */
 export const isHomeless = ({ phase, vaults }: AppState, { shareId }: Note): boolean => phase === "ready" && !vaults.some((vault) => vault.shareId === shareId);
 
 /** The notes not in Proton as they are here, and with nowhere to go. */
-export const homelessNotes = (state: AppState): Note[] => [...new Set([...unsavedNotes(state), ...movingNotes(state)])].filter((note) => isHomeless(state, note));
+export const homelessNotes = (state: AppState): Note[] => notSentNotes(state).filter((note) => isHomeless(state, note));
 
 /** The notes whose new folder Proton does not know yet; one still to be made goes into its folder at once. */
 export const movingNotes = (state: AppState): Note[] => allNotes(state).filter((note) => note.moving && note.itemId);
@@ -152,7 +170,7 @@ export const localPlaces = (state: AppState): { vaults: Vault[]; folders: Folder
 /** How many notes, folders and vaults Proton does not have as they are here. */
 export const countUnsaved = (state: AppState): number => {
   const { vaults, folders } = localPlaces(state);
-  return new Set([...unsavedNotes(state), ...movingNotes(state)]).size + vaults.length + folders.length + state.changing.size;
+  return notSentNotes(state).length + vaults.length + folders.length + state.changing.size;
 };
 
 /** The selected notes that are still in the open vault, in its order. */

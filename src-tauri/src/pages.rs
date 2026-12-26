@@ -15,11 +15,17 @@ impl WebPage {
     pub fn address(self) -> &'static str {
         match self {
             WebPage::Author => "https://akoos.eu",
-            WebPage::Site => "https://notes.akoos.eu",
+            WebPage::Site => "https://www.notesforproton.eu",
             WebPage::Source => "https://github.com/gitakoos/notes",
             WebPage::Releases => "https://github.com/gitakoos/notes/releases/latest",
         }
     }
+}
+
+/// Shows a folder of the app in Windows' file manager.
+#[cfg(windows)]
+pub fn open_folder(folder: &std::path::Path) -> Result<(), String> {
+    show(folder.to_str().ok_or("invalid path")?)
 }
 
 pub fn open(page: WebPage) -> Result<(), String> {

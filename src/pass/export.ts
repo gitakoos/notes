@@ -2,6 +2,8 @@ import { fileIn } from "./files";
 import { linkName, linksIn, NoteIndex } from "./links";
 import type { Attachment, Folder, Note, VaultContent } from "./model";
 import { folderPath } from "./tree";
+import { isoDay } from "./day";
+import { fieldsOf } from "./waiting";
 
 const MAX_STEM = 100;
 const DEVICE = /^(con|prn|aux|nul|com.|lpt.)(\.|$)/i;
@@ -49,6 +51,9 @@ export function layOut({ notes, folders }: VaultContent): NoteFile[] {
     });
 }
 
+/** Names that a system without a difference of case takes for one. */
+const sameKey = (name: string): string => name.normalize("NFC").toLowerCase();
+
 /** The text of a note as a file: its links go to the names of the files, and its plain fields stand under it. */
 export function fileText(note: Note, index: NoteIndex, names: ReadonlyMap<string, readonly string[]>, files: readonly (Attachment & { stored: string })[]): string {
   let out = note.text;
@@ -59,18 +64,21 @@ export function fileText(note: Note, index: NoteIndex, names: ReadonlyMap<string
       if (stored && stored !== target) out = out.slice(0, from) + inPlace(`![[${stored}${words === target ? "" : `|${words}`}]]`) + out.slice(to);
       continue;
     }
-    const linked = index.find(target!, note.folderId);
-    const stem = linked && names.get(linked.id)?.at(-1)?.replace(/\.md$/, "");
-    if (!linked || !stem || linkName(linked.title) === stem) continue;
-    const heading = target!.slice(linkName(linked.title).length).startsWith("#") ? target!.slice(target!.indexOf("#", linkName(linked.title).length)) : "";
-    out = out.slice(0, from) + inPlace(`[[${stem}${heading}|${words}]]`) + out.slice(to);
+    const linked = index.look(target!, note.folderId);
+    const place = linked && names.get(linked.note.id)?.join("/").replace(/\.md$/, "");
+    if (!linked || !place) continue;
+    const stem = place.split("/").at(-1)!;
+    const isShared = [...names.values()].filter((other) => sameKey(other.at(-1)!) === sameKey(`${stem}.md`)).length > 1;
+    if (!isShared && linkName(linked.note.title) === stem) continue;
+    const name = `${isShared ? (place.includes("/") ? place : `/${place}`) : stem}${linked.heading}`;
+    out = out.slice(0, from) + inPlace(`[[${name}${words === name ? "" : `|${words}`}]]`) + out.slice(to);
   }
   const unseen = files.filter(({ name }) => !linksIn(note.text).some(({ kind, target }) => kind === "image" && fileIn(files, target!)?.name === name));
-  const fields = note.fields.filter(({ kind }) => kind === "text" || kind === "timestamp").map(({ name, value }) => `**${name}:** ${value}`);
+  const fields = fieldsOf(note).filter(({ kind, isEmpty }) => !isEmpty && (kind === "text" || kind === "timestamp")).map(({ name, kind, value }) => `**${name}:** ${kind === "timestamp" ? isoDay(value) : value}`);
   const front = /^```yaml\n([\s\S]*?)\n```(?:\n|$)/.exec(out);
   const body = front ? `---\n${front[1]}\n---\n${out.slice(front[0].length)}` : out;
   return `${[body.trimEnd(), fields.join("\n"), unseen.map(({ stored }) => `![[${stored}]]`).join("\n")].filter(Boolean).join("\n\n")}\n`;
 }
 
 /** How many secrets and one-time code keys stay out of the files. */
-export const countSecrets = (notes: readonly Note[]): number => notes.flatMap(({ fields }) => fields).filter(({ kind }) => kind === "hidden" || kind === "totp").length;
+export const countSecrets = (notes: readonly Note[]): number => notes.flatMap(fieldsOf).filter(({ kind, isEmpty }) => !isEmpty && (kind === "hidden" || kind === "totp")).length;

@@ -31,7 +31,7 @@ export const aboutRows = (openLicences: () => void): HTMLElement[] => [
   group(null, [updateRow()]),
   group(null, [
     linkRow(TEXT.author, "Akoos", "author"),
-    linkRow(TEXT.website, "notes.akoos.eu", "site"),
+    linkRow(TEXT.website, "notesforproton.eu", "site"),
     linkRow(TEXT.source, "github.com/gitakoos/notes", "source"),
     wayRow(TEXT.licences, "GPL-3.0", openLicences),
   ]),

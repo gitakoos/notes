@@ -3,10 +3,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
-use std::path::Path;
 #[cfg(not(target_os = "android"))]
 use std::path::PathBuf;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[cfg(target_os = "android")]
 use std::sync::{Mutex, PoisonError};
@@ -26,12 +25,13 @@ const MAX_FIELD_BYTES: usize = 100_000;
 /// How many notes one import may make (`MAX_IMPORTED_NOTES` in the CLI).
 const MAX_IMPORTED_NOTES: usize = 100;
 const MAX_ID_CHARS: usize = 200;
+const MAX_NEW_FIELDS: usize = 200;
 const POLL: Duration = Duration::from_millis(15);
 
 /// The CLI asks for no newer version and sends no usage events. Its warnings tell what it left out of a list.
 const SETTINGS: [(&str, &str); 3] = [("PROTON_PASS_NO_UPDATE_CHECK", "1"), ("PROTON_PASS_DISABLE_TELEMETRY", "1"), ("PASS_LOG_LEVEL", "warn")];
-/// What the user may have set for scripts: a sign-in with a token instead of the browser, another place for the key of the session, and the log of every request.
-const NOT_FOR_THE_APP: [&str; 4] = ["PROTON_PASS_PERSONAL_ACCESS_TOKEN", "PROTON_PASS_KEY_PROVIDER", "PROTON_PASS_ENCRYPTION_KEY", "MUON_LOG_LEVEL"];
+/// What the user may have set for scripts: a sign-in with a token instead of the browser, another server, another place for the key of the session, and the log of every request.
+const NOT_FOR_THE_APP: [&str; 5] = ["PROTON_PASS_PERSONAL_ACCESS_TOKEN", "PROTON_PASS_ENVIRONMENT", "PROTON_PASS_KEY_PROVIDER", "PROTON_PASS_ENCRYPTION_KEY", "MUON_LOG_LEVEL"];
 
 fn prepare(command: &mut Command) {
     command.envs(SETTINGS);
@@ -63,8 +63,7 @@ fn cli_path() -> Result<PathBuf, String> {
 /// A session of its own, so signing out here leaves the user's own `pass-cli` signed in. The CLI keeps the key of it in Windows' credential store.
 #[cfg(windows)]
 fn cli_settings() -> Result<Vec<(&'static str, String)>, String> {
-    let local = std::env::var_os("LOCALAPPDATA").ok_or("no local folder")?;
-    let session = Path::new(&local).join("eu.akoos.notes").join("session");
+    let session = crate::storage::own_folder()?.join("session");
     std::fs::create_dir_all(&session).map_err(|e| e.to_string())?;
     Ok(vec![("PROTON_PASS_SESSION_DIR", session.to_str().ok_or("invalid path")?.to_string())])
 }
@@ -85,6 +84,11 @@ fn program() -> Result<Command, String> {
     prepare(&mut command);
     command.envs(cli_settings()?);
     Ok(command)
+}
+
+/// Where the CLI keeps the session of the app.
+pub fn session_folder() -> Option<std::path::PathBuf> {
+    cli_settings().ok()?.into_iter().find(|(name, _)| *name == "PROTON_PASS_SESSION_DIR").map(|(_, folder)| folder.into())
 }
 
 /// Deletes what is left of the session after a sign-out: on Windows the CLI cannot delete the database it has open itself.
@@ -108,12 +112,8 @@ pub fn quiet(command: &mut Command) {
 pub fn quiet(_command: &mut Command) {}
 
 /// Reads all of a pipe beside the program, so a long output cannot block it.
-fn read_all(mut pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
-    thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let _ = pipe.read_to_end(&mut bytes);
-        bytes
-    })
+fn read_all(pipe: impl Read + Send + 'static) -> JoinHandle<Vec<u8>> {
+    thread::spawn(move || read_bytes(pipe))
 }
 
 static SIGN_IN_GIVEN_UP: AtomicBool = AtomicBool::new(false);
@@ -185,25 +185,101 @@ fn wait(child: &mut Child, limit: Duration, given_up: impl Fn() -> bool) -> Resu
 
 /// Runs the CLI; one that does not end within the limit is stopped and counts as timed out.
 pub fn run(args: Vec<String>, stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
+    let started = Instant::now();
+    let result = run_quietly(&args, stdin, limit);
+    crate::log::called(&args, started, &result);
+    result
+}
+
+/// What goes to the standard input of the CLI, written beside it so that one that hangs still meets its limit.
+pub type Feed = Box<dyn FnOnce(&mut dyn Write) -> Result<(), String> + Send>;
+
+/// Runs the CLI with a file on its standard input, which is never on the disk as it is.
+pub fn send_file(args: Vec<String>, feed: Feed, limit: Duration) -> Result<CliResult, String> {
+    let started = Instant::now();
+    let result = talk(&args, Some(feed), read_bytes, limit).map(|end| end.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()));
+    crate::log::called(&args, started, &result);
+    result
+}
+
+/// Runs a call that answers with a file, and writes that where it is wanted as it comes; one with more than `most` bytes is refused.
+pub fn fetch_file<W: Write + Send + 'static>(args: Vec<String>, mut to: W, most: u64, limit: Duration) -> Result<W, String> {
+    let started = Instant::now();
+    let take = move |out: ChildStdout| {
+        let taken = std::io::copy(&mut out.take(most.saturating_add(1)), &mut to).map_err(|e| format!("the file could not be written: {e}"))?;
+        if taken > most { Err("the file is too big to show".to_string()) } else { Ok(to) }
+    };
+    let result = talk(&args, None, take, limit).and_then(|end| match end.out {
+        Some(Ok(to)) if end.ok => Ok(to),
+        Some(Err(why)) => Err(why),
+        _ => Err(end.complaint),
+    });
+    crate::log::ended("proton", &crate::log::call_name(&args), started, &result);
+    result
+}
+
+/// How a call ended: what was made of its output, unless it was stopped, and what it complained of.
+struct End<T> {
+    ok: bool,
+    out: Option<T>,
+    complaint: String,
+}
+
+impl<T> End<T> {
+    fn told(self, words: impl FnOnce(T) -> String) -> CliResult {
+        CliResult { ok: self.ok, stdout: self.out.map(words).unwrap_or_default(), stderr: self.complaint }
+    }
+}
+
+fn read_bytes(mut out: impl Read) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let _ = out.read_to_end(&mut bytes);
+    bytes
+}
+
+fn run_quietly(args: &[String], stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
+    let feed = stdin.map(|text| -> Feed { Box::new(move |pipe| pipe.write_all(text.as_bytes()).map_err(|e| e.to_string())) });
+    Ok(talk(args, feed, read_bytes, limit)?.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
+}
+
+fn talk<T: Send + 'static>(args: &[String], feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
     let _call = Call::start()?;
     #[cfg(target_os = "android")]
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let mut command = program()?;
-    command.args(&args).stdout(Stdio::piped()).stderr(Stdio::piped());
-    command.stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() });
+    command.args(args);
+    converse(command, feed, take, limit)
+}
+
+fn converse<T: Send + 'static>(mut command: Command, feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.stdin(if feed.is_some() { Stdio::piped() } else { Stdio::null() });
     quiet(&mut command);
     let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
-    if let (Some(text), Some(mut pipe)) = (stdin, child.stdin.take()) {
-        // (beside the program, so one that hangs still meets its limit; what it did not take shows in how it ends)
-        thread::spawn(move || pipe.write_all(text.as_bytes()));
+    if let (Some(feed), Some(mut pipe)) = (feed, child.stdin.take()) {
+        thread::spawn(move || feed(&mut pipe)); // (what the program did not take shows in how it ends)
     }
-    let stdout = read_all(child.stdout.take().ok_or("no output")?);
+    let stdout = child.stdout.take().ok_or("no output")?;
+    let out = thread::spawn(move || take(stdout));
     let stderr = read_all(child.stderr.take().ok_or("no output")?);
     let Some(status) = wait(&mut child, limit, || false)? else {
-        return Ok(CliResult { ok: false, stdout: String::new(), stderr: "Error: timed out".into() });
+        return Ok(End { ok: false, out: None, complaint: "Error: timed out".into() });
     };
-    let text = |reader: JoinHandle<Vec<u8>>| String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned();
-    Ok(CliResult { ok: status.success(), stdout: text(stdout), stderr: text(stderr) })
+    Ok(End { ok: status.success(), out: out.join().ok(), complaint: String::from_utf8_lossy(&stderr.join().unwrap_or_default()).into_owned() })
+}
+
+/// What the CLI says of a session whose sign-in never ended. It leaves it there, and refuses the next sign-in because of it.
+fn is_half_signed_in(complaint: &str) -> bool {
+    complaint.contains("If no login is in progress")
+}
+
+/// Who is signed in; a sign-in that never ended is cleaned away. No other sign-in can be on its way during a call.
+pub fn account(limit: Duration) -> Result<CliResult, String> {
+    let result = run(strings(&["info", "--output", "json"]), None, limit)?;
+    if is_half_signed_in(&result.stderr) {
+        run(strings(&["logout"]), None, limit)?;
+    }
+    Ok(result)
 }
 
 /// The address of the sign-in page in a line the CLI prints, if it is there.
@@ -324,26 +400,84 @@ pub fn note_words(title: &str, note: &str) -> Result<String, String> {
     Ok(json!({ "title": check_title(title)?, "note": check_note(note)? }).to_string())
 }
 
-/// One extra field of a note as the page knows it.
+/// The items beside notes that the page can ask for.
+#[derive(Deserialize, Serialize, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+pub enum ItemKind {
+    Custom,
+    SshKey,
+    Wifi,
+}
+
+impl ItemKind {
+    const fn word(self) -> &'static str {
+        match self {
+            Self::Custom => "custom",
+            Self::SshKey => "ssh-key",
+            Self::Wifi => "wifi",
+        }
+    }
+}
+
+/// Every active note of a vault with its text, and the items of these kinds. No other item is asked for.
+pub fn list_args(share_id: &str, kinds: &[ItemKind]) -> Args {
+    let types: Vec<&str> = std::iter::once("note").chain(kinds.iter().map(|kind| kind.word())).collect();
+    let mut args = vault_args(&["item", "list"], share_id)?;
+    args.push(format!("--filter-type={}", types.join(",")));
+    args.extend(strings(&["--filter-state", "active", "--show-secrets", "--output", "json"]));
+    Ok(args)
+}
+
+/// One field of an item as the page knows it.
 #[derive(Deserialize, Serialize)]
 pub struct Field {
     kind: String,
     name: String,
     value: String,
+    /// Where it stands when it is not an extra field: `s0` is the first section.
+    #[serde(default, skip_serializing)]
+    place: Option<String>,
 }
 
-/// The change of one field: a new one without `from`, a deleted one without `to`.
+fn valid_place(place: &str) -> bool {
+    ["ssid", "password", "public-key", "private-key"].contains(&place) || place.strip_prefix('s').is_some_and(|number| number.len() <= 3 && number.parse::<u16>().is_ok())
+}
+
+fn check_field(field: &Field) -> Result<(), String> {
+    check_title(&field.name)?;
+    let is_known = match field.kind.as_str() {
+        "text" | "hidden" | "totp" => true,
+        "timestamp" => field.value.parse::<i64>().is_ok(),
+        _ => false,
+    };
+    if is_known && field.value.len() <= MAX_FIELD_BYTES && field.place.as_deref().is_none_or(valid_place) { Ok(()) } else { Err("invalid field type".into()) }
+}
+
+/// The change of one field: a new one without `from`, a deleted one without `to`. It stays in its place.
 pub fn field_words(from: Option<&Field>, to: Option<&Field>) -> Result<String, String> {
-    if from.is_none() && to.is_none() {
-        return Err("no field".into());
-    }
-    if let Some(Field { kind, name, value }) = to {
-        check_title(name)?;
-        if !["text", "hidden", "totp"].contains(&kind.as_str()) || value.len() > MAX_FIELD_BYTES {
-            return Err("invalid field type".into());
+    let place = from.or(to).ok_or("no field")?.place.as_deref();
+    if let Some(to) = to {
+        check_field(to)?;
+        if to.place.as_deref() != place {
+            return Err("invalid place of a field".into());
         }
     }
-    Ok(json!({ "from": from, "to": to }).to_string())
+    if place.is_some_and(|place| !valid_place(place)) {
+        return Err("invalid place of a field".into());
+    }
+    Ok(json!({ "place": place, "from": from, "to": to }).to_string())
+}
+
+/// A new item of another kind than a note, with the fields it starts with.
+pub fn item_words(kind: ItemKind, folder_id: Option<&str>, title: &str, note: &str, fields: &[Field]) -> Result<String, String> {
+    fields.iter().try_for_each(check_field)?;
+    if fields.len() > MAX_NEW_FIELDS || fields.iter().any(|field| field.place.is_some()) {
+        return Err("invalid fields".into());
+    }
+    if folder_id.is_some_and(|id| !valid_id(id)) {
+        return Err("invalid folder-id".into());
+    }
+    Ok(json!([{ "kind": kind, "folder_id": folder_id, "title": check_title(title)?, "note": check_note(note)?, "fields": fields }]).to_string())
 }
 
 /// A note that comes from a file, with the dates of the file in Unix seconds.
@@ -399,6 +533,25 @@ pub fn create_vault_args(name: &str) -> Args {
     Ok(args)
 }
 
+/// A new name, icon or colour of a vault; the icon and the colour are Proton's numbers for them.
+pub fn change_vault_args(share_id: &str, name: Option<&str>, icon: Option<u8>, color: Option<u8>) -> Args {
+    let mut args = vault_args(&["vault", "update"], share_id)?;
+    if let Some(name) = name {
+        args.push(name_arg(name)?);
+    }
+    for (flag, number, most) in [("icon", icon, 30), ("color", color, 10)] {
+        match number {
+            Some(number) if (1..=most).contains(&number) => args.push(format!("--{flag}={number}")),
+            Some(_) => return Err(format!("no such {flag}")),
+            None => {}
+        }
+    }
+    if args.len() == 3 {
+        return Err("nothing to change".into());
+    }
+    Ok(args)
+}
+
 pub fn create_folder_args(share_id: &str, parent_id: Option<&str>, name: &str) -> Args {
     let mut args = vault_args(&["folder", "create"], share_id)?;
     args.push(name_arg(name)?);
@@ -431,10 +584,9 @@ pub fn delete_folder_args(share_id: &str, folder_id: &str) -> Args {
     Ok(args)
 }
 
-pub fn download_args(share_id: &str, item_id: &str, attachment_id: &str, output: &Path) -> Args {
-    let mut args = item_args(&["item", "attachment", "download"], share_id, item_id)?;
+pub fn file_args(share_id: &str, item_id: &str, attachment_id: &str) -> Args {
+    let mut args = item_args(&["note", "file"], share_id, item_id)?;
     args.push(id_arg("attachment-id", attachment_id)?);
-    args.push(format!("--output={}", output.to_str().ok_or("invalid path")?));
     Ok(args)
 }
 
@@ -444,29 +596,119 @@ pub fn detach_args(share_id: &str, item_id: &str, attachment_id: &str) -> Args {
     Ok(args)
 }
 
-/// Attaches a file under a name of its own.
-pub fn upload_args(share_id: &str, item_id: &str, file: &Path, name: &str) -> Args {
-    let mut args = item_args(&["item", "attachment", "upload"], share_id, item_id)?;
-    args.push(name_arg(name)?);
-    args.push(format!("--file={}", file.to_str().ok_or("invalid path")?));
+/// How long a link to an item may live, in seconds: Proton takes an hour to 30 days.
+const LINK_SECONDS: std::ops::RangeInclusive<u64> = 3_600..=2_592_000;
+const MAX_LINK_READS: u32 = 1_000;
+const MAX_EMAIL_CHARS: usize = 254;
+
+#[derive(serde::Deserialize, serde::Serialize, Clone, Copy)]
+#[serde(rename_all = "kebab-case")]
+pub enum Role {
+    Viewer,
+    Editor,
+}
+
+/// A new link, as `note link` reads it.
+pub fn link_words(expires_in: u64, max_reads: Option<u32>) -> Result<String, String> {
+    if !LINK_SECONDS.contains(&expires_in) || max_reads.is_some_and(|reads| reads == 0 || reads > MAX_LINK_READS) {
+        return Err("invalid link".into());
+    }
+    Ok(json!({ "expires_in": expires_in, "max_reads": max_reads }).to_string())
+}
+
+/// Somebody to share an item with, as `note invite` reads it.
+pub fn invite_words(email: &str, role: Role) -> Result<String, String> {
+    let is_plain = !email.chars().any(|c| c.is_whitespace() || c.is_control());
+    let has_parts = email.split_once('@').is_some_and(|(name, host)| !name.is_empty() && !host.is_empty() && !host.contains('@'));
+    if !is_plain || !has_parts || email.chars().count() > MAX_EMAIL_CHARS {
+        return Err("invalid email address".into());
+    }
+    Ok(json!({ "email": email, "role": role }).to_string())
+}
+
+pub fn unlink_args(share_id: &str, item_id: &str, link_id: &str) -> Args {
+    let mut args = item_args(&["note", "unlink"], share_id, item_id)?;
+    args.push(id_arg("link-id", link_id)?);
     Ok(args)
 }
 
-/// Whether a folder has nothing in it, of any item type, from the answer of `item list --output json`. When the CLI complains
-/// beside a list it left out what it could not open, so nobody knows.
-pub fn folder_is_empty(list: &CliResult, folder_id: &str) -> Result<bool, String> {
+/// `is_new` for somebody who has no Proton account yet.
+pub fn uninvite_args(share_id: &str, item_id: &str, invite_id: &str, is_new: bool) -> Args {
+    let mut args = item_args(&["note", "uninvite"], share_id, item_id)?;
+    args.push(id_arg("invite-id", invite_id)?);
+    if is_new {
+        args.push("--new-user".into());
+    }
+    Ok(args)
+}
+
+pub fn expel_args(share_id: &str, member_share_id: &str) -> Args {
+    let mut args = vault_args(&["item", "member", "remove"], share_id)?;
+    args.push(id_arg("member-share-id", member_share_id)?);
+    Ok(args)
+}
+
+/// Attaches a file under a name of its own.
+pub fn attach_args(share_id: &str, item_id: &str, name: &str, size: u64) -> Args {
+    let mut args = item_args(&["note", "attach"], share_id, item_id)?;
+    args.push(name_arg(name)?);
+    args.push(format!("--size={size}"));
+    Ok(args)
+}
+
+const NOT_EMPTY: &str = "the folder is not empty";
+
+/// The items of a folder that are in the trash, from the answer of `item list --output json`; an error when anything else is in it,
+/// of any item type. When the CLI complains beside a list it left out what it could not open, so nobody knows.
+pub fn trashed_in(list: &CliResult, folder_id: &str) -> Result<Vec<String>, String> {
     if !list.stderr.trim().is_empty() {
         return Err("the folder could not be checked".into());
     }
     let data: Value = serde_json::from_str(&list.stdout).map_err(|e| e.to_string())?;
     let items = data["items"].as_array().ok_or("unexpected answer")?;
     let folders = data["folders"].as_array().ok_or("unexpected answer")?;
-    Ok(!items.iter().any(|item| item["folder_id"] == folder_id) && !folders.iter().any(|folder| folder["parent_id"] == folder_id))
+    if folders.iter().any(|folder| folder["parent_id"] == folder_id) {
+        return Err(NOT_EMPTY.into());
+    }
+    let here = items.iter().filter(|item| item["folder_id"] == folder_id);
+    here.map(|item| if item["state"] == "Trashed" { Ok(item["id"].as_str().ok_or("unexpected answer")?.to_string()) } else { Err(NOT_EMPTY.into()) }).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A program that answers with what it is given.
+    fn echo() -> Command {
+        if cfg!(windows) {
+            let mut command = Command::new("powershell");
+            command.args(["-NoProfile", "-Command", "[Console]::OpenStandardInput().CopyTo([Console]::OpenStandardOutput())"]);
+            command
+        } else {
+            Command::new("cat")
+        }
+    }
+
+    #[test]
+    fn a_big_file_goes_through_the_pipes_as_it_is() {
+        let bytes: Vec<u8> = (0..5_000_000_u32).map(|at| (at % 251) as u8).collect();
+        let sent = bytes.clone();
+        let feed: Feed = Box::new(move |pipe| pipe.write_all(&sent).map_err(|e| e.to_string()));
+        let end = converse(echo(), Some(feed), read_bytes, Duration::from_secs(60)).unwrap();
+        assert!(end.ok);
+        assert!(end.out.unwrap() == bytes);
+    }
+
+    #[test]
+    fn a_program_that_never_ends_is_stopped() {
+        let feed: Feed = Box::new(|_| {
+            thread::sleep(Duration::from_secs(5));
+            Ok(())
+        });
+        let started = Instant::now();
+        let end = converse(echo(), Some(feed), read_bytes, Duration::from_secs(1)).unwrap();
+        assert!(!end.ok && started.elapsed() < Duration::from_secs(4));
+    }
 
     #[test]
     fn no_call_runs_during_a_sign_in_and_a_sign_in_waits_for_the_calls() {
@@ -484,10 +726,41 @@ mod tests {
     }
 
     #[test]
+    fn a_link_lives_from_an_hour_to_thirty_days() {
+        assert_eq!(link_words(3_600, None).unwrap(), r#"{"expires_in":3600,"max_reads":null}"#);
+        assert!(link_words(2_592_000, Some(1)).is_ok());
+        assert!(link_words(3_599, None).is_err());
+        assert!(link_words(2_592_001, None).is_err());
+        assert!(link_words(3_600, Some(0)).is_err());
+    }
+
+    #[test]
+    fn only_an_email_address_can_be_invited() {
+        assert_eq!(invite_words("a@example.com", Role::Viewer).unwrap(), r#"{"email":"a@example.com","role":"viewer"}"#);
+        for wrong in ["", "a", "@example.com", "a@", "a@b@c", "a b@example.com", "a@example.com\n"] {
+            assert!(invite_words(wrong, Role::Editor).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn the_ids_of_a_share_cannot_be_options() {
+        assert_eq!(uninvite_args("s", "i", "-n", true).unwrap().last().unwrap(), "--new-user");
+        assert!(unlink_args("s", "i", "a b").is_err());
+        assert!(expel_args("s", "--help me").is_err());
+        assert_eq!(expel_args("s", "m").unwrap(), ["item", "member", "remove", "--share-id=s", "--member-share-id=m"]);
+    }
+
+    #[test]
     fn only_protons_own_address_counts_as_the_sign_in_page() {
         assert_eq!(sign_in_page("Open https://account.proton.me/desktop/login#payload=x now"), Some("https://account.proton.me/desktop/login#payload=x"));
         assert_eq!(sign_in_page("https://account.proton.me.example.com/login"), None);
         assert_eq!(sign_in_page("Waiting for authentication to complete..."), None);
+    }
+
+    #[test]
+    fn a_sign_in_that_never_ended_is_known_from_having_none() {
+        assert!(is_half_signed_in("Error: This operation requires an authenticated client. If no login is in progress, run 'pass-cli logout' and log in again"));
+        assert!(!is_half_signed_in("Error: This operation requires an authenticated client"));
     }
 
     #[test]
@@ -549,14 +822,14 @@ mod tests {
     }
 
     fn field(kind: &str, name: &str, value: &str) -> Field {
-        Field { kind: kind.into(), name: name.into(), value: value.into() }
+        Field { kind: kind.into(), name: name.into(), value: value.into(), place: None }
     }
 
     #[test]
     fn a_changed_field_goes_in_with_what_it_was() {
         let words = field_words(Some(&field("hidden", "Pin", "12")), Some(&field("hidden", "Door", "34"))).unwrap();
         let value: Value = serde_json::from_str(&words).unwrap();
-        assert_eq!(value, json!({ "from": { "kind": "hidden", "name": "Pin", "value": "12" }, "to": { "kind": "hidden", "name": "Door", "value": "34" } }));
+        assert_eq!(value, json!({ "place": null, "from": { "kind": "hidden", "name": "Pin", "value": "12" }, "to": { "kind": "hidden", "name": "Door", "value": "34" } }));
     }
 
     #[test]
@@ -571,6 +844,30 @@ mod tests {
         assert!(field_words(None, Some(&field("text", " ", "x"))).is_err());
         assert!(field_words(None, Some(&field("timestamp", "a", "x"))).is_err());
         assert!(field_words(None, None).is_err());
+    }
+
+    #[test]
+    fn a_field_stays_in_its_place() {
+        let at = |place: &str| Field { place: Some(place.into()), ..field("hidden", "Key", "1") };
+        let value: Value = serde_json::from_str(&field_words(Some(&at("s1")), Some(&at("s1"))).unwrap()).unwrap();
+        assert_eq!(value["place"], "s1");
+        assert!(field_words(Some(&at("s1")), Some(&at("s2"))).is_err());
+        assert!(field_words(Some(&at("title")), None).is_err());
+        assert!(field_words(None, Some(&field("timestamp", "Day", "1700000000"))).is_ok());
+    }
+
+    #[test]
+    fn a_list_has_only_notes_unless_more_is_asked_for() {
+        assert_eq!(list_args("s1", &[]).unwrap()[3], "--filter-type=note");
+        assert_eq!(list_args("s1", &[ItemKind::Custom, ItemKind::SshKey]).unwrap()[3], "--filter-type=note,custom,ssh-key");
+        assert!(serde_json::from_str::<ItemKind>("\"login\"").is_err());
+    }
+
+    #[test]
+    fn a_new_item_goes_in_with_its_empty_fields() {
+        let value: Value = serde_json::from_str(&item_words(ItemKind::Custom, Some("f1"), "Shop", "", &[field("hidden", "API Key", "")]).unwrap()).unwrap();
+        assert_eq!(value, json!([{ "kind": "custom", "folder_id": "f1", "title": "Shop", "note": "", "fields": [{ "kind": "hidden", "name": "API Key", "value": "" }] }]));
+        assert!(item_words(ItemKind::Wifi, Some("a b"), "Shop", "", &[]).is_err());
     }
 
     fn imported(title: &str, folder_id: Option<&str>) -> ImportedNote {
@@ -617,10 +914,21 @@ mod tests {
     }
 
     #[test]
+    fn a_vault_changes_only_what_is_given() {
+        assert_eq!(change_vault_args("s1", Some("Flat"), None, None).unwrap(), ["vault", "update", "--share-id=s1", "--name=Flat"]);
+        assert_eq!(change_vault_args("s1", None, Some(30), Some(1)).unwrap(), ["vault", "update", "--share-id=s1", "--icon=30", "--color=1"]);
+        assert!(change_vault_args("s1", None, None, None).is_err());
+        assert!(change_vault_args("s1", Some(" "), Some(1), None).is_err());
+        assert!(change_vault_args("s1", None, Some(31), None).is_err());
+        assert!(change_vault_args("s1", None, None, Some(0)).is_err());
+    }
+
+    #[test]
     fn a_file_is_attached_under_the_given_name() {
-        let args = upload_args("s1", "i1", Path::new("C:/a/scan0001.pdf"), "Lease.pdf").unwrap();
-        assert_eq!(args, ["item", "attachment", "upload", "--share-id=s1", "--item-id=i1", "--name=Lease.pdf", "--file=C:/a/scan0001.pdf"]);
-        assert!(upload_args("s1", "i1", Path::new("a.pdf"), " ").is_err());
+        let args = attach_args("s1", "i1", "Lease.pdf", 25).unwrap();
+        assert_eq!(args, ["note", "attach", "--share-id=s1", "--item-id=i1", "--name=Lease.pdf", "--size=25"]);
+        assert!(attach_args("s1", "i1", " ", 25).is_err());
+        assert_eq!(file_args("s1", "i1", "a1").unwrap(), ["note", "file", "--share-id=s1", "--item-id=i1", "--attachment-id=a1"]);
     }
 
     #[cfg(windows)]
@@ -646,20 +954,32 @@ mod tests {
 
     #[test]
     fn a_folder_with_an_item_or_a_subfolder_is_not_empty() {
-        let list = &listed(r#"{"items":[{"id":"i1","folder_id":"f1"},{"id":"i2"}],"folders":[{"folder_id":"f1","parent_id":null},{"folder_id":"f2","parent_id":null},{"folder_id":"f3","parent_id":"f2"}]}"#, "");
-        assert!(!folder_is_empty(list, "f1").unwrap());
-        assert!(!folder_is_empty(list, "f2").unwrap());
-        assert!(folder_is_empty(list, "f3").unwrap());
+        let list = &listed(r#"{"items":[{"id":"i1","folder_id":"f1","state":"Active"},{"id":"i2","state":"Active"}],"folders":[{"folder_id":"f1","parent_id":null},{"folder_id":"f2","parent_id":null},{"folder_id":"f3","parent_id":"f2"}]}"#, "");
+        assert_eq!(trashed_in(list, "f1").unwrap_err(), NOT_EMPTY);
+        assert_eq!(trashed_in(list, "f2").unwrap_err(), NOT_EMPTY);
+        assert!(trashed_in(list, "f3").unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_folder_with_only_trashed_items_names_them() {
+        let list = &listed(r#"{"items":[{"id":"i1","folder_id":"f1","state":"Trashed"},{"id":"i2","folder_id":"f2","state":"Trashed"}],"folders":[]}"#, "");
+        assert_eq!(trashed_in(list, "f1").unwrap(), ["i1"]);
+    }
+
+    #[test]
+    fn a_folder_with_a_trashed_and_another_item_is_not_empty() {
+        let list = &listed(r#"{"items":[{"id":"i1","folder_id":"f1","state":"Trashed"},{"id":"i2","folder_id":"f1","state":"Active"}],"folders":[]}"#, "");
+        assert_eq!(trashed_in(list, "f1").unwrap_err(), NOT_EMPTY);
     }
 
     #[test]
     fn a_folder_counts_as_not_checked_when_the_list_has_no_folders() {
-        assert!(folder_is_empty(&listed(r#"{"items":[]}"#, ""), "f1").is_err());
+        assert!(trashed_in(&listed(r#"{"items":[]}"#, ""), "f1").is_err());
     }
 
     #[test]
     fn a_folder_counts_as_not_checked_when_the_list_is_not_whole() {
         let list = listed(r#"{"items":[],"folders":[{"folder_id":"f1","parent_id":null}]}"#, "ERROR Error getting item key for item i1: no key");
-        assert!(folder_is_empty(&list, "f1").is_err());
+        assert!(trashed_in(&list, "f1").is_err());
     }
 }

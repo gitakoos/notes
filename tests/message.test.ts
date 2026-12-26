@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { message } from "../src/app-store";
-import { failure, OfflineError } from "../src/pass/api";
+import { failure, OfflineError, signInFailure } from "../src/pass/api";
 import { TEXT } from "../src/text";
 
 describe("message", () => {
@@ -29,7 +29,8 @@ describe("message", () => {
     expect(message("too many files")).toBe(TEXT.tooManyFiles);
   });
 
-  it("has words for a CLI that still signs in", () => {
+  it("has words for a CLI that still signs in or is not in the plan", () => {
+    expect(message(signInFailure("CLI access is not included in your current plan"))).toBe(TEXT.notInPlan);
     expect(message("signing in")).toBe(TEXT.signingInNow);
     expect(message("the folder could not be checked")).toBe(TEXT.folderNotChecked);
   });
@@ -39,7 +40,28 @@ describe("message", () => {
     expect(message(new Error("unexpected answer"))).toBe(TEXT.oddAnswer);
   });
 
-  it("gives anything else as it came", () => {
-    expect(message(failure("Error: Something new"))).toBe("Something new");
+  it("says that Proton got too many requests, however the CLI tells it", () => {
+    expect(message(failure("Error: Error updating item\n\nCaused by:\n    Invalid status code: 429 Too Many Requests"))).toBe(TEXT.tooMany);
+    expect(message(failure("Error: Error updating item\n\nCaused by:\n    Could not perform operation. Reason: Banned (422 Unprocessable Entity)"))).toBe(TEXT.tooMany);
+  });
+
+  it("says what the plan or the organization does not allow", () => {
+    expect(message(failure("Error: error creating vault\n\nCaused by:\n    Cannot create a new vault (10/10)"))).toBe(TEXT.noMoreVaults);
+    expect(message(failure("Error: error creating vault\n\nCaused by:\n    Your organization does not allow you to create new vaults"))).toBe(TEXT.vaultsByAdmin);
+    expect(message(failure("Error: Error creating folder\n\nCaused by:\n    Your plan does not include creating this type of item"))).toBe(TEXT.noFolders);
+  });
+
+  it("tells a full disk from another problem of the disk", () => {
+    expect(message("the file could not be written: No space left on device (os error 28)")).toBe(TEXT.diskFull);
+    expect(message("Access is denied. (os error 5)")).toBe(TEXT.diskError);
+  });
+
+  it("does not take the name of a file for a lost connection", () => {
+    expect(message(failure("Error: Cannot open file C:\\Network\\dns.png"))).toBe(TEXT.fileNotRead);
+  });
+
+  it("gives what the CLI says in no other words than its own, and what the app says as it came", () => {
+    expect(message(failure("Error: Something new"))).toBe(TEXT.oddAnswer);
+    expect(message(new Error("Something new"))).toBe("Something new");
   });
 });

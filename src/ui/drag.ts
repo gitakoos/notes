@@ -69,7 +69,7 @@ function follow(dragged: Dragged): void {
     aimUnder();
   };
   const scroll = (): void => {
-    const list = document.elementFromPoint(at.x, at.y)?.closest(".tree, .content");
+    const list = document.elementFromPoint(at.x, at.y)?.closest(".tree, .notes-rows");
     if (list) {
       const { top, bottom } = list.getBoundingClientRect();
       if (at.y < top + EDGE_PX) list.scrollBy(0, -SCROLL_PX);

@@ -242,7 +242,8 @@ class LiveText {
       out.push(Decoration.mark({ class: "md-cell", attributes: { style } }).range(cell.start, cell.end));
       if (!isBlank(cell)) {
         space(cell.start, cell.from);
-        space(cell.to, cell.end);
+        // (a space at the end is shown while the cursor is behind it: hidden, the next letter would be read from the wrong side of it)
+        space(cursor > cell.to && cursor <= cell.end ? cursor : cell.to, cell.end);
         this.drawMarks(src, cell.from, cell.to, cursor, world, out);
         for (const escaped of src.slice(cell.from, cell.to).matchAll(/\\\|/g)) space(cell.from + escaped.index, cell.from + escaped.index + 1);
       }

@@ -2109,6 +2109,7 @@ dependencies = [
  "tauri",
  "tauri-build",
  "ureq",
+ "webview2-com",
  "windows",
  "windows-future",
  "windows-sys 0.61.2",

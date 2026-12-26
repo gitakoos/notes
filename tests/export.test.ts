@@ -45,6 +45,20 @@ describe("fileText", () => {
     expect(written(all[0]!, all)).toBe("[[In_out|In/out]], [[In_out#Way|x]] and [[Plan]]\n");
   });
 
+  it("links with the whole path to a note whose name another file has too", () => {
+    const folders = [{ id: "x", name: "Day 1", parentId: null }, { id: "y", name: "Day 2", parentId: null }];
+    const notes = [note("a", "Home", "[[Day 1/Notes#Top|first]]"), note("b", "Notes", "", { folderId: "x" }), note("c", "Notes", "", { folderId: "y" })];
+    const names = new Map(layOut({ notes, folders }).map((one) => [one.note.id, one.names]));
+    expect(fileText(notes[0]!, new NoteIndex(notes, folders), names, [])).toBe("[[Day 1/Notes#Top|first]]\n");
+  });
+
+  it("tells names apart that only differ in case, and one at the top", () => {
+    const folders = [{ id: "x", name: "Day", parentId: null }];
+    const notes = [note("a", "Home", "[[/rose]] [[Day/Rose]]", { folderId: "x" }), note("b", "rose"), note("c", "Rose", "", { folderId: "x" })];
+    const names = new Map(layOut({ notes, folders }).map((one) => [one.note.id, one.names]));
+    expect(fileText(notes[0]!, new NoteIndex(notes, folders), names, [])).toBe("[[/rose]] [[Day/Rose]]\n");
+  });
+
   it("shows a picture by its stored name, and the files the text does not have under it", () => {
     const one = note("a", "Home", "![[bed.png|300]]");
     const files = [{ id: "1", name: "bed.png", mime: "", size: 1, stored: "bed 2.png" }, { id: "2", name: "x.pdf", mime: "", size: 1, stored: "x.pdf" }];

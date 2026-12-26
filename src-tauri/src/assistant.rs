@@ -1,5 +1,5 @@
-//! Asking a language model: Proton's Lumo with the user's API key, or a model that runs on this computer. The page never
-//! gets the key back, the key only ever goes to Proton's address, and plain HTTP only to this computer.
+//! Asking a language model: Proton's Lumo with the user's API key, or a model of their own. The page never gets the key
+//! back, the key only ever goes to Proton's address, and plain HTTP only to this device and the user's own network.
 
 #[cfg(any(windows, target_os = "android", target_os = "linux"))]
 use crate::http;
@@ -47,18 +47,30 @@ pub fn valid_key(key: &str) -> bool {
     (1..=MAX_KEY_CHARS).contains(&key.len()) && key.bytes().all(|b| b.is_ascii_graphic())
 }
 
-/// The address of a model on this computer, as OpenAI-compatible servers have it (`http://localhost:11434/v1`).
+/// Names that only a home or company network, or Tailscale, gives out.
+const OWN_NAMES: [&str; 6] = [".local", ".lan", ".home", ".home.arpa", ".internal", ".ts.net"];
+
+/// Whether an address is on this device or in a private network, where plain HTTP does not cross the internet. Tailscale gives out 100.64.0.0/10.
+fn is_own_network(host: &str) -> bool {
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => ip.is_loopback() || ip.is_private() || ip.is_link_local() || (ip.octets()[0] == 100 && ip.octets()[1] & 0xc0 == 64),
+        Ok(IpAddr::V6(ip)) => ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local(),
+        Err(_) => !host.contains('.') || OWN_NAMES.iter().any(|end| host.ends_with(end)),
+    }
+}
+
+/// The address of the user's own model, as OpenAI-compatible servers have it (`http://localhost:11434/v1`). HTTPS can go anywhere.
 fn local_address(url: &str) -> Result<Address, String> {
     let refused = || "assistant address".to_string();
     let url = Url::parse(url.trim()).map_err(|_| refused())?;
     let host = url.host_str().ok_or_else(refused)?;
     let bare = host.trim_start_matches('[').trim_end_matches(']');
-    let is_here = bare == "localhost" || bare.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
-    if url.scheme() != "http" || !is_here || !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
+    let is_secure = url.scheme() == "https";
+    if !(is_secure || (url.scheme() == "http" && is_own_network(bare))) || !url.username().is_empty() || url.password().is_some() || url.query().is_some() {
         return Err(refused());
     }
     let path = url.path().trim_end_matches('/');
-    Ok(Address { host: host.to_string(), port: url.port_or_known_default().ok_or_else(refused)?, is_secure: false, base: if path.is_empty() { "/v1".into() } else { path.into() } })
+    Ok(Address { host: host.to_string(), port: url.port_or_known_default().ok_or_else(refused)?, is_secure, base: if path.is_empty() { "/v1".into() } else { path.into() } })
 }
 
 fn address(service: Service, url: &str) -> Result<Address, String> {
@@ -172,11 +184,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_local_model_can_only_be_on_this_computer() {
+    fn an_own_model_is_reached_without_encryption_only_in_an_own_network() {
         assert_eq!(local_address("http://localhost:11434").unwrap().base, "/v1");
         assert_eq!(local_address("http://127.0.0.1:1234/v1/").unwrap(), Address { host: "127.0.0.1".into(), port: 1234, is_secure: false, base: "/v1".into() });
         assert!(local_address("http://[::1]:8080/v1").is_ok());
-        for url in ["http://192.168.1.5:11434", "http://localhost.example.com", "http://127.0.0.1@example.com/", "https://example.com/v1", "file:///c:/x", "http://a:b@localhost/", ""] {
+        for url in ["http://192.168.1.5:11434", "http://10.0.0.2", "http://100.101.102.103:11434", "http://desktop:11434", "http://box.tail1234.ts.net", "http://nas.local/v1", "http://[fd7a:115c:a1e0::1]:1234"] {
+            assert!(!local_address(url).unwrap().is_secure, "{url}");
+        }
+        assert_eq!(local_address("https://ai.example.com/v1").unwrap(), Address { host: "ai.example.com".into(), port: 443, is_secure: true, base: "/v1".into() });
+        for url in ["http://8.8.8.8", "http://100.128.0.1", "http://localhost.example.com", "http://127.0.0.1@example.com/", "http://example.com/v1", "http://[2001:db8::1]", "file:///c:/x", "http://a:b@localhost/", "https://a:b@example.com/", ""] {
             assert!(local_address(url).is_err(), "{url}");
         }
     }

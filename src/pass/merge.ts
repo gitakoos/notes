@@ -1,4 +1,5 @@
 import { byName, type Folder, type Note, type NoteVersion, type Vault } from "./model";
+import { holdsNew } from "./waiting";
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -9,10 +10,10 @@ const PARTS = ["itemId", "folderId", "title", "text", "hasFiles", "local", "movi
 
 const isUnchanged = (one: Note, other: Note): boolean => PARTS.every((part) => one[part] === other[part]) && JSON.stringify(one.fields) === JSON.stringify(other.fields);
 
-/** The note Proton made of a note written here: the one not known before, with the same title and text. */
-export function findSaved(fresh: readonly Note[], sent: Pick<Note, "title" | "text">, knownItems: readonly string[]): Note | undefined {
+/** The note Proton made of a note written here: the one not known before, of the same kind, with the same title and text. */
+export function findSaved(fresh: readonly Note[], sent: Pick<Note, "title" | "text" | "kind">, knownItems: readonly string[]): Note | undefined {
   const known = new Set(knownItems);
-  return fresh.find((note) => note.itemId !== null && !known.has(note.itemId) && note.title === sent.title && note.text.trimEnd() === sent.text.trimEnd());
+  return fresh.find((note) => note.itemId !== null && !known.has(note.itemId) && note.kind === sent.kind && note.title === sent.title && note.text.trimEnd() === sent.text.trimEnd());
 }
 
 const isSame = (one: NoteVersion, other: NoteVersion): boolean => one.title.trim() === other.title.trim() && one.text.trimEnd() === other.text.trimEnd();
@@ -31,10 +32,10 @@ export function changedElsewhere(fresh: readonly Note[], current: readonly Note[
 /**
  * The notes Proton returned, joined with what this app knows: a note keeps the app's id, and a note that is not saved
  * yet, or was saved after the reading started, keeps its version from here. One changed here and gone from Proton
- * becomes a new note, so what was written is not lost. One the CLI could not open stays as it is here. What did not
- * change stays the same object, and the list the same list, so nothing is drawn or written again for it.
+ * becomes a new note, so what was written is not lost. One the CLI could not open, or was not asked for (`isLeftOut`), stays as it is
+ * here. What did not change stays the same object, and the list the same list, so nothing is drawn or written again for it.
  */
-export function mergeNotes(fresh: readonly Note[], current: Note[], readStartedAt: number, trashed: ReadonlyMap<string, number>, unopened: ReadonlySet<string> = NONE): Note[] {
+export function mergeNotes(fresh: readonly Note[], current: Note[], readStartedAt: number, trashed: ReadonlyMap<string, number>, unopened: ReadonlySet<string> = NONE, isLeftOut: (note: Note) => boolean = () => false): Note[] {
   const isUnopened = (note: Note): boolean => unopened.has(note.itemId ?? "");
   const savedSince = (note: Note): boolean => (note.savedAt ?? 0) >= readStartedAt;
   const mine = (note: Note): boolean => note.local !== undefined || savedSince(note);
@@ -43,8 +44,8 @@ export function mergeNotes(fresh: readonly Note[], current: Note[], readStartedA
   const byItem = new Map(current.filter((note) => note.itemId).map((note) => [note.itemId, note]));
   const taken = new Set(current.map((note) => note.id));
   const own = current
-    .filter((note) => (mine(note) || isUnopened(note)) && !returned.has(note.itemId))
-    .map((note) => (note.itemId && note.local !== "pending" && !savedSince(note) && !isUnopened(note) ? { ...note, itemId: null } : note));
+    .filter((note) => (mine(note) || holdsNew(note) || isUnopened(note) || (isLeftOut(note) && (note.moving || note.waiting))) && !returned.has(note.itemId))
+    .map((note) => (note.itemId && note.local !== "pending" && !savedSince(note) && !isUnopened(note) && !isLeftOut(note) ? { ...note, itemId: null, local: note.local ?? "dirty" } : note));
   const rest = fresh
     .filter((note) => (trashed.get(note.itemId ?? "") ?? 0) < readStartedAt)
     .map((note) => {
@@ -53,7 +54,8 @@ export function mergeNotes(fresh: readonly Note[], current: Note[], readStartedA
       if (!here) return taken.has(note.id) ? { ...note, id: crypto.randomUUID() } : note;
       const place = movedHere(here) ? { folderId: here.folderId, moving: here.moving, movedAt: here.movedAt } : { folderId: note.folderId, moving: undefined };
       const known = here.known && !savedSince(here) ? { known: [...here.known.filter((version) => !isSame(version, note)), versionOf(note)] } : {};
-      const merged = mine(here) ? { ...here, ...place, ...known, fields: note.fields, hasFiles: note.hasFiles } : { ...note, ...place, id: here.id };
+      const { fields, hasFiles } = (here.partsAt ?? 0) >= readStartedAt ? here : note;
+      const merged = mine(here) ? { ...here, ...place, ...known, fields, hasFiles } : { ...note, ...place, fields, hasFiles, waiting: here.waiting, partsAt: here.partsAt, id: here.id };
       return isUnchanged(here, merged) ? here : merged;
     });
   return sameList([...own, ...rest], current);
@@ -67,7 +69,7 @@ function mergePlaces<T extends Vault | Folder>(fresh: readonly T[], current: T[]
   const mine = new Map(current.filter((place) => place.local || (place.savedAt ?? 0) >= readStartedAt || stays.has(idOf(place))).map((place) => [idOf(place), place]));
   const rest = fresh.filter((place) => !mine.has(idOf(place)) && !gone.has(idOf(place)));
   const known = new Map(current.map((place) => [idOf(place), place]));
-  const isSamePlace = (one: T, other: T | undefined): other is T => other !== undefined && !other.local && one.name === other.name && (one as Folder).parentId === (other as Folder).parentId;
+  const isSamePlace = (one: T, other: T | undefined): other is T => other !== undefined && !other.local && one.name === other.name && (one as Folder).parentId === (other as Folder).parentId && (one as Vault).icon === (other as Vault).icon && (one as Vault).color === (other as Vault).color;
   const merged = [...mine.values(), ...rest].map((place) => {
     const here = known.get(idOf(place));
     return isSamePlace(place, here) ? here : place;

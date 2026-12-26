@@ -1,8 +1,9 @@
 import { message, notify, store } from "./app-store";
 import { last } from "./last";
-import { localStore } from "./pass/api";
+import { localStore, waitingStore } from "./pass/api";
 import type { Account } from "./pass/model";
 import { packChanges, packSnapshot, unpackSnapshot, type Snapshot, type Unpacked } from "./pass/snapshot";
+import { hasOldSecrets, waitingFiles } from "./pass/waiting";
 import type { AppState } from "./state";
 import { TEXT } from "./text";
 
@@ -24,7 +25,8 @@ const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !
 
 async function write(account: Account, { vaults, contents, recent, uploads, readAt }: AppState): Promise<void> {
   const now: Snapshot = { account, vaults, contents, recent: [...recent], uploads: [...uploads], readAt };
-  if (whole) {
+  // (a hidden value Proton has now must not stay in the whole copy)
+  if (whole && !hasOldSecrets(whole.contents, contents)) {
     const changes = packChanges(now, whole.contents, whole.stamp);
     if (changes.length <= Math.max(MAX_CHANGES.length, whole.length * MAX_CHANGES.part)) return localStore.write(account.id, "changes", changes);
   }
@@ -48,6 +50,7 @@ export function keepNow(): Promise<boolean> {
       if (state.keepError) store.set({ keepError: "" });
       return true;
     } catch (error) {
+      if (!state.keepError) notify("error", `${TEXT.keepFailed} ${message(error)}`);
       if (state.keepError !== message(error)) store.set({ keepError: message(error) });
       return false;
     }
@@ -73,6 +76,8 @@ export async function openKept(account: Account): Promise<void> {
     const unpacked = unpackSnapshot(files.whole, files.changes);
     kept = unpacked?.snapshot ?? null;
     whole = unpacked?.whole ? { ...unpacked.whole, length: files.whole!.length } : null;
+    const waiting = Object.values(kept?.contents ?? {}).flatMap(({ notes }) => notes.flatMap(waitingFiles));
+    await waitingStore.keepOnly(account.id, waiting.map(({ id }) => id)).catch(() => undefined);
   } catch (unreadable) {
     if (message(unreadable) === TEXT.noKeyring || String(unreadable).startsWith(NOT_OPENED)) throw unreadable;
     try {

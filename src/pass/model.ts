@@ -21,19 +21,50 @@ interface MadeHere {
 export interface Vault extends MadeHere {
   name: string;
   shareId: string;
+  /** The numbers of the icon and the colour chosen in Proton Pass, from 1. */
+  icon?: number;
+  color?: number;
 }
+
+/** What can be changed of a vault. */
+export type VaultChange = Partial<Pick<Vault, "name" | "icon" | "color">>;
 
 /** The kinds of extra field a Proton Pass item has: plain text, hidden text, a TOTP secret, a date. */
 export type FieldKind = "text" | "hidden" | "totp" | "timestamp";
 
+/** The fixed fields of an SSH key and a Wi-Fi network. The security of a network is only shown. */
+export const FIXED_PLACES = ["ssid", "password", "security", "public-key", "private-key"] as const;
+export type FixedPlace = (typeof FIXED_PLACES)[number];
+
 export interface ExtraField {
   name: string;
   kind: FieldKind;
+  /** For a date the seconds since 1970, at midnight in UTC. */
   value: string;
+  /** Proton has the field without a value. */
+  isEmpty?: true;
+  /** Where it stands when it is not among the extra fields: a fixed field, or `s0` for the first section. */
+  place?: string;
+  /** The name of its section. */
+  section?: string;
 }
+
+export const isFixed = ({ place }: ExtraField): boolean => FIXED_PLACES.includes(place as FixedPlace);
 
 /** Whether a new field can have this name: two with the same one could not be told apart. */
 export const isFreeName = (name: string, fields: readonly ExtraField[]): boolean => !fields.some((field) => field.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+/** What a date is without a value. */
+const NO_DATE = "0";
+
+/** A field with nothing in it, as Proton has the ones that were not filled in. */
+export const emptied = (field: ExtraField): ExtraField => ({ ...field, value: field.kind === "timestamp" ? NO_DATE : "", isEmpty: true });
+
+/** The items of Proton Pass that are much like a note and can be shown beside them. API credentials, servers and databases are custom items. */
+export const ITEM_KINDS = ["custom", "ssh-key", "wifi"] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+const KIND_NAMES: Record<string, ItemKind> = { Custom: "custom", SshKey: "ssh-key", Wifi: "wifi" };
 
 const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden", Totp: "totp", Timestamp: "timestamp" };
 
@@ -43,6 +74,31 @@ const FIELD_KINDS: Record<string, FieldKind> = { Text: "text", Hidden: "hidden",
  */
 export type LocalMark = "draft" | "dirty" | "pending" | "failed";
 
+interface Waiting {
+  id: string;
+  /** On its way, or refused; without one it waits. */
+  mark?: "pending" | "failed";
+  /** Why it was refused the last time, in the words of the window. */
+  problem?: string;
+  /** It was sent once: Proton may have it already, though the answer was lost. */
+  tried?: boolean;
+}
+
+/** A field that is new without `from` and deleted without `to`. */
+export type FieldChange = Waiting & {
+  kind: "field";
+  from: ExtraField | null;
+  to: ExtraField | null;
+  /** One step of a restored version: that is told as a whole, not field by field. */
+  isQuiet?: true;
+};
+
+/** A change of what a note has besides its title and text. It shows at once and waits for Proton, over a restart too; an attached file waits under its id, encrypted. */
+export type NoteChange = (FieldChange | (Waiting & { kind: "attach"; name: string; size: number }) | (Waiting & { kind: "detach"; file: Attachment })) & {
+  /** The ids of the files there were when a file was sent. */
+  known?: string[];
+};
+
 export type NoteVersion = Pick<Note, "title" | "text">;
 
 export interface Note {
@@ -50,13 +106,19 @@ export interface Note {
   id: string;
   /** Proton's id, or null until Proton has the note. */
   itemId: string | null;
+  /** What it is when it is not a note. */
+  kind?: ItemKind;
   shareId: string;
   /** The folder the note is in, or null at the top of the vault. */
   folderId: string | null;
   title: string;
   text: string;
+  /** The fields and files as Proton has them; `waiting` is what changed here since. */
   fields: ExtraField[];
   hasFiles: boolean;
+  waiting?: NoteChange[];
+  /** When Proton last took such a change (`moment`), so an older reading does not undo it. */
+  partsAt?: number;
   local?: LocalMark;
   /** Why it was refused the last time, in the words of the window. */
   problem?: string;
@@ -126,6 +188,8 @@ const fileName = (value: unknown): string => text(value).replace(LOOKS_LIKE_ANOT
 /** The order of names, as the language of the system has it. */
 export const names = new Intl.Collator(undefined, { numeric: true });
 
+const isChoice = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value > 0;
+
 /** The order of vaults and folders. */
 export const byName = (a: { name: string }, b: { name: string }): number => names.compare(a.name, b.name);
 
@@ -143,7 +207,7 @@ export function parseVaults(json: string): Vault[] {
   for (const item of list) {
     if (!isObject(item)) continue;
     const shareId = text(item.share_id);
-    if (shareId) vaults.push({ name: text(item.name) || shareId, shareId });
+    if (shareId) vaults.push({ name: text(item.name) || shareId, shareId, ...(isChoice(item.icon) && { icon: item.icon }), ...(isChoice(item.color) && { color: item.color }) });
   }
   return vaults.sort(byName);
 }
@@ -175,25 +239,53 @@ export function parseReading(json: string, complaints: string): VaultReading {
   return { notes: notesOf(listIn(data, "items")), folders: isObject(data) && Array.isArray(data.folders) ? foldersOf(data.folders) : null, unopened: unopenedIn(complaints) };
 }
 
+function fieldsIn(list: unknown, where: Pick<ExtraField, "place" | "section"> = {}): ExtraField[] {
+  return (Array.isArray(list) ? list : []).flatMap((field: unknown) => {
+    if (!isObject(field) || !isObject(field.content)) return [];
+    return Object.entries(field.content).flatMap(([key, raw]) => {
+      const kind = FIELD_KINDS[key];
+      if (!kind) return [];
+      const read: ExtraField = { name: text(field.name), kind, value: typeof raw === "number" ? String(raw) : text(raw), ...where };
+      return read.value === emptied(read).value ? emptied(read) : read;
+    });
+  });
+}
+
+const fixedField = (place: FixedPlace, kind: FieldKind, value: unknown): ExtraField => {
+  const field: ExtraField = { name: place, kind, value: text(value), place };
+  return field.value ? field : emptied(field);
+};
+
+const WITHOUT_SECURITY = "UnspecifiedWifiSecurity";
+
+/** What an item that is not a note has of its own: its fixed fields and its sections. */
+function ownFields(content: unknown): [ItemKind | undefined, ExtraField[]] {
+  const [name, own] = isObject(content) ? (Object.entries(content)[0] ?? []) : [];
+  const kind = KIND_NAMES[name ?? ""];
+  if (!kind || !isObject(own)) return [kind, []];
+  const fixed = {
+    custom: [],
+    "ssh-key": [fixedField("public-key", "text", own.public_key), fixedField("private-key", "hidden", own.private_key)],
+    wifi: [fixedField("ssid", "text", own.ssid), fixedField("password", "hidden", own.password), ...(own.security && own.security !== WITHOUT_SECURITY ? [fixedField("security", "text", own.security)] : [])],
+  }[kind];
+  const sections = (Array.isArray(own.sections) ? own.sections : []).flatMap((section: unknown, at) => (isObject(section) ? fieldsIn(section.section_fields, { place: `s${at}`, section: text(section.section_name) }) : []));
+  return [kind, [...fixed, ...sections]];
+}
+
+/** The fields an SSH key or a network starts with. */
+export const newFixedFields = (kind: ItemKind): ExtraField[] => ownFields({ [Object.entries(KIND_NAMES).find(([, one]) => one === kind)![0]]: {} })[1];
+
 function notesOf(list: readonly unknown[]): Note[] {
   const notes: Note[] = [];
   for (const item of list) {
     if (!isObject(item) || !isObject(item.content)) continue;
     if (text(item.state).toLowerCase() === "trashed") continue;
-    const fields: ExtraField[] = [];
-    if (Array.isArray(item.content.extra_fields)) {
-      for (const field of item.content.extra_fields) {
-        if (!isObject(field) || !isObject(field.content)) continue;
-        for (const [key, raw] of Object.entries(field.content)) {
-          const kind = FIELD_KINDS[key];
-          const value = typeof raw === "string" ? raw : typeof raw === "number" ? String(raw) : "";
-          if (kind && value) fields.push({ name: text(field.name), kind, value });
-        }
-      }
-    }
+    const [kind, own] = ownFields(item.content.content);
+    const fields = [...own, ...fieldsIn(item.content.extra_fields)];
     notes.push({
       id: text(item.id),
       itemId: text(item.id),
+      ...(kind && { kind }),
       shareId: text(item.share_id),
       folderId: text(item.folder_id) || null,
       title: text(item.content.title),
@@ -222,6 +314,7 @@ export interface PastVersion extends NoteVersion {
   revision: number;
   /** When it was saved, in Unix seconds. */
   time: number;
+  fields: ExtraField[];
 }
 
 export interface History {
@@ -233,7 +326,9 @@ export interface History {
 export function parseHistory(json: string): History {
   const data: unknown = JSON.parse(json);
   const versions = listIn(data, "versions").flatMap((entry) =>
-    isObject(entry) && typeof entry.revision === "number" && typeof entry.time === "number" ? [{ revision: entry.revision, time: entry.time, title: text(entry.title), text: text(entry.note).replace(/\r\n?/g, "\n") }] : [],
+    isObject(entry) && typeof entry.revision === "number" && typeof entry.time === "number"
+      ? [{ revision: entry.revision, time: entry.time, title: text(entry.title), text: text(entry.note).replace(/\r\n?/g, "\n"), fields: [...ownFields(entry.content)[1], ...fieldsIn(listIn(entry, "extra_fields"))] }]
+      : [],
   );
   return { versions, unopened: isObject(data) && typeof data.unopened === "number" ? data.unopened : 0 };
 }

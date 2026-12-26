@@ -2,12 +2,14 @@ import { formatAge, formatTime, formatWhen } from "../format";
 import { ICONS } from "../icons";
 import type { Folder, Note, Vault } from "../pass/model";
 import type { Deed, Upload } from "../pass/uploads";
+import { markOf, problemOf } from "../pass/waiting";
 import { saveStatus } from "../save-status";
-import { findNote, isHomeless, localPlaces, movingNotes, placeOf, unsavedNotes, type AppState } from "../state";
+import { findNote, isHomeless, localPlaces, notSentNotes, placeOf, type AppState } from "../state";
 import { TEXT } from "../text";
 import { SAVE_WORDS } from "./account-bar";
 import type { Actions } from "./actions";
-import { button, el, icon, iconButton, nameTile, type Child } from "./dom";
+import { button, el, icon, iconButton, vaultTile, type Child } from "./dom";
+import { noteIcon } from "./kinds";
 import type { ContextMenu } from "./popover";
 import { deleteHomeless } from "./prompts";
 import { group } from "./setting-rows";
@@ -20,7 +22,9 @@ const DEEDS: Record<Deed, string> = {
   trashed: TEXT.deedTrashed,
   deleted: TEXT.deedDeleted,
   file: TEXT.attached,
+  fileDropped: TEXT.fileDropped,
   field: TEXT.deedField,
+  fieldDropped: TEXT.fieldDropped,
 };
 
 const GLYPHS = { note: ICONS.note, folder: ICONS.folder, vault: ICONS.vaults } as const;
@@ -56,8 +60,7 @@ export class SyncPage {
 
   private waiting(state: AppState): HTMLElement[] {
     const { vaults, folders } = localPlaces(state);
-    const notes = [...new Set([...unsavedNotes(state), ...movingNotes(state)])];
-    const rows = [...vaults.map((vault) => this.vaultRow(vault)), ...folders.map((folder) => this.folderRow(folder)), ...notes.map((note) => this.noteRow(state, note))];
+    const rows = [...vaults.map((vault) => this.vaultRow(vault)), ...folders.map((folder) => this.folderRow(folder)), ...notSentNotes(state).map((note) => this.noteRow(state, note))];
     return rows.length ? [group(TEXT.notSaved, rows)] : [];
   }
 
@@ -71,22 +74,24 @@ export class SyncPage {
 
   private noteRow(state: AppState, note: Note): HTMLElement {
     const isLost = isHomeless(state, note);
-    const isFailed = note.local === "failed";
-    const why = isFailed ? (note.problem ?? TEXT.notSaved) : note.local === "pending" ? TEXT.pending : TEXT.dirty;
+    const isRefused = state.vaults.some(({ shareId, local }) => shareId === note.shareId && local === "failed");
+    const mark = markOf(note);
+    const isFailed = mark === "failed";
+    const why = isFailed ? (problemOf(note) ?? TEXT.notSaved) : mark === "pending" ? TEXT.pending : TEXT.dirty;
     const place = placeOf(state, note) || TEXT.deletedVault;
     const title = note.title || TEXT.untitled;
     const words = isLost ? lines(title, note.problem ?? TEXT.vaultGone, true) : lines(title, `${place}, ${why}`, isFailed);
     const move = button("pill", TEXT.moveTo, () =>
       this.menu.toggleUnder(
         move,
-        state.vaults.map((vault) => ({ label: vault.name, lead: nameTile(vault.name), run: () => this.actions.rehome(note.id, vault.shareId) })),
+        state.vaults.filter(({ shareId, local }) => shareId !== note.shareId && local !== "failed").map((vault) => ({ label: vault.name, lead: vaultTile(vault), run: () => this.actions.rehome(note.id, vault.shareId) })),
         "end",
       ),
     );
     const tools = isLost
       ? [move, iconButton(TEXT.trash, ICONS.trash, () => deleteHomeless(this.actions, note))]
-      : [isFailed && note.problem === TEXT.noPermission && move, isFailed && this.again(() => this.actions.retryNote(note.id))];
-    return this.row(ICONS.note, isLost ? words : button("sync-open", words, () => this.openNote(note.id)), ...tools);
+      : [isFailed && (problemOf(note) === TEXT.noPermission || isRefused) && move, isFailed && this.again(() => this.actions.retryNote(note.id))];
+    return this.row(noteIcon(note), isLost ? words : button("sync-open", words, () => this.openNote(note.id)), ...tools);
   }
 
   private readonly again = (run: () => void): HTMLElement => button("pill", TEXT.retry, run);

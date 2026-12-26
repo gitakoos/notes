@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Note, Vault } from "../src/pass/model";
 import { INITIAL_STATE, type AppState } from "../src/state";
-import { findVaults, likelyVaults, readingProgress, sortVaults, vaultsWithNotes } from "../src/vaults";
+import { findVaults, likelyVaults, readingProgress, shownVaults, sortVaults, vaultsWithNotes } from "../src/vaults";
 
 const note = { id: "n" } as Note;
 const vault = (shareId: string, over: Partial<Vault> = {}): Vault => ({ name: `Széf ${shareId}`, shareId, ...over });
@@ -54,5 +54,19 @@ describe("likelyVaults", () => {
   it("gives the ones opened last first, then the ones with notes, up to the limit", () => {
     const some = state([vault("a"), vault("b"), vault("c"), vault("d")], ["c"], ["a", "b", "d"]);
     expect(ids(likelyVaults(some, ["d", "gone"], 3))).toEqual(["d", "c", "a"]);
+  });
+});
+
+describe("shownVaults", () => {
+  const some = state([vault("b"), vault("a"), vault("empty")], ["a", "b"], ["empty"]);
+  const vaultSort = { by: "name", asc: true } as const;
+
+  it("leaves out the empty ones when that is chosen", () => {
+    expect(ids(shownVaults(some, { onlyWithNotes: true, vaultSort }, []))).toEqual(["a", "b"]);
+    expect(ids(shownVaults(some, { onlyWithNotes: false, vaultSort }, []))).toEqual(["a", "b", "empty"]);
+  });
+
+  it("has all of them while none has a note", () => {
+    expect(ids(shownVaults(state([vault("a")], [], ["a"]), { onlyWithNotes: true, vaultSort }, []))).toEqual(["a"]);
   });
 });

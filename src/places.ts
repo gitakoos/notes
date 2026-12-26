@@ -1,14 +1,14 @@
-import { findFolder, message, notify, patchFolder, patchVault, setFolders, store, uploadedFolder, uploadedVault } from "./app-store";
+import { findFolder, message, notify, patchFolder, patchVault, setFolders, store, tellAway, uploadedFolder, uploadedVault } from "./app-store";
 import { inBackground, track } from "./background";
 import { keepNow } from "./keeping";
 import { changeLast, last } from "./last";
 import { moment } from "./moment";
-import { createFolder, createVault, deleteFolder, listVaults, moveFolder as sendMove, OfflineError, readContent, renameFolder } from "./pass/api";
-import { byName, type Folder, type Vault, type VaultContent } from "./pass/model";
+import { changeVault as sendVault, createFolder, createVault, deleteFolder, listVaults, moveFolder as sendMove, readContent, renameFolder } from "./pass/api";
+import { byName, type Folder, type Vault, type VaultChange, type VaultContent } from "./pass/model";
 import { canMoveFolder, folderPath } from "./pass/tree";
 import { localPlaces } from "./state";
 import { TEXT } from "./text";
-
+import { undo } from "./undoing";
 
 type Sent = NonNullable<Vault["sent"]>;
 type FolderChange = Pick<Folder, "name" | "parentId">;
@@ -20,10 +20,14 @@ const running = new Map<string, Promise<string>>();
 export const goneFolders = new Set<string>();
 /** A folder as Proton has it, while changes made to it here are on their way, and how many are. */
 const changing = new Map<string, { known: FolderChange; count: number }>();
+/** A vault as Proton has it, and what was changed of it here since the last change was sent. */
+const lookChanges = new Map<string, { known: Vault; next: VaultChange }>();
 /** Changes of folders go one after the other: a move can depend on the one before it. */
 let lastChange: Promise<unknown> = Promise.resolve();
 /** Proton's ids of the places made here, by the ids they had until then. */
 const realIds = new Map<string, string>();
+
+const showChanging = (): void => store.set({ changing: new Set([...changing.keys(), ...lookChanges.keys()]) });
 
 /** The id a place has now; what was opened or typed before Proton answered still has the old one. */
 export const realId = <T extends string | null>(id: T): T => (id === null ? id : ((realIds.get(id) as T | undefined) ?? id));
@@ -40,7 +44,7 @@ function make(id: string, isFirst: boolean, mark: (local: "pending" | "failed", 
       .catch((error) => {
         mark("failed", message(error));
         if (isFirst) notify("error", `${TEXT.placeFailed} ${message(error)}`);
-        if (error instanceof OfflineError) store.set({ offline: true });
+        tellAway(error);
         throw error;
       })
       .finally(() => running.delete(id)),
@@ -76,19 +80,22 @@ async function makeVault({ shareId: id, name, sent: earlier }: Vault): Promise<V
   return made;
 }
 
-/** Gives a vault made here its Proton id, everywhere, and joins it with what was already read of it. */
-function moveVault(id: string, { name, shareId }: Vault): void {
+/** Gives a vault made here its Proton id, everywhere, joins it with what was already read of it, and catches up with what was changed of it meanwhile. */
+function moveVault(id: string, made: Vault): void {
+  const { shareId } = made;
   realIds.set(id, shareId);
   const { vaults, contents, vaultId, madeHere } = store.current;
   const { [id]: content = NOTHING, [shareId]: read = NOTHING, ...others } = contents;
   const { vault, recentVaults } = last();
   changeLast({ vault: vault === id ? shareId : vault, recentVaults: recentVaults.map((v) => (v === id ? shareId : v)) });
   store.set({
-    vaults: vaults.filter((v) => v.shareId !== shareId).map((v) => (v.shareId === id ? { name, shareId, savedAt: moment() } : v)).sort(byName),
+    vaults: vaults.filter((v) => v.shareId !== shareId).map((v) => (v.shareId === id ? { ...lookOf(v), shareId, savedAt: moment() } : v)).sort(byName),
     contents: { ...others, [shareId]: { folders: [...content.folders, ...read.folders].sort(byName), notes: [...content.notes.map((note) => ({ ...note, shareId })), ...read.notes] } },
     vaultId: vaultId === id ? shareId : vaultId,
     madeHere: new Set([...madeHere, shareId]),
   });
+  const now = vaults.find((v) => v.shareId === id);
+  if (now) sendLook(made, changeBetween(made, now));
 }
 
 /** The ids Proton has for a vault and a folder in it, after making what is only here. A folder that is gone gives the top of the vault. */
@@ -111,7 +118,7 @@ export async function placeReady(vault: string, folderId: string | null): Promis
 
 /** Makes a folder in Proton, unless it is there already from an earlier try. */
 async function makeFolder(shareId: string, parentId: string | null, { id, name, sent: earlier }: Folder): Promise<Folder> {
-  const find = async (sent: Sent): Promise<Folder | undefined> => (await readContent(shareId)).folders?.find((f) => f.name === sent.name && f.parentId === (sent.parentId === undefined ? parentId : sent.parentId) && !sent.known.includes(f.id));
+  const find = async (sent: Sent): Promise<Folder | undefined> => (await readContent(shareId, [])).folders?.find((f) => f.name === sent.name && f.parentId === (sent.parentId === undefined ? parentId : sent.parentId) && !sent.known.includes(f.id));
   const there = earlier && (await find(earlier));
   if (there) return there;
   const sent = { name, parentId, known: earlier?.known ?? (store.current.contents[shareId]?.folders ?? []).map((f) => f.id) };
@@ -177,7 +184,7 @@ function sendChange(shareId: string, id: string, known: FolderChange, change: Pa
   const state = changing.get(id) ?? { known, count: 0 };
   state.count++;
   changing.set(id, state);
-  store.set({ changing: new Set(changing.keys()) });
+  showChanging();
   const before = lastChange;
   const { name, parentId } = change;
   lastChange = inBackground(async () => {
@@ -190,12 +197,15 @@ function sendChange(shareId: string, id: string, known: FolderChange, change: Pa
       uploadedFolder(name === undefined ? "moved" : "renamed", shareId, { id, ...state.known });
     } catch (error) {
       const now = findFolder(id)?.folder;
-      if (now && name !== undefined && now.name === name) patchFolder(id, { name: state.known.name });
-      if (now && parentId !== undefined && realId(now.parentId) === realId(parentId)) putBack(id, realId(state.known.parentId));
+      undo(shareId, () => {
+        if (now && name !== undefined && now.name === name) patchFolder(id, { name: state.known.name });
+        if (now && parentId !== undefined && realId(now.parentId) === realId(parentId)) putBack(id, realId(state.known.parentId));
+      });
+      tellAway(error);
       notify("error", `${name === undefined ? TEXT.moveFailed : TEXT.renameFailed} ${message(error)}`);
     } finally {
       if (!--state.count) changing.delete(id);
-      store.set({ changing: new Set(changing.keys()) });
+      showChanging();
     }
   }, true);
 }
@@ -240,13 +250,57 @@ export function dropFolder(folderId: string): void {
     (error) => {
       goneFolders.delete(id);
       setFolders(here.shareId, (folders) => [...folders, here.folder].sort(byName));
+      tellAway(error);
       notify("error", `${TEXT.trashFailed} ${message(error)}`);
     },
   );
 }
 
-/** Gives a vault Proton refused another name. */
-export const nameVault = (shareId: string, name: string): void => patchVault(shareId, { name });
+const lookOf = ({ name, icon, color }: Vault): VaultChange & { name: string } => ({ name, ...(icon && { icon }), ...(color && { color }) });
+
+/** What has to change of a vault to look like another one. */
+const changeBetween = (from: Vault, to: Vault): VaultChange => Object.fromEntries(Object.entries(lookOf(to)).filter(([key, value]) => from[key as keyof VaultChange] !== value));
+
+/** Tells Proton what was changed of a vault: what changes while an answer is on its way goes together after it. Puts back what Proton has when it refuses. */
+function sendLook(vault: Vault, change: VaultChange): void {
+  if (!Object.keys(change).length) return;
+  const { shareId } = vault;
+  const running = lookChanges.get(shareId);
+  if (running) return void Object.assign(running.next, change);
+  const state = { known: vault, next: change };
+  lookChanges.set(shareId, state);
+  showChanging();
+  void inBackground(async () => {
+    while (Object.keys(state.next).length) {
+      const sent = state.next;
+      state.next = {};
+      try {
+        await sendVault(shareId, sent);
+        state.known = { ...state.known, ...sent };
+        patchVault(shareId, { savedAt: moment() });
+        uploadedVault(sent.name === undefined ? "changed" : "renamed", state.known);
+      } catch (error) {
+        const { name, icon, color } = state.known;
+        const refused = Object.keys(sent).filter((key) => !(key in state.next));
+        patchVault(shareId, Object.fromEntries(Object.entries({ name, icon, color }).filter(([key]) => refused.includes(key))));
+        tellAway(error);
+        notify("error", `${TEXT.vaultFailed} ${message(error)}`);
+      }
+    }
+    lookChanges.delete(shareId);
+    showChanging();
+  }, true);
+}
+
+/** Shows a vault's new name, icon or colour at once; one Proton refused before is tried again. */
+export function changeVault(id: string, change: VaultChange): void {
+  const shareId = realId(id);
+  const vault = store.current.vaults.find((v) => v.shareId === shareId);
+  if (!vault) return;
+  patchVault(shareId, change);
+  if (!vault.local) sendLook(vault, changeBetween(vault, { ...vault, ...change }));
+  else if (vault.local === "failed" && change.name) void retryPlace(shareId);
+}
 
 /** Forgets a vault Proton refused, with everything in it. */
 export function dropVault(shareId: string): void {

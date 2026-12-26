@@ -1,5 +1,5 @@
 /** What was done to something in Proton. */
-export type Deed = "made" | "changed" | "moved" | "renamed" | "trashed" | "deleted" | "file" | "field";
+export type Deed = "made" | "changed" | "moved" | "renamed" | "trashed" | "deleted" | "file" | "fileDropped" | "field" | "fieldDropped";
 export type Thing = "note" | "folder" | "vault";
 
 /** One change that reached Proton. */

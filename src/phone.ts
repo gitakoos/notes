@@ -27,3 +27,11 @@ export async function followBack(step: () => boolean): Promise<void> {
     if (!step()) void hideApp();
   });
 }
+
+/** The ring of the focus shows on a phone only while a keyboard is used: after a tap Android gives it to the next button too. */
+export function followKeys(): void {
+  if (!isPhone) return;
+  const mark = (on: boolean): boolean => document.documentElement.classList.toggle("has-keys", on);
+  document.addEventListener("keydown", ({ key }) => key === "Tab" && mark(true), true);
+  document.addEventListener("pointerdown", () => mark(false), true);
+}

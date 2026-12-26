@@ -1,0 +1,34 @@
+import { ICONS } from "../icons";
+import { dailyTitle } from "../pass/title";
+import { TEXT } from "../text";
+import type { Editor } from "./editor";
+import type { MenuItem } from "./popover";
+import type { Command } from "./typing-menu";
+
+const HEADINGS = ["# ", "## ", "### "];
+
+const asCommand = ({ label, icon = "", run }: MenuItem, words: string): Command => ({ label, icon, words, run });
+
+/** What `/` offers in a text: what a line can be, a table, a link and the date, then the fields and files of the note. In a table its rows and columns come first. */
+export function textCommands(editor: Editor, tableItems: readonly MenuItem[], noteItems: readonly MenuItem[]): Command[] {
+  const line = (label: string, icon: string, words: string, sign: string): Command => ({ label, icon, words, run: () => editor.signLine(sign) });
+  const today = dailyTitle(new Date());
+  const inLine: Command[] = [
+    { label: TEXT.fmtLink, icon: ICONS.link, words: "link note", run: () => editor.format("link") },
+    { label: TEXT.todaysDate, icon: ICONS.today, words: "today date", hint: today, run: () => editor.insert(today) },
+  ];
+  const ofNote = noteItems.map((item) => asCommand(item, "field file"));
+  if (editor.isInTable) return [...tableItems.map((item) => asCommand(item, "table row column")), ...inLine, ...ofNote];
+  return [
+    ...HEADINGS.map((sign, at) => line(`${TEXT.fmtHeading} ${at + 1}`, ICONS.heading, `heading h${at + 1}`, sign)),
+    line(TEXT.fmtTask, ICONS.task, "checklist task todo", "- [ ] "),
+    line(TEXT.fmtList, ICONS.list, "list bullet", "- "),
+    line(TEXT.fmtNumbered, ICONS.numbered, "numbered list", "1. "),
+    line(TEXT.fmtQuote, ICONS.quote, "quote", "> "),
+    { label: TEXT.fmtTable, icon: ICONS.table, words: "table", run: () => editor.format("table") },
+    { label: TEXT.fmtCodeBlock, icon: ICONS.codeblock, words: "code block", run: () => editor.format("codeblock") },
+    { label: TEXT.fmtRule, icon: ICONS.rule, words: "divider line rule", run: () => editor.insertLine("---") },
+    ...inLine,
+    ...ofNote,
+  ];
+}

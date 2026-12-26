@@ -4,14 +4,14 @@
 
 ## The installer
 
-`npm run installer` makes `src-tauri\target\release\bundle\nsis\Notes_<version>_x64-setup.exe`. It installs to `%LOCALAPPDATA%\Notes` without administrator rights, adds Notes to the Start menu and to the installed apps, and has the languages of the app, after the system. It downloads Microsoft's WebView2 when the computer does not have it. An update is the new installer run over the old version: it closes Notes, replaces it together with `pass-cli`, and leaves the notes and the settings. The uninstaller removes the program and the shortcuts, and also the encrypted copy and the settings when its box is ticked. An exe that was only copied somewhere is not touched by either.
+`npm run installer` makes `src-tauri\target\release\bundle\nsis\Notes_<version>_x64-setup.exe`. It installs to `%LOCALAPPDATA%\Notes` without administrator rights, adds Notes to the Start menu and to the installed apps, and has the languages of the app, after the system. It downloads Microsoft's WebView2 when the computer does not have it. An update is the new installer run over the old version: it closes Notes, replaces it together with `pass-cli`, and leaves the notes and the settings. All that Notes keeps is in `notes-data`, in the folder it is installed to. The uninstaller removes the program and the shortcuts, and `notes-data` too when its box is ticked. An exe that was only copied somewhere is not touched by either.
 
-Its window is `src-tauri\installer\pages.nsh`, with a file of texts for each language beside it. It is dark or light after Windows and has one page: the folder, a desktop shortcut and Install. When an update goes to another folder, the old one is removed; the notes and the settings stay.
+Its window is `src-tauri\installer\pages.nsh`, with a file of texts for each language beside it. It is dark or light after Windows and has one page: the folder, a desktop shortcut and Install. When an update goes to another folder, `notes-data` moves along and the old folder is removed.
 
 It puts `pass-cli` beside the app. These files are not in the repository, so put them in `src-tauri\pass-cli` first:
 
 1. `notes-pass.exe`, the `pass-cli.exe` built as [PASS-CLI.md](PASS-CLI.md) says, against the OpenSSL library in the next line.
-2. `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.1/pass-cli-windows-x86_64.zip) of version 2.8.1, SHA-256 `69887d1338788cfa522381b31d0770e57d96dcbe541eaa61c3831914ed2fbd67`. It is signed by Proton AG.
+2. `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.2/pass-cli-windows-x86_64.zip) of version 2.8.2, SHA-256 `56601543582d0b8bc60f2296975b0b03b0f5a3df73eff6c4bbe84be3cfac7bc4`. It is signed by Proton AG.
 3. `vcruntime140.dll` from `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools: `notes-pass.exe` needs it, and a new Windows does not have it.
 4. `LICENSE.txt`, a copy of `LICENSE`: `pass-cli` is under the GPL-3.0 too.
 
@@ -21,4 +21,4 @@ For a release set `RUSTFLAGS` with `--remap-path-prefix` for `CARGO_HOME` and `R
 
 ## Your own `pass-cli`
 
-Notes does not use one that is installed on the computer, because that one does not know the `note` commands. The two are apart: the session of Notes is in `%LOCALAPPDATA%\eu.akoos.notes\session`, its key in the Windows credential store under `eu.akoos.notes`. Signing out in Notes leaves your `pass-cli` signed in.
+Notes does not use one that is installed on the computer, because that one does not know the `note` commands. The two are apart: the session of Notes is in `notes-data\session` beside the program, its key in the Windows credential store under `eu.akoos.notes`. Signing out in Notes leaves your `pass-cli` signed in.

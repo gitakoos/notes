@@ -24,6 +24,11 @@ describe("parseVaults", () => {
     ]);
   });
 
+  it("takes the icon and colour chosen in Proton Pass, and nothing that is not a number from 1", () => {
+    const vaults = [{ name: "A", share_id: "a", icon: 30, color: 10 }, { name: "B", share_id: "b", icon: 0, color: "red" }];
+    expect(parseVaults(JSON.stringify({ vaults }))).toEqual([{ name: "A", shareId: "a", icon: 30, color: 10 }, { name: "B", shareId: "b" }]);
+  });
+
   it("skips an entry without a share id", () => {
     expect(parseVaults(JSON.stringify({ vaults: [{ name: "x" }] }))).toEqual([]);
   });
@@ -48,7 +53,7 @@ describe("the notes of a reading", () => {
     expect(parseNotes(json).map((n) => n.id)).toEqual(["new", "old"]);
   });
 
-  it("keeps the extra fields of every kind and drops the empty ones", () => {
+  it("keeps the extra fields of every kind it knows, and knows the empty ones", () => {
     const fields = [
       { name: "Forrás", content: { Text: "könyv" } },
       { name: "Üres", content: { Text: "" } },
@@ -59,9 +64,47 @@ describe("the notes of a reading", () => {
     const [note] = parseNotes(JSON.stringify({ items: [item({ content: { title: "t", note: "n", extra_fields: fields } })] }));
     expect(note?.fields).toEqual([
       { name: "Forrás", kind: "text", value: "könyv" },
+      { name: "Üres", kind: "text", value: "", isEmpty: true },
       { name: "Rejtett", kind: "hidden", value: "x" },
       { name: "Kód", kind: "totp", value: "otpauth://abc" },
     ]);
+  });
+
+  it("reads a date, and one that was not filled in as empty", () => {
+    const fields = [{ name: "Expiry", content: { Timestamp: 1830297600 } }, { name: "Start", content: { Timestamp: 0 } }];
+    const [note] = parseNotes(JSON.stringify({ items: [item({ content: { title: "t", note: "", extra_fields: fields } })] }));
+    expect(note?.fields).toEqual([
+      { name: "Expiry", kind: "timestamp", value: "1830297600" },
+      { name: "Start", kind: "timestamp", value: "0", isEmpty: true },
+    ]);
+  });
+
+  it("reads a custom item with its sections", () => {
+    const content = { title: "API", note: "", content: { Custom: { sections: [{ section_name: "Live", section_fields: [{ name: "Key", content: { Hidden: "k" } }] }] } }, extra_fields: [{ name: "Scope", content: { Text: "read" } }] };
+    const [note] = parseNotes(JSON.stringify({ items: [item({ content })] }));
+    expect(note?.kind).toBe("custom");
+    expect(note?.fields).toEqual([
+      { name: "Key", kind: "hidden", value: "k", place: "s0", section: "Live" },
+      { name: "Scope", kind: "text", value: "read" },
+    ]);
+  });
+
+  it("reads the fixed fields of an SSH key and a network, the empty ones too", () => {
+    const read = (content: unknown) => parseNotes(JSON.stringify({ items: [item({ content: { title: "t", note: "", content, extra_fields: [] } })] }))[0];
+    expect(read({ SshKey: { public_key: "", private_key: "secret", sections: [] } })?.fields).toEqual([
+      { name: "public-key", kind: "text", value: "", place: "public-key", isEmpty: true },
+      { name: "private-key", kind: "hidden", value: "secret", place: "private-key" },
+    ]);
+    expect(read({ Wifi: { ssid: "home", password: "p", security: "WPA2", sections: [] } })?.fields.map(({ place, kind, value }) => [place, kind, value])).toEqual([
+      ["ssid", "text", "home"],
+      ["password", "hidden", "p"],
+      ["security", "text", "WPA2"],
+    ]);
+    expect(read({ Wifi: { ssid: "home", password: "p", security: "UnspecifiedWifiSecurity", sections: [] } })?.fields).toHaveLength(2);
+  });
+
+  it("does not give a note a kind", () => {
+    expect(parseNotes(JSON.stringify({ items: [item({ content: { title: "t", note: "", content: { Note: null } } })] }))[0]).not.toHaveProperty("kind");
   });
 
   it("reads Windows line ends as plain ones, as a text field gives them", () => {
@@ -164,7 +207,21 @@ describe("extra fields", () => {
 
 describe("parseHistory", () => {
   it("reads the versions and how many could not be opened", () => {
-    expect(parseHistory('{"versions":[{"revision":2,"time":10,"title":"A","note":"a\\r\\nb"},{"title":"no number"}],"unopened":1}')).toEqual({ versions: [{ revision: 2, time: 10, title: "A", text: "a\nb" }], unopened: 1 });
+    expect(parseHistory('{"versions":[{"revision":2,"time":10,"title":"A","note":"a\\r\\nb","content":"Note","extra_fields":[]},{"title":"no number"}],"unopened":1}')).toEqual({ versions: [{ revision: 2, time: 10, title: "A", text: "a\nb", fields: [] }], unopened: 1 });
+  });
+
+  it("reads the fields of a version", () => {
+    const version = { revision: 1, time: 10, title: "A", note: "", content: { Wifi: { ssid: "Home", password: "p", security: "WPA2", sections: [] } }, extra_fields: [{ name: "Room", content: { Text: "hall" } }] };
+    expect(parseHistory(JSON.stringify({ versions: [version], unopened: 0 })).versions[0]?.fields.map(({ name, value }) => [name, value])).toEqual([
+      ["ssid", "Home"],
+      ["password", "p"],
+      ["security", "WPA2"],
+      ["Room", "hall"],
+    ]);
+  });
+
+  it("refuses an answer without the fields: they would look deleted", () => {
+    expect(() => parseHistory('{"versions":[{"revision":2,"time":10,"title":"A","note":""}],"unopened":0}')).toThrow("unexpected answer");
   });
 });
 

@@ -30,6 +30,7 @@ const PREFERRED = ["MIT", "ISC", "BSD-3-Clause", "BSD-2-Clause", "Zlib", "Apache
 /** What the package managers do not know of. */
 const PACKED: { name: string; version: string; licence: string; text: string }[] = [
   { name: "pass-cli", version: "", licence: "GPL-3.0", text: "LICENSE" },
+  { name: "Proton Pass vault icons (WebClients)", version: "", licence: "GPL-3.0", text: "LICENSE" },
   { name: "Lucide", version: "", licence: "ISC", text: "scripts/lucide-licence.txt" },
 ];
 const APACHE = ["OpenSSL", "AndroidX", "Material Components for Android", "Kotlin"];

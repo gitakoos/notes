@@ -8,6 +8,7 @@
 
   /* Colour roles */
   --bg: #171717;
+  --between: #1b1b1b;
   --surface: #1f1f1f;
   --fg: #d6d6d6;
   --fg-dim: #a6a6a6;
@@ -34,6 +35,18 @@
   --mark: #ecd07f;
   --mark-ink: #262008;
 
+  /* The colours a vault can have in Proton Pass, as its own apps show them */
+  --vault-1: #a779ff;
+  --vault-2: #f29292;
+  --vault-3: #f7d775;
+  --vault-4: #91c799;
+  --vault-5: #92b3f2;
+  --vault-6: #eb8dd6;
+  --vault-7: #cd5a6f;
+  --vault-8: #e4a367;
+  --vault-9: #e6e6e6;
+  --vault-10: #9ee2e6;
+
   /* Type */
   --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
   --mono: "Cascadia Mono", ui-monospace, Consolas, monospace;
@@ -44,13 +57,14 @@
   --text-body: 1.0625rem;
   --text-head: 1.25rem;
   --text-part: 1.375rem;
-  --text-title: 1.625rem;
+  --text-title: 1.875rem;
+  --text-first: 2.125rem;
   --weight-regular: 450;
   --weight-medium: 550;
   --weight-strong: 650;
   --leading-ui: 1.375rem;
   --leading-body: 1.75rem;
-  --leading-title: 2.25rem;
+  --leading-title: 2.375rem;
 
   /* Space (4 px steps at 16 px, whole pixels) */
   --space-1: 0.25rem;
@@ -72,8 +86,10 @@
   /* Sizes of the parts */
   --icon: 1.125rem;
   --icon-small: 0.875rem;
+  --icon-quiet: 1rem;
   --dot: 0.375rem;
   --tile: 1.5rem;
+  --tile-icon: 0.875rem;
   --row: 2.375rem;
   --tool: 2.25rem;
   --row-tall: 3rem;
@@ -83,8 +99,20 @@
   --button: 2.125rem;
   --menu-width: 16rem;
   --popup-max: 32rem;
+  --typing-rows: 8.5;
+  --look-columns: 10;
+  --look-choice: 2rem;
+  --look-dot: 1.125rem;
   --dialog: 28rem;
   --dialog-file: 60rem;
+  --dialog-transfer: 34rem;
+  --check-row: 1.875rem;
+  --log: 30rem;
+  --check-list: 16rem;
+  --share-email: 12rem;
+  --qr: 16rem;
+  --qr-light: #fff;
+  --qr-dark: #000;
   --welcome: 20rem;
   --welcome-mark: 5rem;
   --welcome-words: 11rem;
@@ -101,15 +129,19 @@
   --ask-input: 10rem;
   --titlebar: 2.25rem;
   --win-btn: 2.875rem;
-  --sidebar: 19rem;
-  --totp-bar: 6rem;
+  --sidebar: 14.5rem;
+  --list: 20rem;
+  --versions: 19rem;
+  /* A field or a file of a note */
+  --chip: 3.25rem;
+  --chip-loading: 10rem;
   /* The box of a task, the narrowest a cell gets, and the tallest a picture in a text */
   --box: 1rem;
   --cell: 3rem;
   --picture: 32rem;
   --picture-wait: 12rem;
   /* The widest a note gets, and the list of vaults */
-  --measure: 46rem;
+  --measure: 44rem;
   --measure-list: 30rem;
 
   /* Motion */
@@ -131,9 +163,20 @@
   --control: 3.25rem;
   --button: 3rem;
   --icon: 1.25rem;
-  --phone-bar: 4rem;
-  --fab: 3.5rem;
+  --typing-rows: 4.5;
+  --look-columns: 5;
+  --look-choice: 3rem;
+  --look-dot: 1.75rem;
+  --dock: 3.75rem;
+  --dock-icon: 1.375rem;
+  --account-icon: 1.5rem;
+  --dock-edge: 1.125rem;
+  --card: 8.5rem;
+  --leading-card: 1.1875rem;
+  --vault-card: 6.75rem;
+  --chip-max: 16rem;
   --tile: 2.25rem;
+  --tile-icon: 1.25rem;
   --text-title: 1.75rem;
   --pull: 4.5rem;
   --mark-tool: 2.25rem;
@@ -144,6 +187,7 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     --bg: #ececec;
+    --between: #f3f3f3;
     --surface: #fafafa;
     --fg: #2c2c2c;
     --fg-dim: #565656;
@@ -158,6 +202,16 @@
     --on-strong: #fafafa;
     --selection: rgba(0, 0, 0, 0.16);
     --error: #b93822;
+    --vault-1: #8849ff;
+    --vault-2: #ff4949;
+    --vault-3: #cc6200;
+    --vault-4: #006678;
+    --vault-5: #3b88fc;
+    --vault-6: #dd11b0;
+    --vault-7: #cb0126;
+    --vault-8: #ff7a00;
+    --vault-9: #757575;
+    --vault-10: #149aa1;
     --backdrop: rgba(0, 0, 0, 0.28);
     --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
 
@@ -167,6 +221,7 @@
 
 :root[data-theme="light"] {
   --bg: #ececec;
+  --between: #f3f3f3;
   --surface: #fafafa;
   --fg: #2c2c2c;
   --fg-dim: #565656;
@@ -181,6 +236,16 @@
   --on-strong: #fafafa;
   --selection: rgba(0, 0, 0, 0.16);
   --error: #b93822;
+  --vault-1: #8849ff;
+  --vault-2: #ff4949;
+  --vault-3: #cc6200;
+  --vault-4: #006678;
+  --vault-5: #3b88fc;
+  --vault-6: #dd11b0;
+  --vault-7: #cb0126;
+  --vault-8: #ff7a00;
+  --vault-9: #757575;
+  --vault-10: #149aa1;
   --backdrop: rgba(0, 0, 0, 0.28);
   --shadow-menu: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.16);
 

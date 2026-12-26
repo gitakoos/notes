@@ -8,7 +8,8 @@ import { TEXT } from "../text";
 import { findVaults, likelyVaults } from "../vaults";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
-import { button, el, emptyPlace, icon, iconButton, nameTile, takeWordsAsTyped } from "./dom";
+import { button, el, emptyPlace, icon, iconButton, takeWordsAsTyped, vaultTile } from "./dom";
+import { noteIcon } from "./kinds";
 import type { ContextMenu, MenuItem } from "./popover";
 import { menuTool } from "./tool";
 
@@ -63,8 +64,8 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
   const noteRow = (note: Note): HTMLElement => {
     const title = note.title || TEXT.untitled;
     const open = run(() => actions.openNote(note.id));
-    if (!isPhone) return row(icon(ICONS.note), title, placeOf(state, note), open);
-    const b = row(icon(ICONS.note), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(state, note)])]), "", open);
+    if (!isPhone) return row(icon(noteIcon(note)), title, placeOf(state, note), open);
+    const b = row(icon(noteIcon(note)), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(state, note)])]), "", open);
     b.classList.add("is-tall");
     return b;
   };
@@ -72,7 +73,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     const snippet = snippetOf(note, input.value);
     const name = el("span", "choice-two", [el("span", "choice-name", [note.title || TEXT.untitled]), snippet && shown(snippet)]);
     const b = row(
-      icon(ICONS.note),
+      icon(noteIcon(note)),
       name,
       isPhone ? "" : placeOf(state, note),
       run(() => {
@@ -84,7 +85,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     b.classList.add("is-tall");
     return b;
   };
-  const vaultRow = (vault: AppState["vaults"][number]): HTMLElement => row(nameTile(vault.name), vault.name, "", run(() => actions.openVault(vault.shareId)));
+  const vaultRow = (vault: AppState["vaults"][number]): HTMLElement => row(vaultTile(vault), vault.name, "", run(() => actions.openVault(vault.shareId)));
 
   const group = <T>(title: string, items: readonly T[], toRow: (item: T) => HTMLElement, step = STEP): HTMLElement[] => {
     if (!items.length) return [];

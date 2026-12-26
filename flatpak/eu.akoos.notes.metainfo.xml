@@ -19,7 +19,7 @@
     <p>This is an independent project, not affiliated with, endorsed by, or supported by Proton AG. It works through pass-cli, Proton's open source command line tool, with a few commands added.</p>
   </description>
   <launchable type="desktop-id">eu.akoos.notes.desktop</launchable>
-  <url type="homepage">https://notes.akoos.eu</url>
+  <url type="homepage">https://www.notesforproton.eu</url>
   <url type="vcs-browser">https://github.com/gitakoos/notes</url>
   <branding>
     <color type="primary" scheme_preference="light">#ececec</color>
@@ -30,6 +30,6 @@
     <display_length compare="ge">720</display_length>
   </requires>
   <releases>
-    <release version="0.1.0" date="2026-12-25" />
+    <release version="0.1.0" date="2026-12-26" />
   </releases>
 </component>

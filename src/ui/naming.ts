@@ -1,7 +1,6 @@
+import { MAX_NAME } from "../pass/lengths";
+import { limited } from "./counter";
 import { el } from "./dom";
-
-/** The longest name Proton gets from here (`check_title` in the Rust host). */
-const MAX_NAME = 500;
 
 let active = false;
 
@@ -16,7 +15,6 @@ export function nameField(value: string, label: string, done: (name: string | nu
   input.setAttribute("aria-label", label);
   input.autocomplete = "off";
   input.spellcheck = false;
-  input.maxLength = MAX_NAME;
   let isDone = false;
   const finish = (name: string | null): void => {
     if (isDone) return;
@@ -36,21 +34,22 @@ export function nameField(value: string, label: string, done: (name: string | nu
 /** Starts typing in a field that is in the page now. */
 export function startNaming(input: HTMLInputElement): void {
   active = true;
+  input.after(limited(input, MAX_NAME));
   input.scrollIntoView({ block: "nearest" });
   input.focus();
   input.select();
   if (document.activeElement !== input) active = false;
 }
 
-/** Turns the name of a row (its button marked with `data-open`) into a field; `redraw` draws the list again after it. */
+/** Turns the name of a row (its button marked with `data-open`, or the row itself) into a field; `redraw` draws the list again after it. */
 export function renameRow(row: Element | null, value: string, label: string, save: (name: string) => void, redraw: () => void): void {
-  const open = row?.querySelector<HTMLElement>("[data-open]");
+  const open = row?.matches("[data-open]") ? (row as HTMLElement) : row?.querySelector<HTMLElement>("[data-open]");
   if (!open) return;
   const input = nameField(value, label, (name) => {
     if (name) save(name);
     redraw();
   });
-  const lead = open.querySelector(".icon, .tile");
+  const lead = open.querySelector(":scope > .icon, :scope > .tile, :scope > .vault-card-head, .note-row-head > .icon");
   open.replaceWith(el("div", open.className, [lead, input]));
   startNaming(input);
 }

@@ -1,8 +1,8 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index dfe41e0..e247e2e 100644
+index 456c30e..418a300 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -1130,16 +1130,6 @@ dependencies = [
+@@ -1100,16 +1100,6 @@ dependencies = [
   "crossbeam-utils",
  ]
  
@@ -19,27 +19,27 @@ index dfe41e0..e247e2e 100644
  [[package]]
  name = "const-oid"
  version = "0.9.6"
-@@ -4296,61 +4286,6 @@ dependencies = [
+@@ -4257,61 +4247,6 @@ dependencies = [
   "tokio",
  ]
  
 -[[package]]
 -name = "pass-mobile-sdk"
--version = "2.8.1"
+-version = "2.8.2"
 -dependencies = [
 - "pass-sdk-common",
 -]
 -
 -[[package]]
 -name = "pass-python-sdk"
--version = "2.8.1"
+-version = "2.8.2"
 -dependencies = [
 - "pass-sdk-common",
 -]
 -
 -[[package]]
 -name = "pass-sdk-common"
--version = "2.8.1"
+-version = "2.8.2"
 -dependencies = [
 - "anyhow",
 - "async-trait",
@@ -53,14 +53,14 @@ index dfe41e0..e247e2e 100644
 -
 -[[package]]
 -name = "pass-uniffi-bindgen"
--version = "2.8.1"
+-version = "2.8.2"
 -dependencies = [
 - "uniffi",
 -]
 -
 -[[package]]
 -name = "pass-web-sdk"
--version = "2.8.1"
+-version = "2.8.2"
 -dependencies = [
 - "anyhow",
 - "async-trait",
@@ -81,7 +81,7 @@ index dfe41e0..e247e2e 100644
  [[package]]
  name = "passkey"
  version = "0.6.0"
-@@ -5946,15 +5881,6 @@ dependencies = [
+@@ -5886,15 +5821,6 @@ dependencies = [
   "serde_core",
  ]
  
@@ -96,9 +96,9 @@ index dfe41e0..e247e2e 100644
 -
  [[package]]
  name = "serde"
- version = "1.0.229"
-@@ -7192,9 +7118,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
- checksum = "76407f5f396a2c949a069eff4a9fca9ce462410eb872bffef4c2b7b89804a77a"
+ version = "1.0.230"
+@@ -7117,9 +7043,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "555ca4a960ec148b0448352af0e06b41c11c553c544cf729d6309ce5fc31841b"
  dependencies = [
   "anyhow",
 - "camino",
@@ -108,7 +108,7 @@ index dfe41e0..e247e2e 100644
   "uniffi_core",
   "uniffi_macros",
 diff --git a/Cargo.toml b/Cargo.toml
-index 5a6a961..32d7fe5 100644
+index db2dc26..f4358dd 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
 @@ -6,8 +6,6 @@ default-members = [
@@ -185,6 +185,65 @@ index 61d97f6..f726363 100644
      config.environment = std::env::var(ENVIRONMENT_ENV_VAR).ok();
      config.proxy_config = proxy_config_from_env();
      config.debug_config = debug_config_from_env();
+diff --git a/pass-cli/src/commands/item/list.rs b/pass-cli/src/commands/item/list.rs
+index 9233643..4191548 100644
+--- a/pass-cli/src/commands/item/list.rs
++++ b/pass-cli/src/commands/item/list.rs
+@@ -257,7 +257,7 @@ impl ListItemsQuery {
+ pub async fn run(
+     client: PassClient,
+     query: ListItemsQuery,
+-    filter_type: Option<FilterType>,
++    filter_type: Vec<FilterType>,
+     filter_state: Option<FilterState>,
+     sort_by: Option<SortBy>,
+     output: Option<OutputFormat>,
+@@ -296,8 +296,12 @@ pub async fn run(
+         .await
+         .context("Error listing items")?;
+ 
+-    if let Some(filter) = filter_type {
+-        items.retain(|item| filter.matches(&item.content.content));
++    if !filter_type.is_empty() {
++        items.retain(|item| {
++            filter_type
++                .iter()
++                .any(|filter| filter.matches(&item.content.content))
++        });
+     }
+ 
+     if let Some(filter) = filter_state {
+diff --git a/pass-cli/src/commands/item/mod.rs b/pass-cli/src/commands/item/mod.rs
+index ac99f5b..f346aab 100644
+--- a/pass-cli/src/commands/item/mod.rs
++++ b/pass-cli/src/commands/item/mod.rs
+@@ -67,9 +67,10 @@ pub enum ItemCommands {
+         vault_name_pos: Option<String>,
+         #[arg(
+             long,
+-            help = "Filter items by type (note, login, alias, credit-card, identity, ssh-key, wifi, custom)"
++            value_delimiter = ',',
++            help = "Filter items by type (note, login, alias, credit-card, identity, ssh-key, wifi, custom); several with commas between them"
+         )]
+-        filter_type: Option<FilterType>,
++        filter_type: Vec<FilterType>,
+         #[arg(long, help = "Filter items by state (active, trashed)")]
+         filter_state: Option<FilterState>,
+         #[arg(
+diff --git a/pass-cli/src/commands/login.rs b/pass-cli/src/commands/login.rs
+index 12c43ae..c8c85e7 100644
+--- a/pass-cli/src/commands/login.rs
++++ b/pass-cli/src/commands/login.rs
+@@ -34,7 +34,8 @@ async fn is_login_allowed(_client: &PassClient) -> Result<bool> {
+ 
+ #[cfg(not(feature = "no-login-restriction"))]
+ async fn is_login_allowed(client: &PassClient) -> Result<bool> {
+-    let can_use = client.can_use_cli().await?;
++    // Proton's PassCanUseCli switch does not seem to be on for the name of Notes, so it is not asked; the plan still counts.
++    let can_use = client.get_user_access().await?.plan.cli_allowed == Some(true);
+     if !can_use {
+         warn!("Your account is not allowed to use the CLI");
+     }
 diff --git a/pass-cli/src/commands/logout.rs b/pass-cli/src/commands/logout.rs
 index 2d9420a..570f6e7 100644
 --- a/pass-cli/src/commands/logout.rs
@@ -231,10 +290,10 @@ index 7beef76..2e7acce 100644
  pub mod personal_access_token;
 diff --git a/pass-cli/src/commands/note.rs b/pass-cli/src/commands/note.rs
 new file mode 100644
-index 0000000..0bd9a46
+index 0000000..10e0acc
 --- /dev/null
 +++ b/pass-cli/src/commands/note.rs
-@@ -0,0 +1,256 @@
+@@ -0,0 +1,632 @@
 +/*
 + *  Copyright (c) 2026 Proton AG
 + *  This file is part of Proton AG and Proton Pass.
@@ -262,15 +321,17 @@ index 0000000..0bd9a46
 +use clap::Subcommand;
 +use pass::custom::{CustomFieldContentPayload, CustomFieldPayload};
 +use pass::domain::{
-+    AttachmentId, EventAction, ExtraFieldKind, FolderId, ItemExtraField, ItemExtraFieldContent,
-+    ItemId, ShareId,
++    AttachmentId, CustomItem, EventAction, ExtraFieldKind, FolderId, InviteId, ItemContent,
++    ItemExtraField, ItemExtraFieldContent, ItemId, NoteItem, ShareId, ShareRole, SshKeyItem,
++    TargetType, WifiItem, WifiSecurity,
 +};
-+use pass::{ImportedNote, NoteEdit};
-+use std::io::Read;
++use pass::{AttachmentReadError, AttachmentReader, FieldPlace, ImportedNote, NoteEdit, SecureLink};
++use std::io::{Read, Write};
++use std::sync::{Arc, Mutex};
 +
 +#[derive(Subcommand)]
 +pub enum NoteCommands {
-+    #[command(about = "List the older versions of a note")]
++    #[command(about = "List the older versions of a note with their fields, as JSON")]
 +    History {
 +        #[arg(long, help = "Share ID of the vault containing the note")]
 +        share_id: String,
@@ -289,6 +350,47 @@ index 0000000..0bd9a46
 +        #[arg(long, help = "Share ID of the vault to make the notes in")]
 +        share_id: String,
 +    },
++    #[command(about = "Show who a note is shared with and the links to it, as JSON")]
++    Shared {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++    #[command(about = "Make a secure link to a note, from JSON on the standard input")]
++    Link {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++    #[command(about = "Delete a secure link to a note")]
++    Unlink {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++        #[arg(long, help = "ID of the link to delete")]
++        link_id: String,
++    },
++    #[command(about = "Share a note with somebody, from JSON on the standard input")]
++    Invite {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++    #[command(about = "Take back an invitation to a note")]
++    Uninvite {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++        #[arg(long, help = "ID of the invitation")]
++        invite_id: String,
++        #[arg(long, help = "The invited one has no Proton account yet")]
++        new_user: bool,
++    },
 +    #[command(about = "Delete an attachment of a note")]
 +    Detach {
 +        #[arg(long, help = "Share ID of the vault containing the note")]
@@ -298,6 +400,66 @@ index 0000000..0bd9a46
 +        #[arg(long, help = "ID of the attachment to delete")]
 +        attachment_id: String,
 +    },
++    #[command(about = "Attach the standard input to a note as a file")]
++    Attach {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++        #[arg(long, help = "Name of the file")]
++        name: String,
++        #[arg(long, help = "How many bytes the file has")]
++        size: u64,
++    },
++    #[command(about = "Write an attachment of a note to the standard output, and nothing else")]
++    File {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++        #[arg(long, help = "ID of the attachment")]
++        attachment_id: String,
++    },
++}
++
++/// The bytes of a file as they come, up to the size it was said to have.
++struct Incoming<R>(Mutex<R>);
++
++impl<R: Read + Send> AttachmentReader for Incoming<R> {
++    fn read(&self, max_len: u32) -> std::result::Result<Vec<u8>, AttachmentReadError> {
++        let failed = |reason: String| AttachmentReadError::Generic { reason };
++        let mut from = self.0.lock().map_err(|e| failed(e.to_string()))?;
++        let mut part = Vec::new();
++        (&mut *from)
++            .take(u64::from(max_len))
++            .read_to_end(&mut part)
++            .map_err(|e| failed(e.to_string()))?;
++        Ok(part)
++    }
++}
++
++/// Writes an attached file to the standard output, part by part as it is opened.
++async fn write_file(
++    client: &PassClient,
++    share_id: &ShareId,
++    item_id: &ItemId,
++    attachment_id: &str,
++) -> Result<()> {
++    let item = client.view_item(share_id, item_id).await?;
++    let attachment = item
++        .attachments
++        .into_iter()
++        .find(|attachment| attachment.id.value() == attachment_id)
++        .context("Attachment not found")?;
++    client
++        .download_attachment(share_id, item_id, &attachment, |part: Vec<u8>| async move {
++            let mut out = std::io::stdout().lock();
++            out.write_all(&part)
++                .and_then(|()| out.flush())
++                .context("Error writing the file")
++        })
++        .await
++        .context("Error downloading attachment")
 +}
 +
 +#[derive(serde::Serialize)]
@@ -306,6 +468,9 @@ index 0000000..0bd9a46
 +    time: u64,
 +    title: String,
 +    note: String,
++    /// What an item that is not a note has of its own, and the extra fields, as `item view` gives them.
++    content: ItemContent,
++    extra_fields: Vec<ItemExtraField>,
 +}
 +
 +#[derive(serde::Serialize)]
@@ -327,13 +492,50 @@ index 0000000..0bd9a46
 +struct Edit {
 +    title: Option<String>,
 +    note: Option<String>,
++    place: Option<String>,
 +    from: Option<Field>,
 +    to: Option<Field>,
++}
++
++/// What is made: a note, or one of the items that are like it.
++#[derive(serde::Deserialize, Default)]
++#[serde(rename_all = "kebab-case")]
++enum NewKind {
++    #[default]
++    Note,
++    Custom,
++    SshKey,
++    Wifi,
++}
++
++impl NewKind {
++    /// The item without anything in it.
++    fn content(&self) -> ItemContent {
++        match self {
++            Self::Note => ItemContent::Note(NoteItem),
++            Self::Custom => ItemContent::Custom(CustomItem { sections: vec![] }),
++            Self::SshKey => ItemContent::SshKey(SshKeyItem {
++                private_key: String::new(),
++                public_key: String::new(),
++                sections: vec![],
++            }),
++            Self::Wifi => ItemContent::Wifi(WifiItem {
++                ssid: String::new(),
++                password: String::new(),
++                security: WifiSecurity::default(),
++                sections: vec![],
++            }),
++        }
++    }
 +}
 +
 +#[derive(serde::Deserialize)]
 +#[serde(deny_unknown_fields)]
 +struct NewNote {
++    #[serde(default)]
++    kind: NewKind,
++    #[serde(default)]
++    fields: Vec<Field>,
 +    title: String,
 +    note: String,
 +    folder_id: Option<String>,
@@ -359,10 +561,29 @@ index 0000000..0bd9a46
 +}
 +
 +fn wanted(field: Field) -> Result<CustomFieldPayload> {
-+    let kind: ExtraFieldKind = field.kind.parse()?;
++    let content = if field.kind == "timestamp" {
++        CustomFieldContentPayload::Timestamp(field.value.parse().context("Invalid timestamp")?)
++    } else {
++        let kind: ExtraFieldKind = field.kind.parse()?;
++        CustomFieldContentPayload::new(kind, field.value)
++    };
 +    Ok(CustomFieldPayload {
 +        field_name: field.name,
-+        content: CustomFieldContentPayload::new(kind, field.value),
++        content,
++    })
++}
++
++/// Where a field stands: `s0` is the first section, the others are the fixed fields of an SSH key and a network.
++fn place(name: &str) -> Result<FieldPlace> {
++    Ok(match name {
++        "ssid" => FieldPlace::Ssid,
++        "password" => FieldPlace::Password,
++        "public-key" => FieldPlace::PublicKey,
++        "private-key" => FieldPlace::PrivateKey,
++        _ => match name.strip_prefix('s').map(str::parse) {
++            Some(Ok(section)) => FieldPlace::Section(section),
++            _ => bail!("Invalid place of a field"),
++        },
 +    })
 +}
 +
@@ -373,10 +594,105 @@ index 0000000..0bd9a46
 +        Ok(Self {
 +            title: edit.title,
 +            note: edit.note,
++            place: edit.place.as_deref().map_or(Ok(FieldPlace::Extra), place)?,
 +            from: edit.from.map(existing).transpose()?,
 +            to: edit.to.map(wanted).transpose()?,
 +        })
 +    }
++}
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct NewLink {
++    /// Seconds from now.
++    expires_in: u64,
++    max_reads: Option<u32>,
++}
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct NewMember {
++    email: String,
++    role: String,
++}
++
++/// Somebody who can open the note, or is invited to it.
++#[derive(serde::Serialize)]
++struct Person {
++    id: String,
++    email: String,
++    role: &'static str,
++}
++
++impl Person {
++    fn new(id: &str, email: String, role: &ShareRole) -> Self {
++        Self {
++            id: id.into(),
++            email,
++            role: match role {
++                ShareRole::Owner => "owner",
++                ShareRole::Manager => "manager",
++                ShareRole::Editor => "editor",
++                ShareRole::Viewer => "viewer",
++                ShareRole::Custom { .. } => "other",
++            },
++        }
++    }
++}
++
++/// `null` stands for what Proton did not tell: only who manages a vault may see all of it.
++#[derive(serde::Serialize)]
++struct Shared {
++    links: Option<Vec<SecureLink>>,
++    members: Option<Vec<Person>>,
++    invites: Option<Vec<Person>>,
++    new_invites: Option<Vec<Person>>,
++}
++
++async fn shared(client: &PassClient, share_id: &ShareId, item_id: &ItemId) -> Result<()> {
++    let links = client.list_secure_links(share_id, item_id).await;
++    let members = client.list_item_members(share_id, item_id).await;
++    let invites = client.list_share_invites(share_id).await;
++    let (links, members, invites) = match (links, members, invites) {
++        (Err(error), Err(_), Err(_)) => return Err(error),
++        (links, members, invites) => (links.ok(), members.ok(), invites.ok()),
++    };
++    let role = |id: &str| ShareRole::from_value(id, false, 0);
++    let is_here = |target: &str| target == item_id.value();
++    let (invites, new_invites) = invites
++        .map(|all| (all.invites, all.new_user_invites))
++        .unzip();
++    let shared = Shared {
++        links,
++        members: members.map(|all| {
++            all.into_iter()
++                .filter(|member| matches!(member.target_type, TargetType::Item))
++                .map(|m| Person::new(m.member_share_id.value(), m.email, &m.role))
++                .collect()
++        }),
++        invites: invites.map(|all| {
++            all.into_iter()
++                .filter(|invite| is_here(&invite.target_id))
++                .map(|i| Person::new(i.id.value(), i.invited_email, &role(&i.share_role_id)))
++                .collect()
++        }),
++        new_invites: new_invites.map(|all| {
++            all.into_iter()
++                .filter(|invite| is_here(&invite.target_id))
++                .map(|i| Person::new(&i.id, i.invited_email, &role(&i.share_role_id)))
++                .collect()
++        }),
++    };
++    println!("{}", serde_json::to_string(&shared)?);
++    Ok(())
++}
++
++fn role_of(name: &str) -> Result<ShareRole> {
++    Ok(match name {
++        "viewer" => ShareRole::Viewer,
++        "editor" => ShareRole::Editor,
++        _ => bail!("Invalid role"),
++    })
 +}
 +
 +fn from_stdin<T: serde::de::DeserializeOwned>() -> Result<T> {
@@ -398,6 +714,8 @@ index 0000000..0bd9a46
 +            time: version.time,
 +            title: version.item.content.title,
 +            note: version.item.content.note,
++            content: version.item.content.content,
++            extra_fields: version.item.content.extra_fields,
 +        })
 +        .collect();
 +    let unopened = history.unopened;
@@ -412,14 +730,22 @@ index 0000000..0bd9a46
 +    let notes: Vec<NewNote> = from_stdin()?;
 +    let notes = notes
 +        .into_iter()
-+        .map(|note| ImportedNote {
-+            title: note.title,
-+            note: note.note,
-+            folder_id: note.folder_id.map(FolderId::new),
-+            created: note.created,
-+            modified: note.modified,
++        .map(|note| {
++            Ok(ImportedNote {
++                content: note.kind.content(),
++                extra_fields: note
++                    .fields
++                    .into_iter()
++                    .map(existing)
++                    .collect::<Result<_>>()?,
++                title: note.title,
++                note: note.note,
++                folder_id: note.folder_id.map(FolderId::new),
++                created: note.created,
++                modified: note.modified,
++            })
 +        })
-+        .collect();
++        .collect::<Result<_>>()?;
 +    let ids = client.import_notes(share_id, notes).await?;
 +    let ids: Vec<&str> = ids.iter().map(|id| id.value()).collect();
 +    println!(
@@ -448,6 +774,56 @@ index 0000000..0bd9a46
 +            import(&client, &share_id).await?;
 +            (EventAction::ItemCreate, share_id, None)
 +        }
++        NoteCommands::Shared { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            shared(&client, &share_id, &item_id).await?;
++            (EventAction::ItemRead, share_id, Some(item_id))
++        }
++        NoteCommands::Link { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            let NewLink {
++                expires_in,
++                max_reads,
++            } = from_stdin()?;
++            let link = client
++                .create_secure_link(&share_id, &item_id, expires_in, max_reads)
++                .await?;
++            println!("{}", serde_json::to_string(&link)?);
++            (EventAction::ItemRead, share_id, Some(item_id))
++        }
++        NoteCommands::Unlink {
++            share_id,
++            item_id,
++            link_id,
++        } => {
++            client.delete_secure_link(&link_id).await?;
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
++        NoteCommands::Invite { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            let NewMember { email, role } = from_stdin()?;
++            client
++                .share_item(&share_id, &item_id, &email, &role_of(&role)?)
++                .await?;
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
++        NoteCommands::Uninvite {
++            share_id,
++            item_id,
++            invite_id,
++            new_user,
++        } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            if new_user {
++                client.cancel_new_user_invite(&share_id, &invite_id).await?;
++            } else {
++                client
++                    .cancel_invite(&share_id, &InviteId::new(invite_id))
++                    .await?;
++            }
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
 +        NoteCommands::Detach {
 +            share_id,
 +            item_id,
@@ -459,6 +835,29 @@ index 0000000..0bd9a46
 +                .await?;
 +            (EventAction::ItemUpdate, share_id, Some(item_id))
 +        }
++        NoteCommands::Attach {
++            share_id,
++            item_id,
++            name,
++            size,
++        } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            let file = Arc::new(Incoming(Mutex::new(std::io::stdin())));
++            client
++                .upload_attachment(&share_id, &item_id, &name, size, file, None)
++                .await
++                .context("Error uploading attachment")?;
++            (EventAction::ItemUpdate, share_id, Some(item_id))
++        }
++        NoteCommands::File {
++            share_id,
++            item_id,
++            attachment_id,
++        } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            write_file(&client, &share_id, &item_id, &attachment_id).await?;
++            (EventAction::ItemRead, share_id, Some(item_id))
++        }
 +    };
 +    send_reason_if_agent(&client, action, &share_id, item_id.as_ref()).await
 +}
@@ -466,6 +865,13 @@ index 0000000..0bd9a46
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
++
++    #[test]
++    fn a_file_is_read_in_parts_up_to_its_end() {
++        let file = Incoming(Mutex::new(&[7u8; 25][..]));
++        let sizes: Vec<usize> = (0..4).map(|_| file.read(10).unwrap().len()).collect();
++        assert_eq!(sizes, [10, 10, 5, 0]);
++    }
 +
 +    #[test]
 +    fn a_field_that_is_deleted_keeps_its_name_and_value_as_they_are() {
@@ -481,6 +887,35 @@ index 0000000..0bd9a46
 +    }
 +
 +    #[test]
++    fn a_field_of_a_section_and_a_fixed_one_have_a_place() {
++        assert_eq!(place("s12").unwrap(), FieldPlace::Section(12));
++        assert_eq!(place("private-key").unwrap(), FieldPlace::PrivateKey);
++        assert!(place("s").is_err() && place("title").is_err());
++    }
++
++    #[test]
++    fn a_new_item_is_a_note_unless_its_kind_is_said() {
++        let of = |json: &str| {
++            serde_json::from_str::<NewNote>(json)
++                .unwrap()
++                .kind
++                .content()
++        };
++        assert!(matches!(
++            of(r#"{"title": "a", "note": ""}"#),
++            ItemContent::Note(_)
++        ));
++        assert!(matches!(
++            of(r#"{"title": "a", "note": "", "kind": "ssh-key"}"#),
++            ItemContent::SshKey(_)
++        ));
++        assert!(
++            serde_json::from_str::<NewNote>(r#"{"title": "a", "note": "", "kind": "login"}"#)
++                .is_err()
++        );
++    }
++
++    #[test]
 +    fn an_unknown_key_or_field_type_is_refused() {
 +        assert!(serde_json::from_str::<Edit>(r#"{"text": "x"}"#).is_err());
 +        let field = Field {
@@ -491,8 +926,195 @@ index 0000000..0bd9a46
 +        assert!(wanted(field).is_err());
 +    }
 +}
+diff --git a/pass-cli/src/commands/vault/list.rs b/pass-cli/src/commands/vault/list.rs
+index 625d32c..cfe73a6 100644
+--- a/pass-cli/src/commands/vault/list.rs
++++ b/pass-cli/src/commands/vault/list.rs
+@@ -32,11 +32,25 @@ struct VaultEntry {
+     pub name: String,
+     pub vault_id: String,
+     pub share_id: String,
++    /// The number of the icon chosen in Proton Pass, from 1; nothing without one
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub icon: Option<u8>,
++    /// The number of the colour chosen in Proton Pass, from 1; nothing without one
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub color: Option<u8>,
++}
++
++/// "Unspecified" and "custom" come before the numbered ones.
++fn chosen(number: u8) -> Option<u8> {
++    number.checked_sub(1).filter(|number| *number > 0)
+ }
+ 
+ impl From<Vault> for VaultEntry {
+     fn from(vault: Vault) -> Self {
++        let display = vault.content.display_preferences;
+         Self {
++            icon: chosen(display.icon as u8),
++            color: chosen(display.color as u8),
+             name: vault.content.name,
+             share_id: vault.share_id.to_string(),
+             vault_id: vault.id.to_string(),
+@@ -78,3 +92,18 @@ fn print(vaults: VaultList, output: OutputFormat) -> Result<()> {
+ 
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use pass::domain::{VaultColor, VaultIcon};
++
++    #[test]
++    fn numbers_start_at_one_and_nothing_chosen_has_none() {
++        assert_eq!(chosen(VaultIcon::Icon1 as u8), Some(1));
++        assert_eq!(chosen(VaultIcon::Icon30 as u8), Some(30));
++        assert_eq!(chosen(VaultColor::Color10 as u8), Some(10));
++        assert_eq!(chosen(VaultIcon::Custom as u8), None);
++        assert_eq!(chosen(VaultColor::Unspecified as u8), None);
++    }
++}
+diff --git a/pass-cli/src/commands/vault/mod.rs b/pass-cli/src/commands/vault/mod.rs
+index 90875cc..ddc988f 100644
+--- a/pass-cli/src/commands/vault/mod.rs
++++ b/pass-cli/src/commands/vault/mod.rs
+@@ -80,7 +80,11 @@ pub enum VaultCommands {
+         #[arg(long, help = "Name of the vault")]
+         vault_name: Option<String>,
+         #[arg(long, help = "New name of the vault")]
+-        name: String,
++        name: Option<String>,
++        #[arg(long, help = "Number of its new icon, from 1 to 30")]
++        icon: Option<u8>,
++        #[arg(long, help = "Number of its new color, from 1 to 10")]
++        color: Option<u8>,
+     },
+     #[command(about = "Manage vault members", subcommand)]
+     Member(member::MemberCommands),
+@@ -124,9 +128,11 @@ pub async fn run(subcommand: VaultCommands, client: PassClient) -> Result<()> {
+             share_id,
+             vault_name,
+             name,
++            icon,
++            color,
+         } => {
+             let query = VaultQuery::new(share_id, vault_name)?;
+-            update::run(client, query, name).await
++            update::run(client, query, name, icon, color).await
+         }
+         VaultCommands::Create { name } => create::run(client, name).await,
+         VaultCommands::Member(member_cmd) => member::run(client, member_cmd).await,
+diff --git a/pass-cli/src/commands/vault/update.rs b/pass-cli/src/commands/vault/update.rs
+index 13459a6..3c95fd2 100644
+--- a/pass-cli/src/commands/vault/update.rs
++++ b/pass-cli/src/commands/vault/update.rs
+@@ -22,13 +22,78 @@ use crate::commands::item::agent_monitor::{ensure_reason_if_agent, send_reason_i
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::{Context, Result};
+ use pass::UpdateVaultArgs;
+-use pass::domain::EventAction;
++use pass::domain::{EventAction, VaultColor, VaultIcon};
+ 
+-pub async fn run(client: PassClient, query: VaultQuery, name: String) -> Result<()> {
++const ICONS: [VaultIcon; 30] = [
++    VaultIcon::Icon1,
++    VaultIcon::Icon2,
++    VaultIcon::Icon3,
++    VaultIcon::Icon4,
++    VaultIcon::Icon5,
++    VaultIcon::Icon6,
++    VaultIcon::Icon7,
++    VaultIcon::Icon8,
++    VaultIcon::Icon9,
++    VaultIcon::Icon10,
++    VaultIcon::Icon11,
++    VaultIcon::Icon12,
++    VaultIcon::Icon13,
++    VaultIcon::Icon14,
++    VaultIcon::Icon15,
++    VaultIcon::Icon16,
++    VaultIcon::Icon17,
++    VaultIcon::Icon18,
++    VaultIcon::Icon19,
++    VaultIcon::Icon20,
++    VaultIcon::Icon21,
++    VaultIcon::Icon22,
++    VaultIcon::Icon23,
++    VaultIcon::Icon24,
++    VaultIcon::Icon25,
++    VaultIcon::Icon26,
++    VaultIcon::Icon27,
++    VaultIcon::Icon28,
++    VaultIcon::Icon29,
++    VaultIcon::Icon30,
++];
++
++const COLORS: [VaultColor; 10] = [
++    VaultColor::Color1,
++    VaultColor::Color2,
++    VaultColor::Color3,
++    VaultColor::Color4,
++    VaultColor::Color5,
++    VaultColor::Color6,
++    VaultColor::Color7,
++    VaultColor::Color8,
++    VaultColor::Color9,
++    VaultColor::Color10,
++];
++
++/// The choice with a number, as `vault list` tells it: from 1.
++fn numbered<T: Copy>(choices: &[T], number: Option<u8>) -> Result<Option<T>> {
++    let Some(number) = number else {
++        return Ok(None);
++    };
++    let at = usize::from(number).checked_sub(1);
++    let choice = at.and_then(|at| choices.get(at)).copied();
++    choice
++        .map(Some)
++        .with_context(|| format!("No choice with the number {number}"))
++}
++
++pub async fn run(
++    client: PassClient,
++    query: VaultQuery,
++    name: Option<String>,
++    icon: Option<u8>,
++    color: Option<u8>,
++) -> Result<()> {
+     ensure_reason_if_agent(&client)?;
+ 
+     let share_id = query.resolve(&client).await?;
+-    let args = UpdateVaultArgs::new(name).context("invalid args for update vault")?;
++    let args = UpdateVaultArgs::with_look(name, numbered(&ICONS, icon)?, numbered(&COLORS, color)?)
++        .context("invalid args for update vault")?;
+     client
+         .update_vault(&share_id, args)
+         .await
+@@ -38,3 +103,21 @@ pub async fn run(client: PassClient, query: VaultQuery, name: String) -> Result<
+     println!("Updated vault");
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_number_is_the_icon_or_colour_with_that_number() {
++        assert_eq!(numbered(&ICONS, Some(1)).unwrap(), Some(VaultIcon::Icon1));
++        assert_eq!(numbered(&ICONS, Some(30)).unwrap(), Some(VaultIcon::Icon30));
++        assert_eq!(
++            numbered(&COLORS, Some(10)).unwrap(),
++            Some(VaultColor::Color10)
++        );
++        assert_eq!(numbered(&COLORS, None).unwrap(), None);
++        assert!(numbered(&COLORS, Some(0)).is_err());
++        assert!(numbered(&COLORS, Some(11)).is_err());
++    }
++}
 diff --git a/pass-cli/src/features/keyring.rs b/pass-cli/src/features/keyring.rs
-index 2fed7a9..e37f39c 100644
+index 2fed7a9..e838c97 100644
 --- a/pass-cli/src/features/keyring.rs
 +++ b/pass-cli/src/features/keyring.rs
 @@ -28,7 +28,8 @@ use sha2::{Digest, Sha256};
@@ -505,8 +1127,26 @@ index 2fed7a9..e37f39c 100644
  const KEYRING_CREDENTIAL_NAME: &str = "cli-local-key";
  const XOR_KEY_LENGTH: usize = 32;
  
+@@ -142,15 +143,9 @@ impl KeyringKeyProvider {
+         self.session_exists() || self.base_dir.join(DATABASE_NAME).is_file()
+     }
+ 
+-    // Creates a session-scoped credential name: `cli-local-key:{sha256(abs(base_dir))}`.
++    // Notes has one session, whose folder moves with the program, so the name does not depend on the folder.
+     fn credential_name(&self) -> String {
+-        let canonical = self
+-            .base_dir
+-            .canonicalize()
+-            .unwrap_or_else(|_| self.base_dir.clone());
+-        let hash = Sha256::digest(canonical.to_string_lossy().as_bytes());
+-        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+-        format!("{KEYRING_CREDENTIAL_NAME}:{hex}")
++        KEYRING_CREDENTIAL_NAME.to_string()
+     }
+ 
+     fn build_entry_named(name: &str) -> Result<Entry> {
 diff --git a/pass-cli/src/main.rs b/pass-cli/src/main.rs
-index 169df59..46b7864 100644
+index 2ca8cb8..c82d9a3 100644
 --- a/pass-cli/src/main.rs
 +++ b/pass-cli/src/main.rs
 @@ -143,6 +143,11 @@ enum Commands {
@@ -521,7 +1161,7 @@ index 169df59..46b7864 100644
      #[command(about = "Folder operations")]
      Folder {
          #[command(subcommand)]
-@@ -420,6 +425,7 @@ async fn run_command(
+@@ -431,6 +436,7 @@ async fn run_command(
          } => commands::run::run(env_files, no_masking, command, client, store).await,
          Commands::Vault { command } => commands::vault::run(command, client).await,
          Commands::Item { command } => commands::item::run(command, client).await,
@@ -631,11 +1271,25 @@ index fe4c5ac..c8f5ccd 100644
      }
  }
  
+diff --git a/pass/src/item/download_attachment.rs b/pass/src/item/download_attachment.rs
+index 7f8a2a2..74f1ad4 100644
+--- a/pass/src/item/download_attachment.rs
++++ b/pass/src/item/download_attachment.rs
+@@ -106,7 +106,8 @@ impl<C: PassClientContext> PassClient<C> {
+             item_id,
+             attachment_id,
+             chunk_id
+-        );
++        )
++        .allowed_time(crate::item::upload_attachment::CHUNK_TIME);
+         let res = self.send(req).await.context("Error downloading chunk")?;
+ 
+         if !res.status().is_success() {
 diff --git a/pass/src/item/mod.rs b/pass/src/item/mod.rs
-index 1e6c00d..ffdc20d 100644
+index 1e6c00d..f5d5e6b 100644
 --- a/pass/src/item/mod.rs
 +++ b/pass/src/item/mod.rs
-@@ -30,6 +30,7 @@ pub(crate) mod list;
+@@ -30,12 +30,14 @@ pub(crate) mod list;
  mod members;
  mod r#move;
  mod move_to_folder;
@@ -643,12 +1297,19 @@ index 1e6c00d..ffdc20d 100644
  mod open;
  pub(crate) mod page_cache;
  mod pin;
+ pub(crate) mod read;
+ #[allow(dead_code)]
+ mod revisions;
++pub(crate) mod secure_links;
+ mod share;
+ mod trash;
+ mod update;
 diff --git a/pass/src/item/notes.rs b/pass/src/item/notes.rs
 new file mode 100644
-index 0000000..0bda264
+index 0000000..0c84cc7
 --- /dev/null
 +++ b/pass/src/item/notes.rs
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,582 @@
 +/*
 + *  Copyright (c) 2026 Proton AG
 + *  This file is part of Proton AG and Proton Pass.
@@ -672,10 +1333,10 @@ index 0000000..0bda264
 +//! many at once with their dates, and an extra field changed or deleted in place.
 +
 +use super::create::batch::{BatchCreateItemsRequest, BatchImportItemBody};
-+use super::create::custom::CustomFieldPayload;
++use super::create::custom::{CustomFieldContentPayload, CustomFieldPayload};
 +use crate::domain::{
-+    FolderId, Item, ItemContent, ItemData, ItemExtraField, ItemExtraFieldContent, ItemId, NoteItem,
-+    ShareId,
++    CustomSection, FolderId, Item, ItemContent, ItemData, ItemExtraField, ItemExtraFieldContent,
++    ItemId, ShareId,
 +};
 +use crate::item::list::ItemRevision;
 +use crate::pagination::SincePagination;
@@ -724,14 +1385,30 @@ index 0000000..0bda264
 +    pub unopened: usize,
 +}
 +
-+/// A note to make, with the dates it already has (Unix seconds).
++/// A note to make, or an item like it, with the dates it already has (Unix seconds).
 +#[derive(Clone, Debug)]
 +pub struct ImportedNote {
 +    pub title: String,
 +    pub note: String,
++    pub content: ItemContent,
++    pub extra_fields: Vec<ItemExtraField>,
 +    pub folder_id: Option<FolderId>,
 +    pub created: Option<u64>,
 +    pub modified: Option<u64>,
++}
++
++/// Where a field of an item stands.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub enum FieldPlace {
++    /// Among the extra fields every item can have.
++    #[default]
++    Extra,
++    /// In a section, by its number.
++    Section(usize),
++    Ssid,
++    Password,
++    PublicKey,
++    PrivateKey,
 +}
 +
 +/// What to change in a note. A field without `from` is new, one without `to` is deleted.
@@ -739,6 +1416,7 @@ index 0000000..0bda264
 +pub struct NoteEdit {
 +    pub title: Option<String>,
 +    pub note: Option<String>,
++    pub place: FieldPlace,
 +    pub from: Option<ItemExtraField>,
 +    pub to: Option<CustomFieldPayload>,
 +}
@@ -772,6 +1450,62 @@ index 0000000..0bda264
 +        (Timestamp(a), Timestamp(b)) => a == b,
 +        _ => false,
 +    }
++}
++
++fn sections(content: &mut ItemContent) -> Option<&mut Vec<CustomSection>> {
++    match content {
++        ItemContent::Custom(custom) => Some(&mut custom.sections),
++        ItemContent::SshKey(ssh) => Some(&mut ssh.sections),
++        ItemContent::Wifi(wifi) => Some(&mut wifi.sections),
++        _ => None,
++    }
++}
++
++/// Gives a fixed field of an SSH key or a network another value, exactly as it was typed.
++fn change_fixed(
++    here: &mut String,
++    from: Option<ItemExtraField>,
++    to: Option<CustomFieldPayload>,
++) -> Result<()> {
++    use ItemExtraFieldContent::{Hidden, Text};
++    let (Some(Text(from) | Hidden(from)), Some(to)) = (from.map(|field| field.content), to) else {
++        bail!("This field can only be changed");
++    };
++    if *here != from {
++        bail!("The field is not there any more");
++    }
++    *here = match to.content {
++        CustomFieldContentPayload::Text(value) | CustomFieldContentPayload::Hidden(value) => value,
++        _ => bail!("This field can only be a text"),
++    };
++    Ok(())
++}
++
++fn change_in(
++    data: &mut ItemData,
++    place: FieldPlace,
++    from: Option<ItemExtraField>,
++    to: Option<CustomFieldPayload>,
++) -> Result<()> {
++    let fixed = match (place, &mut data.content) {
++        (FieldPlace::Ssid, ItemContent::Wifi(wifi)) => &mut wifi.ssid,
++        (FieldPlace::Password, ItemContent::Wifi(wifi)) => &mut wifi.password,
++        (FieldPlace::PublicKey, ItemContent::SshKey(ssh)) => &mut ssh.public_key,
++        (FieldPlace::PrivateKey, ItemContent::SshKey(ssh)) => &mut ssh.private_key,
++        (FieldPlace::Extra | FieldPlace::Section(_), content) => {
++            let fields = match place {
++                FieldPlace::Section(at) => sections(content)
++                    .and_then(|sections| sections.get_mut(at))
++                    .map(|section| &mut section.section_fields)
++                    .ok_or_else(|| anyhow!("The field is not there any more"))?,
++                _ => &mut data.extra_fields,
++            };
++            let to = to.map(CustomFieldPayload::into_extra_field).transpose()?;
++            return change_field(fields, from, to);
++        }
++        _ => bail!("The item has no such field"),
++    };
++    change_fixed(fixed, from, to)
 +}
 +
 +impl<C: PassClientContext> PassClient<C> {
@@ -836,8 +1570,8 @@ index 0000000..0bda264
 +                note.title,
 +                note.note,
 +                ItemData::generate_uuid(),
-+                ItemContent::Note(NoteItem),
-+                vec![],
++                note.content,
++                note.extra_fields,
 +            )
 +            .context("Error creating note")?;
 +            let item = self
@@ -870,10 +1604,6 @@ index 0000000..0bda264
 +        item_id: &ItemId,
 +        edit: NoteEdit,
 +    ) -> Result<()> {
-+        let to = edit
-+            .to
-+            .map(CustomFieldPayload::into_extra_field)
-+            .transpose()?;
 +        self.action_guard(PermissionAction::UpdateItem {
 +            share_id: share_id.clone(),
 +            item_id: item_id.clone(),
@@ -888,8 +1618,14 @@ index 0000000..0bda264
 +            .ok_or_else(|| anyhow!("Item not found"))?
 +            .item
 +            .content;
-+        if !matches!(content.content, ItemContent::Note(_)) {
-+            bail!("The item is not a note");
++        if !matches!(
++            content.content,
++            ItemContent::Note(_)
++                | ItemContent::Custom(_)
++                | ItemContent::SshKey(_)
++                | ItemContent::Wifi(_)
++        ) {
++            bail!("The item is not a note or like one");
 +        }
 +        if let Some(title) = edit.title {
 +            content.title = title;
@@ -897,7 +1633,7 @@ index 0000000..0bda264
 +        if let Some(note) = edit.note {
 +            content.note = note;
 +        }
-+        change_field(&mut content.extra_fields, edit.from, to)?;
++        change_in(&mut content, edit.place, edit.from, edit.to)?;
 +        self.update_revision(share_id, item_id, revision, content)
 +            .await
 +            .context("Error updating item")
@@ -910,7 +1646,7 @@ index 0000000..0bda264
 +    use crate::PlanType;
 +    use crate::common::CodeResponse;
 +    use crate::domain::crypto::{EncryptionTag, decrypt};
-+    use crate::item::create::custom::CustomFieldContentPayload;
++    use crate::domain::{CustomItem, NoteItem, SshKeyItem};
 +    use crate::item::get_one::GetItemResponse;
 +    use crate::test_tools::*;
 +    use crate::utils::{b64_decode, b64_encode};
@@ -1010,6 +1746,8 @@ index 0000000..0bda264
 +        let one = |title: &str, created, modified| ImportedNote {
 +            title: title.into(),
 +            note: String::new(),
++            content: ItemContent::Note(NoteItem),
++            extra_fields: vec![],
 +            folder_id: None,
 +            created,
 +            modified,
@@ -1093,6 +1831,57 @@ index 0000000..0bda264
 +        assert_eq!(now.title, "New");
 +    }
 +
++    fn hidden(name: &str, value: &str) -> CustomFieldPayload {
++        CustomFieldPayload {
++            field_name: name.into(),
++            content: CustomFieldContentPayload::Hidden(value.into()),
++        }
++    }
++
++    #[test]
++    fn a_field_of_a_section_changes_in_its_section() {
++        let key = || field("Key", ItemExtraFieldContent::Hidden("1".into()));
++        let section = |name: &str| CustomSection {
++            section_name: name.into(),
++            section_fields: vec![key()],
++        };
++        let kind = ItemContent::Custom(CustomItem {
++            sections: vec![section("Test"), section("Live")],
++        });
++        let mut data =
++            ItemData::new("T".into(), String::new(), "uuid".into(), kind, vec![key()]).unwrap();
++        let to = Some(hidden("Key", "2"));
++        change_in(&mut data, FieldPlace::Section(1), Some(key()), to.clone()).unwrap();
++        assert!(change_in(&mut data, FieldPlace::Section(2), Some(key()), to).is_err());
++        let ItemContent::Custom(custom) = &data.content else {
++            panic!("another item");
++        };
++        assert_eq!(custom.sections[0], section("Test"));
++        let ItemExtraFieldContent::Hidden(value) = &custom.sections[1].section_fields[0].content
++        else {
++            panic!("another field");
++        };
++        assert_eq!(value, "2");
++        assert_eq!(data.extra_fields, [key()]);
++    }
++
++    #[test]
++    fn a_private_key_keeps_its_last_line_break_and_cannot_be_overwritten_unseen() {
++        let kind = ItemContent::SshKey(SshKeyItem {
++            private_key: String::new(),
++            public_key: String::new(),
++            sections: vec![],
++        });
++        let mut data =
++            ItemData::new("T".into(), String::new(), "uuid".into(), kind, vec![]).unwrap();
++        let empty = || Some(field("", ItemExtraFieldContent::Hidden(String::new())));
++        let place = FieldPlace::PrivateKey;
++        change_in(&mut data, place, empty(), Some(hidden("", "key\n"))).unwrap();
++        assert!(matches!(&data.content, ItemContent::SshKey(ssh) if ssh.private_key == "key\n"));
++        assert!(change_in(&mut data, place, empty(), Some(hidden("", "x"))).is_err());
++        assert!(change_in(&mut data, FieldPlace::Ssid, empty(), Some(hidden("", "x"))).is_err());
++    }
++
 +    #[muon_test::test]
 +    async fn a_field_changed_meanwhile_is_not_touched(server: muon_test::Server) {
 +        let from = field("Pin", ItemExtraFieldContent::Hidden("other".into()));
@@ -1101,6 +1890,358 @@ index 0000000..0bda264
 +            ..Default::default()
 +        };
 +        assert!(edited(server, edit).await.is_err());
++    }
++}
+diff --git a/pass/src/item/secure_links.rs b/pass/src/item/secure_links.rs
+new file mode 100644
+index 0000000..5c516ea
+--- /dev/null
++++ b/pass/src/item/secure_links.rs
+@@ -0,0 +1,346 @@
++/*
++ *  Copyright (c) 2026 Proton AG
++ *  This file is part of Proton AG and Proton Pass.
++ *
++ *  Proton Pass is free software: you can redistribute it and/or modify
++ *  it under the terms of the GNU General Public License as published by
++ *  the Free Software Foundation, either version 3 of the License, or
++ *  (at your option) any later version.
++ *
++ *  Proton Pass is distributed in the hope that it will be useful,
++ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
++ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ *  GNU General Public License for more details.
++ *
++ *  You should have received a copy of the GNU General Public License
++ *  along with Proton Pass.  If not, see <https://www.gnu.org/licenses/>.
++ *
++ */
++
++//! The secure links of an item: whoever has the link can open the item. The key of the link stands
++//! only behind the `#`, which no browser sends to a server.
++
++use crate::common::CodeResponse;
++use crate::domain::crypto::{EncryptionTag, decrypt, encrypt, generate_encryption_key};
++use crate::domain::{ItemId, ShareId};
++use crate::item::item_keys::OpenedItemKey;
++use crate::{PassClient, PassClientContext};
++use anyhow::{Context, Result, anyhow};
++use base64::Engine;
++use base64::engine::general_purpose::URL_SAFE_NO_PAD;
++use muon::{DELETE, GET, POST};
++
++#[derive(serde::Serialize)]
++struct CreateLinkRequest {
++    #[serde(rename = "Revision")]
++    revision: u64,
++    #[serde(rename = "ExpirationTime")]
++    expires_in: u64,
++    #[serde(rename = "MaxReadCount", skip_serializing_if = "Option::is_none")]
++    max_reads: Option<u32>,
++    #[serde(rename = "EncryptedItemKey")]
++    item_key: String,
++    #[serde(rename = "EncryptedLinkKey")]
++    link_key: String,
++    #[serde(rename = "LinkKeyShareKeyRotation")]
++    key_rotation: u8,
++    #[serde(rename = "LinkKeyEncryptedWithItemKey")]
++    is_with_item_key: bool,
++}
++
++#[derive(serde::Deserialize)]
++struct CreateLinkResponse {
++    #[serde(rename = "PublicLink")]
++    link: CreatedLink,
++}
++
++#[derive(serde::Deserialize)]
++struct CreatedLink {
++    #[serde(rename = "Url")]
++    url: String,
++    #[serde(rename = "PublicLinkID")]
++    id: String,
++    #[serde(rename = "ExpirationTime")]
++    expires: u64,
++}
++
++#[derive(serde::Deserialize)]
++struct LinksResponse {
++    #[serde(rename = "PublicLinks", default)]
++    links: Option<Vec<LinkResponse>>,
++}
++
++#[derive(serde::Deserialize)]
++struct LinkResponse {
++    #[serde(rename = "LinkID")]
++    id: String,
++    #[serde(rename = "ReadCount", default)]
++    reads: Option<u32>,
++    #[serde(rename = "MaxReadCount", default)]
++    max_reads: Option<u32>,
++    #[serde(rename = "ExpirationTime")]
++    expires: u64,
++    #[serde(rename = "ShareID")]
++    share_id: String,
++    #[serde(rename = "ItemID")]
++    item_id: String,
++    #[serde(rename = "LinkURL")]
++    url: String,
++    #[serde(rename = "EncryptedLinkKey")]
++    link_key: String,
++    #[serde(rename = "LinkKeyShareKeyRotation")]
++    key_rotation: u8,
++    #[serde(rename = "LinkKeyEncryptedWithItemKey", default)]
++    is_with_item_key: Option<bool>,
++    #[serde(rename = "Active", default)]
++    is_active: Option<bool>,
++}
++
++/// A link to an item. `url` is `None` when its key could not be opened.
++#[derive(Clone, Debug, serde::Serialize)]
++pub struct SecureLink {
++    pub id: String,
++    pub url: Option<String>,
++    pub reads: u32,
++    pub max_reads: Option<u32>,
++    pub expires: u64,
++    pub active: bool,
++}
++
++fn with_key(url: &str, key: &[u8]) -> String {
++    format!("{url}#{}", URL_SAFE_NO_PAD.encode(key))
++}
++
++impl<C: PassClientContext> PassClient<C> {
++    /// Makes a link that can be opened for `expires_in` seconds, at most `max_reads` times.
++    pub async fn create_secure_link(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++        expires_in: u64,
++        max_reads: Option<u32>,
++    ) -> Result<SecureLink> {
++        let item = self
++            .fetch_item_revision(share_id, item_id)
++            .await
++            .context("Error fetching item revision")?;
++        let item_key = self
++            .get_item_key(share_id, &item)
++            .await
++            .context("Error getting item key")?;
++        let link_key = generate_encryption_key();
++        let sealed = |data: &[u8], key: &[u8], tag| {
++            encrypt(data, key, tag)
++                .map(crate::utils::b64_encode)
++                .map_err(|_| anyhow!("Error encrypting the key of the link"))
++        };
++        let request = CreateLinkRequest {
++            revision: item.revision,
++            expires_in,
++            max_reads,
++            item_key: sealed(item_key.key.as_ref(), &link_key, EncryptionTag::ItemKey)?,
++            link_key: sealed(&link_key, item_key.key.as_ref(), EncryptionTag::LinkKey)?,
++            key_rotation: item_key.key_rotation,
++            is_with_item_key: true,
++        };
++        let req = POST!("/pass/v1/share/{share_id}/item/{item_id}/public_link")
++            .body_json(request)
++            .context("Error preparing the request")?;
++        let res = self.send(req).await.context("Error creating secure link")?;
++        let CreateLinkResponse { link } = assert_response!(res);
++        Ok(SecureLink {
++            id: link.id,
++            url: Some(with_key(&link.url, &link_key)),
++            reads: 0,
++            max_reads,
++            expires: link.expires,
++            active: true,
++        })
++    }
++
++    /// The links there are to an item.
++    pub async fn list_secure_links(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++    ) -> Result<Vec<SecureLink>> {
++        let res = self
++            .send(GET!("/pass/v1/public_link"))
++            .await
++            .context("Error listing secure links")?;
++        let response: LinksResponse = assert_response!(res);
++        let links: Vec<LinkResponse> = response
++            .links
++            .unwrap_or_default()
++            .into_iter()
++            .filter(|link| link.share_id == share_id.value() && link.item_id == item_id.value())
++            .collect();
++        if links.is_empty() {
++            return Ok(vec![]);
++        }
++        let item_key = self.get_item_key_by_ids(share_id, item_id).await?;
++        let mut found = Vec::with_capacity(links.len());
++        for link in links {
++            let key = self.open_link_key(share_id, &link, &item_key).await.ok();
++            found.push(SecureLink {
++                url: key.map(|key| with_key(&link.url, &key)),
++                id: link.id,
++                reads: link.reads.unwrap_or(0),
++                max_reads: link.max_reads,
++                expires: link.expires,
++                active: link.is_active.unwrap_or(true),
++            });
++        }
++        Ok(found)
++    }
++
++    async fn open_link_key(
++        &self,
++        share_id: &ShareId,
++        link: &LinkResponse,
++        item_key: &OpenedItemKey,
++    ) -> Result<Vec<u8>> {
++        let sealed = crate::utils::b64_decode(&link.link_key)?;
++        let open = |key: &[u8]| {
++            decrypt(&sealed, key, EncryptionTag::LinkKey)
++                .map_err(|_| anyhow!("Error decrypting the key of the link"))
++        };
++        if link.is_with_item_key.unwrap_or(false) {
++            return open(item_key.key.as_ref());
++        }
++        let share_key = self
++            .get_opened_share_key_by_rotation(share_id, link.key_rotation)
++            .await?;
++        open(&share_key.value())
++    }
++
++    /// Takes a link back: nobody can open it any more.
++    pub async fn delete_secure_link(&self, link_id: &str) -> Result<()> {
++        let res = self
++            .send(DELETE!("/pass/v1/public_link/{link_id}"))
++            .await
++            .context("Error deleting secure link")?;
++        let response: CodeResponse = assert_response!(res);
++        response.success_guard()
++    }
++
++    /// Takes back the invitation of somebody who has no Proton account yet.
++    pub async fn cancel_new_user_invite(&self, share_id: &ShareId, invite_id: &str) -> Result<()> {
++        let res = self
++            .send(DELETE!(
++                "/pass/v1/share/{share_id}/invite/new_user/{invite_id}"
++            ))
++            .await
++            .context("Error sending cancel invite request")?;
++        let response: CodeResponse = assert_response!(res);
++        response.success_guard()
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::PlanType;
++    use crate::domain::{ItemContent, ItemData, NoteItem};
++    use crate::test_tools::*;
++    use crate::utils::{b64_decode, b64_encode};
++    use muon::http::Method;
++    use serde_json::{Value, json};
++
++    const SHARE_ID: &str = "MyShareID";
++    const ITEM_ID: &str = "MyItemID";
++
++    /// A client with one note, and the key of the note.
++    async fn with_note(server: muon_test::Server) -> (TestPassClient, ProtonAPI, Vec<u8>) {
++        let (raw_client, api) = server.client::<()>();
++        let client = make_test_pass_client_with_setup(raw_client, &api, PlanType::Free).await;
++        setup_vault_share(&api, SHARE_ID);
++        setup_share_keys(&api, SHARE_ID);
++        let kind = ItemContent::Note(NoteItem);
++        let data = ItemData::new("T".into(), "text".into(), "uuid".into(), kind, vec![]).unwrap();
++        let sealed = encrypt_item_contents(data);
++        let item = ItemRevisionBuilder::new(ITEM_ID.to_string())
++            .with_revision(7)
++            .with_content(b64_encode(&sealed.encrypted_contents))
++            .with_item_key(Some(b64_encode(&sealed.encrypted_item_key)))
++            .build();
++        setup_item_revision(&api, SHARE_ID, ITEM_ID, item);
++        (client, api, sealed.item_key.0.clone())
++    }
++
++    fn ids() -> (ShareId, ItemId) {
++        (ShareId::new(SHARE_ID.into()), ItemId::new(ITEM_ID.into()))
++    }
++
++    #[muon_test::test]
++    async fn the_key_in_a_new_link_opens_the_key_of_the_item(server: muon_test::Server) {
++        let (client, api, item_key) = with_note(server).await;
++        api.handler_with_method(
++            Method::POST,
++            format!("/pass/v1/share/{SHARE_ID}/item/{ITEM_ID}/public_link"),
++            |_| {
++                success(json!({"PublicLink": {"Url": "https://pass.example/s/abc", "PublicLinkID": "L", "ExpirationTime": 99}}))
++            },
++        );
++        let recorder = api.new_recorder();
++        let (share_id, item_id) = ids();
++        let link = client
++            .create_secure_link(&share_id, &item_id, 3600, None)
++            .await
++            .unwrap();
++
++        let url = link.url.unwrap();
++        let (address, key) = url.split_once('#').unwrap();
++        assert_eq!(address, "https://pass.example/s/abc");
++        let key = URL_SAFE_NO_PAD.decode(key).unwrap();
++        let request = recorder
++            .read()
++            .into_iter()
++            .find(|r| r.method().as_str() == "POST");
++        let sent: Value = serde_json::from_slice(request.unwrap().body()).unwrap();
++        let opened = |name: &str, key: &[u8], tag| {
++            decrypt(&b64_decode(sent[name].as_str().unwrap()).unwrap(), key, tag).unwrap()
++        };
++        assert_eq!(
++            opened("EncryptedItemKey", &key, EncryptionTag::ItemKey),
++            item_key
++        );
++        assert_eq!(
++            opened("EncryptedLinkKey", &item_key, EncryptionTag::LinkKey),
++            key
++        );
++        assert_eq!(
++            (&sent["Revision"], &sent["ExpirationTime"]),
++            (&json!(7), &json!(3600))
++        );
++        assert!(sent.get("MaxReadCount").is_none());
++        assert!(!sent.to_string().contains(&URL_SAFE_NO_PAD.encode(&key)));
++    }
++
++    #[muon_test::test]
++    async fn only_the_links_of_the_item_are_listed(server: muon_test::Server) {
++        let (client, api, item_key) = with_note(server).await;
++        let link_key = generate_encryption_key();
++        let sealed = b64_encode(encrypt(&link_key, &item_key, EncryptionTag::LinkKey).unwrap());
++        let link = |id: &str, item: &str, key: &str| {
++            json!({"LinkID": id, "ReadCount": 2, "MaxReadCount": null, "ExpirationTime": 99, "ShareID": SHARE_ID, "ItemID": item,
++                "LinkURL": "https://pass.example/s/abc", "EncryptedLinkKey": key, "LinkKeyShareKeyRotation": 1, "LinkKeyEncryptedWithItemKey": true, "Active": true})
++        };
++        let links = json!([
++            link("a", ITEM_ID, &sealed),
++            link("b", "Other", &sealed),
++            link("c", ITEM_ID, "AAAA")
++        ]);
++        api.handler_with_method(Method::GET, "/pass/v1/public_link", move |_| {
++            success(json!({ "PublicLinks": links }))
++        });
++        let (share_id, item_id) = ids();
++        let found = client.list_secure_links(&share_id, &item_id).await.unwrap();
++        let found: Vec<_> = found
++            .iter()
++            .map(|l| (l.id.as_str(), l.reads, l.url.clone()))
++            .collect();
++        let url = with_key("https://pass.example/s/abc", &link_key);
++        assert_eq!(found, [("a", 2, Some(url)), ("c", 2, None)]);
 +    }
 +}
 diff --git a/pass/src/item/update.rs b/pass/src/item/update.rs
@@ -1134,17 +2275,186 @@ index 9af3e4d..bf2e178 100644
          let item_type = ItemType::from_content(&new_content.content);
  
          let item_key = self
+diff --git a/pass/src/item/upload_attachment.rs b/pass/src/item/upload_attachment.rs
+index ce77922..f37b00a 100644
+--- a/pass/src/item/upload_attachment.rs
++++ b/pass/src/item/upload_attachment.rs
+@@ -28,6 +28,7 @@ use muon::POST;
+ use pass_derive::sdk_export;
+ use std::collections::HashMap;
+ use std::sync::Arc;
++use std::time::Duration;
+ use zeroize::Zeroizing;
+ 
+ pub const ATTACHMENT_CHUNK_SIZE: usize = 10 * 1024 * 1024;
+@@ -37,6 +38,8 @@ pub const LINK_FILES_REMOVE_BATCH: usize = 100;
+ pub const DEFAULT_UPLOAD_CONCURRENCY: u32 = 4;
+ 
+ const CHUNK_UPLOAD_FILENAME: &str = "no-op";
++/// How long one part may take: a slow line needs minutes for 10 MB, the default is 30 seconds.
++pub(crate) const CHUNK_TIME: Duration = Duration::from_secs(600);
+ 
+ /// The error an [`AttachmentReader`] returns when the data can't be read.
+ #[derive(Debug)]
+@@ -356,6 +359,7 @@ impl<C: PassClientContext> PassClient<C> {
+                 "content-type",
+                 format!("multipart/form-data; boundary={boundary}"),
+             ))
++            .allowed_time(CHUNK_TIME)
+             .body(body);
+         let res = self
+             .send(req)
 diff --git a/pass/src/lib.rs b/pass/src/lib.rs
-index cf0917d..018fc1c 100644
+index cf0917d..343d668 100644
 --- a/pass/src/lib.rs
 +++ b/pass/src/lib.rs
-@@ -90,6 +90,9 @@ pub use first_time_setup::FirstTimeSetupKey;
+@@ -90,6 +90,10 @@ pub use first_time_setup::FirstTimeSetupKey;
  pub use folder::create::CreateFolderPayload;
  pub use item::create::{credit_card, custom, identity, login, note, ssh_key, wifi};
  pub use item::find::FindItemQuery;
 +pub use item::notes::{
-+    ImportedNote, ItemHistory, ItemVersion, MAX_IMPORTED_NOTES, NoteEdit,
++    FieldPlace, ImportedNote, ItemHistory, ItemVersion, MAX_IMPORTED_NOTES, NoteEdit,
 +};
++pub use item::secure_links::SecureLink;
  pub use item::upload_attachment::{
      ATTACHMENT_CHUNK_SIZE, AttachmentReadError, AttachmentReader, DEFAULT_UPLOAD_CONCURRENCY,
  };
+diff --git a/pass/src/macros.rs b/pass/src/macros.rs
+index ae4c821..72f7155 100644
+--- a/pass/src/macros.rs
++++ b/pass/src/macros.rs
+@@ -61,8 +61,9 @@ macro_rules! assert_response {
+                     eprintln!("Session is locked. Please unlock your session and try again.");
+                 }
+                 Err(anyhow::anyhow!(
+-                    "Could not perform operation. Reason: {}",
+-                    c.name()
++                    "Could not perform operation. Reason: {} ({})",
++                    c.name(),
++                    $res.status()
+                 ))
+             } else {
+                 Err(anyhow::anyhow!("Invalid status code: {}", $res.status()))
+diff --git a/pass/src/vault/update.rs b/pass/src/vault/update.rs
+index 5411232..708ef59 100644
+--- a/pass/src/vault/update.rs
++++ b/pass/src/vault/update.rs
+@@ -17,7 +17,7 @@
+  *
+  */
+ 
+-use crate::domain::{ShareId, VaultData, crypto};
++use crate::domain::{ShareId, VaultColor, VaultData, VaultIcon, crypto};
+ use crate::permission::PermissionAction;
+ use crate::utils::debug_response;
+ use crate::{PassClient, PassClientContext};
+@@ -25,19 +25,46 @@ use anyhow::{Context, Result, anyhow};
+ use muon::PUT;
+ use pass_derive::sdk_export;
+ 
++/// What changes of a vault; the rest stays as it is.
+ pub struct UpdateVaultArgs {
+-    name: String,
++    name: Option<String>,
++    icon: Option<VaultIcon>,
++    color: Option<VaultColor>,
+ }
+ 
+ impl UpdateVaultArgs {
+     pub fn new(name: String) -> Result<Self> {
+-        if name.trim().is_empty() {
++        Self::with_look(Some(name), None, None)
++    }
++
++    pub fn with_look(
++        name: Option<String>,
++        icon: Option<VaultIcon>,
++        color: Option<VaultColor>,
++    ) -> Result<Self> {
++        if name.as_ref().is_some_and(|name| name.trim().is_empty()) {
+             return Err(anyhow!("Empty vault name"));
+         }
++        if name.is_none() && icon.is_none() && color.is_none() {
++            return Err(anyhow!("Nothing to change"));
++        }
++
++        Ok(Self { name, icon, color })
++    }
+ 
+-        Ok(Self { name })
++    fn apply(self, vault: &mut VaultData) {
++        if let Some(name) = self.name {
++            vault.name = name;
++        }
++        if let Some(icon) = self.icon {
++            vault.display_preferences.icon = icon;
++        }
++        if let Some(color) = self.color {
++            vault.display_preferences.color = color;
++        }
+     }
+ }
++
+ #[derive(Clone, Debug, serde::Serialize)]
+ struct UpdateVaultRequest {
+     #[serde(rename = "Content")]
+@@ -122,7 +149,7 @@ impl<C: PassClientContext> PassClient<C> {
+ 
+         let mut parsed =
+             VaultData::deserialize(&decrypted_content).context("Error parsing vault content")?;
+-        parsed.name = args.name;
++        args.apply(&mut parsed);
+ 
+         let serialized = parsed
+             .serialize()
+@@ -161,3 +188,50 @@ impl<C: PassClientContext> PassClient<C> {
+         })
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::domain::VaultDisplayPreferences;
++
++    fn vault() -> VaultData {
++        VaultData::new(
++            "Home".to_string(),
++            "Its description".to_string(),
++            VaultDisplayPreferences {
++                icon: VaultIcon::Icon3,
++                color: VaultColor::Color4,
++            },
++        )
++        .unwrap()
++    }
++
++    #[test]
++    fn a_new_name_keeps_the_look() {
++        let mut vault = vault();
++        UpdateVaultArgs::new("Flat".to_string())
++            .unwrap()
++            .apply(&mut vault);
++        assert_eq!(vault.name, "Flat");
++        assert_eq!(vault.description, "Its description");
++        assert_eq!(vault.display_preferences.icon, VaultIcon::Icon3);
++        assert_eq!(vault.display_preferences.color, VaultColor::Color4);
++    }
++
++    #[test]
++    fn a_new_look_keeps_the_name() {
++        let mut vault = vault();
++        UpdateVaultArgs::with_look(None, Some(VaultIcon::Icon7), None)
++            .unwrap()
++            .apply(&mut vault);
++        assert_eq!(vault.name, "Home");
++        assert_eq!(vault.display_preferences.icon, VaultIcon::Icon7);
++        assert_eq!(vault.display_preferences.color, VaultColor::Color4);
++    }
++
++    #[test]
++    fn an_empty_name_and_no_change_are_refused() {
++        assert!(UpdateVaultArgs::new("  ".to_string()).is_err());
++        assert!(UpdateVaultArgs::with_look(None, None, None).is_err());
++    }
++}

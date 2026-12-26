@@ -17,8 +17,8 @@ export const CALL = "@lumo";
 export interface PillHost {
   /** The note, with the mark where the answer goes in its text. */
   note(): { title: string; text: string };
-  /** Puts the answer in the place of the pill. */
-  write(answer: string): void;
+  /** Puts the answer in the place of the pill; false when it is too long for the note. */
+  write(answer: string): boolean;
   /** Takes the pill away; what was typed to call it comes back when it was only closed. */
   close(): void;
   attach(files: readonly Chosen[]): void;
@@ -84,7 +84,11 @@ export class AskPill {
       });
       const answer = await this.asked.answer;
       if (turn !== this.turn) return;
-      this.host.write(toNoteText(answer));
+      if (!this.host.write(toNoteText(answer))) {
+        this.stop();
+        this.draft.hidden = false;
+        return this.box.complain(TEXT.doesNotFit);
+      }
       this.host.attach(files.filter(({ attach }) => attach));
     } catch (error) {
       if (turn !== this.turn) return;

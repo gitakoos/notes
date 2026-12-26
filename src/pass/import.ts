@@ -1,5 +1,7 @@
 import { freeName } from "./files";
-import { linkName, marksIn } from "./links";
+import { linksIn, marksIn, NoteIndex } from "./links";
+import type { Folder, Note } from "./model";
+import { splitNote, type Split } from "./split";
 import { cleanTitle } from "./title";
 
 /** A file of the chosen folder, with its place in it, `/` between the names. */
@@ -32,15 +34,24 @@ const splitPlace = (place: string): { folder: string; name: string } => {
   return { folder: place.slice(0, Math.max(0, cut)), name: place.slice(cut + 1) };
 };
 
+/** The folder a file goes to, its names as Proton keeps them. */
+export const folderOf = (place: string): string =>
+  splitPlace(place)
+    .folder.split("/")
+    .filter(Boolean)
+    .map((name) => cleanTitle(name) || "_")
+    .join("/");
+
 /** What in a folder are notes, and the folders they need, each after the one it is in. */
 export function sorted<T extends Found>(files: readonly T[]): { notes: T[]; others: T[]; folders: string[] } {
   const notes = files.filter(({ place }) => NOTE.test(place));
-  const folders = new Set<string>();
-  for (const { place } of notes) {
-    const names = splitPlace(place).folder.split("/").filter(Boolean);
-    names.forEach((_, index) => folders.add(names.slice(0, index + 1).join("/")));
-  }
-  return { notes, others: files.filter(({ place }) => !NOTE.test(place)), folders: [...folders].sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b)) };
+  return { notes, others: files.filter(({ place }) => !NOTE.test(place)), folders: withUpper(notes.map(({ place }) => folderOf(place))) };
+}
+
+/** Folders with all the ones above them, the upper ones first. */
+export function withUpper(paths: readonly string[]): string[] {
+  const all = new Set(paths.flatMap((path) => path.split("/").filter(Boolean).map((_, index, names) => names.slice(0, index + 1).join("/"))));
+  return [...all].sort((a, b) => a.split("/").length - b.split("/").length || a.localeCompare(b));
 }
 
 export const titleOf = (place: string): string => cleanTitle(splitPlace(place).name.replace(NOTE, ""));
@@ -63,23 +74,42 @@ function decoded(address: string): string {
   }
 }
 
+const asNote = ({ id, place }: Found): Note => ({ id: String(id), itemId: null, shareId: "", folderId: folderOf(place) || null, title: titleOf(place), text: "", created: "", modified: "", fields: [], hasFiles: false });
+
 /** The files of the folder by the ways a text can mean them: from the note, from the top, or by the name alone. */
 export class Places<T extends Found> {
   private readonly byPlace = new Map<string, T>();
-  private readonly byName = new Map<string, T>();
+  private readonly byName = new Map<string, T[]>();
+  private readonly index: NoteIndex;
 
   constructor(files: readonly T[]) {
     for (const file of files) {
       const { name } = splitPlace(file.place);
       this.byPlace.set(keyOf(file.place), file);
-      if (!this.byName.has(keyOf(name))) this.byName.set(keyOf(name), file);
+      this.byName.set(keyOf(name), [...(this.byName.get(keyOf(name)) ?? []), file]);
     }
+    const { notes, folders } = sorted(files);
+    this.index = new NoteIndex(
+      notes.map(asNote),
+      folders.map((path): Folder => ({ id: path, name: splitPlace(path).name, parentId: splitPlace(path).folder || null })),
+    );
+  }
+
+  /** What a link to a note is called in the note at a place. */
+  nameOf(file: T, place: string): string {
+    return this.index.nameOf(asNote(file), folderOf(place) || null);
+  }
+
+  /** The file with a name anywhere; of more the one whose folders end as the path before the name does. */
+  private named(path: string): T | undefined {
+    const same = this.byName.get(keyOf(splitPlace(path).name));
+    return same?.find(({ place }) => keyOf(`/${place}`).endsWith(keyOf(`/${path}`))) ?? same?.[0];
   }
 
   find(target: string, folder: string): T | undefined {
-    const names = [normal(`${folder}/${target}`), normal(target)].flatMap((place) => [place, `${place}.md`]);
+    const names = [...(target.startsWith("/") ? [] : [normal(`${folder}/${target}`)]), normal(target)].flatMap((place) => [place, `${place}.md`]);
     const at = names.map((place) => this.byPlace.get(keyOf(place))).find(Boolean);
-    return at ?? this.byName.get(keyOf(splitPlace(normal(target)).name)) ?? this.byName.get(keyOf(`${splitPlace(normal(target)).name}.md`));
+    return at ?? this.named(normal(target)) ?? this.named(`${normal(target)}.md`);
   }
 }
 
@@ -109,7 +139,7 @@ export function prepare<T extends Found>(place: string, raw: string, places: Pla
     const file = places.find(target, folder) ?? (path ? places.find(path, folder) : undefined);
     if (!file) return null;
     if (!NOTE.test(file.place)) return `![[${nameFor(file)}${isShown && /^\d+(x\d+)?$/.test(words) ? `|${words}` : ""}]]`;
-    const title = linkName(titleOf(file.place)) + heading.replace(/[[\]|]/g, " ");
+    const title = places.nameOf(file, place) + heading.replace(/[[\]|]/g, " ");
     return words && words !== title ? `[[${title}|${words}]]` : `[[${title}]]`;
   };
   let out = text;
@@ -120,7 +150,17 @@ export function prepare<T extends Found>(place: string, raw: string, places: Pla
     const next = written(kind === "web" ? decoded(target) : target, hasWords ? words : "", kind === "image" || text[from] === "!");
     if (next !== null) out = out.slice(0, from) + inPlace(next) + out.slice(to);
   }
-  return { title: titleOf(place), folder, text: out, files: files.reverse() };
+  return { title: titleOf(place), folder: folderOf(place), text: out, files: files.reverse() };
+}
+
+/** A long note as more notes, each with the files its own text has. */
+export function split<T extends Found>(prepared: Prepared<T>, how: Exclude<Split, "whole">): Prepared<T>[] {
+  const pieces = splitNote(prepared.title, prepared.text, how);
+  if (pieces.length < 2) return [prepared];
+  return pieces.map(({ title, text }) => {
+    const names = new Set(linksIn(text).flatMap(({ kind, target }) => (kind === "image" && target ? [target.toLowerCase()] : [])));
+    return { title, text, folder: prepared.folder, files: prepared.files.filter(({ name }) => names.has(name.toLowerCase())) };
+  });
 }
 
 /** How a note is known again when the same folder is taken over once more. */

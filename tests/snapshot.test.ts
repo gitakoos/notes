@@ -17,6 +17,11 @@ describe("the kept snapshot", () => {
     expect(packed).toContain("plain");
   });
 
+  it("holds a hidden value changed here until Proton has it, and what was on its way waits again", () => {
+    const waiting = [{ id: "c", kind: "field" as const, from: null, to: { name: "h", kind: "hidden" as const, value: "NEW" }, mark: "pending" as const, tried: true }];
+    expect(roundTrip([note("a", { waiting })])?.[0]?.waiting).toEqual([{ ...waiting[0], mark: undefined }]);
+  });
+
   it("keeps a note that was being saved as one still to save", () => {
     expect(roundTrip([note("a", { local: "pending" })])?.[0]?.local).toBe("dirty");
   });
@@ -77,6 +82,14 @@ describe("the changes beside the kept snapshot", () => {
   it("never hold hidden values", () => {
     const changes = packChanges(after([{ ...a, fields: [{ name: "h", kind: "hidden", value: "SECRET" }] }, b]), before.contents, "1");
     expect(changes).not.toContain("SECRET");
+  });
+
+  it("leave out the hidden value Proton has of a field that waits with a new one", () => {
+    const from = { name: "h", kind: "hidden" as const, value: "OLD-1" };
+    const waiting = [{ id: "c", kind: "field" as const, from, to: { ...from, value: "NEW-1" } }];
+    const packed = packSnapshot(snapshot([note("a", { fields: [from], waiting })]), "1");
+    expect(packed).not.toContain("OLD-1");
+    expect(packed).toContain("NEW-1");
   });
 
   it("do not bring back when something was saved, which says nothing after a new start", () => {

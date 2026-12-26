@@ -1,7 +1,8 @@
 import { OfflineError, SignedOutError } from "./pass/api";
 import { byName, type Folder, type Note, type Vault } from "./pass/model";
 import { withUpload, type Deed, type Thing } from "./pass/uploads";
-import { findNote, placeOf, Store } from "./state";
+import { TOO_MANY } from "./refusals";
+import { findNote, placeOf, Store, type Files } from "./state";
 import { TEXT } from "./text";
 
 /** An error stays longer: it has more to read. */
@@ -15,7 +16,9 @@ let toastCount = 0;
 
 /** What the host and the CLI can say, in the words of the window; the first that fits counts. */
 const KNOWN: readonly (readonly [RegExp, string])[] = [
-  [/^pass-cli did not start/, TEXT.noCli],
+  [/^pass-cli did not start|unrecognized subcommand|unexpected argument/, TEXT.noCli],
+  [/\(os error (?:28|39|112)\)/, TEXT.diskFull],
+  [/not included in your current plan/, TEXT.notInPlan],
   [/^no keyring/, TEXT.noKeyring],
   [/^no browser/, TEXT.noBrowser],
   [/^pass-cli failed/, TEXT.cliFailed],
@@ -26,18 +29,24 @@ const KNOWN: readonly (readonly [RegExp, string])[] = [
   [/no public release/, TEXT.noRelease],
   [/the file is too big to show/, TEXT.tooBigToShow],
   [/the file is too big$/, TEXT.tooBig],
+  [/the waiting file is gone|the kept file is damaged/, TEXT.fileGone],
   [/the file cannot be read/, TEXT.notShown],
+  [/Cannot open file/, TEXT.fileNotRead],
   [/extra password/, TEXT.extraPassword],
   [/too many files/, TEXT.tooManyFiles],
   [/the file could not be written|the folder could not be made/, TEXT.fileNotWritten],
   [/^the clipboard/, TEXT.clipboardFailed],
   [/^signing in$/, TEXT.signingInNow],
   [/the folder could not be checked/, TEXT.folderNotChecked],
+  [/Cannot create a new vault/, TEXT.noMoreVaults],
+  [/does not allow you to create new vaults|organization.*vault/i, TEXT.vaultsByAdmin],
+  [/does not include creating this type/, TEXT.noFolders],
   [/due to permissions|not allowed by policy|PermissionDenied/, TEXT.noPermission],
   [/attachments are not allowed/, TEXT.noAttachments],
   [/exceeds the maximum allowed size|PayloadTooLarge/, TEXT.fileTooBig],
   [/NoQuotaLeft|ResourceLimitExceeded/, TEXT.planFull],
-  [/\b429\b|too many requests/i, TEXT.tooMany],
+  [TOO_MANY, TEXT.tooMany],
+  [/\(os error \d+\)/, TEXT.diskError],
   [/^Error [a-z]+ing |^unexpected answer|^unknown format|JSON|^invalid /, TEXT.oddAnswer],
 ];
 
@@ -46,8 +55,17 @@ export function message(error: unknown): string {
   if (error instanceof OfflineError) return TEXT.offline;
   if (error instanceof SignedOutError) return TEXT.sessionOver;
   const text = error instanceof Error ? error.message : String(error);
-  const all = error instanceof Error && typeof error.cause === "string" ? `${text}\n${error.cause}` : text;
-  return KNOWN.find(([words]) => words.test(all))?.[1] ?? text;
+  const cause = error instanceof Error && typeof error.cause === "string" ? error.cause : null;
+  const all = cause === null ? text : `${text}\n${cause}`;
+  return KNOWN.find(([words]) => words.test(all))?.[1] ?? (cause === null ? text : TEXT.oddAnswer);
+}
+
+/** Shows in the window what an error says of the connection and the session; whether it was only that. */
+export function tellAway(error: unknown): boolean {
+  if (error instanceof OfflineError) store.set({ offline: true });
+  else if (error instanceof SignedOutError) store.set({ phase: "login" });
+  else return false;
+  return true;
 }
 
 const hideToast = (id: number): void => {
@@ -79,6 +97,12 @@ export function setNotes(shareId: string, change: (notes: Note[]) => Note[]): vo
 export function patchNote(id: string, change: Partial<Note>): void {
   const note = findNote(store.current, id);
   if (note) setNotes(note.shareId, (notes) => notes.map((n) => (n.id === id ? { ...n, ...change } : n)));
+}
+
+/** Sets what is known of a note's files; nothing without `files`, so they are read again when the note is shown. */
+export function setFiles(id: string, files?: Files): void {
+  const { [id]: _, ...others } = store.current.files;
+  store.set({ files: files === undefined ? others : { ...others, [id]: files } });
 }
 
 /** Writes down that a change reached Proton. */

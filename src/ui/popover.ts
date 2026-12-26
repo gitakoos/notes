@@ -26,9 +26,16 @@ export interface MenuItem {
 }
 
 const MARGIN = 8;
+/** The arm between a row and what changes it: how far they are apart, how wide the arm is at its ends, and how far it stands from the start of a row over it. */
+const ARM_LENGTH = 14;
+const ARM_WIDTH = 20;
+const ARM_INSET = 12;
+const arm = (box: string, fill: string, line: string): string => `<svg viewBox="0 0 ${box}" preserveAspectRatio="none" aria-hidden="true"><path class="arm-fill" d="${fill}"/><path class="arm-line" d="${line}"/></svg>`;
+const ARMS = {
+  right: arm("16 28", "M0 0H1C5 0 5 7 8 7S11 0 15 0H16V28H15C11 28 11 21 8 21S5 28 1 28H0Z", "M1 0C5 0 5 7 8 7S11 0 15 0M1 28C5 28 5 21 8 21S11 28 15 28"),
+  below: arm("28 16", "M0 0V1C0 5 7 5 7 8S0 11 0 15V16H28V15C28 11 21 11 21 8S28 5 28 1V0Z", "M0 1C0 5 7 5 7 8S0 11 0 15M28 1C28 5 21 5 21 8S28 11 28 15"),
+};
 const ANCHOR_GAP = 4;
-/** The pointer rests this long on a button before its list opens, and may be away this long before it closes. */
-const HOVER_MS = { open: 180, close: 280 };
 
 /** Puts a floating element at x, y (viewport pixels), moved in if it would leave the window or go left of `from`, and on whole screen pixels so it is sharp. */
 function place(node: HTMLElement, x: number, y: number, above: boolean, from = 0): void {
@@ -50,23 +57,32 @@ export class ContextMenu {
   /** The button the menu is the list of, while it is open. */
   private anchor: HTMLElement | null = null;
   private at = { x: 0, y: 0 };
-  /** Opened by the pointer alone: it closes when the pointer leaves. */
-  private isHovered = false;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly arm = el("div", "menu-arm");
+  /** Finds the row the menu is about, also after the list was drawn again. */
+  private owner: (() => HTMLElement | null) | null = null;
+  private marked: HTMLElement | null = null;
 
   constructor() {
-    this.node.hidden = this.shade.hidden = true;
-    this.node.addEventListener("pointerenter", () => clearTimeout(this.timer));
-    this.node.addEventListener("pointerleave", () => this.hideSoon());
+    this.node.hidden = this.shade.hidden = this.arm.hidden = true;
     this.node.addEventListener("mousedown", (event) => event.preventDefault());
     this.shade.addEventListener("click", () => this.hide());
     document.addEventListener("mousedown", (event) => {
       if (!isPhone && !this.node.contains(event.target as Node) && !this.anchor?.contains(event.target as Node)) this.hide();
     });
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") this.hide();
-    });
+    // (before the text under it, where Escape ends the writing)
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (event.key !== "Escape" || !this.isOpen) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.hide();
+      },
+      true,
+    );
     if (isPhone) return;
+    // (the arm would stay behind)
+    document.addEventListener("scroll", ({ target }) => !this.arm.hidden && (target as Node).contains(this.marked) && this.hide(), true);
     window.addEventListener("blur", () => this.hide());
     window.addEventListener("resize", () => this.hide());
   }
@@ -77,10 +93,6 @@ export class ContextMenu {
 
   /** Opens the list of a button right under it, or closes it when it is open: from its left edge, up to its right edge, or as wide as it is. */
   toggleUnder(anchor: HTMLElement, items: readonly MenuItem[], fit: "start" | "end" | "wide" = "start"): void {
-    if (this.anchor === anchor && this.isHovered) {
-      this.isHovered = false;
-      return;
-    }
     if (this.anchor === anchor) {
       this.hide();
       return;
@@ -90,27 +102,6 @@ export class ContextMenu {
     if (fit === "end") place(this.node, at.right - this.node.offsetWidth, at.bottom + ANCHOR_GAP, false);
     this.anchor = anchor;
     anchor.setAttribute("aria-expanded", "true");
-  }
-
-  /** Opens the list of a button also when the mouse rests on it; a click on the button then keeps it open. */
-  openOnHover(anchor: HTMLElement, items: () => MenuItem[]): void {
-    if (isPhone) return;
-    anchor.addEventListener("pointerenter", (event) => {
-      clearTimeout(this.timer);
-      if (event.buttons || this.isOpen) return;
-      this.timer = setTimeout(() => {
-        if (this.isOpen || !anchor.isConnected) return;
-        this.toggleUnder(anchor, items());
-        this.isHovered = true;
-      }, HOVER_MS.open);
-    });
-    anchor.addEventListener("pointerdown", () => clearTimeout(this.timer));
-    anchor.addEventListener("pointerleave", () => this.hideSoon());
-  }
-
-  private hideSoon(): void {
-    clearTimeout(this.timer);
-    if (this.isHovered) this.timer = setTimeout(() => this.hide(), HOVER_MS.close);
   }
 
   /** Opens the list of a button at its right, growing upwards when there is no room below; or closes it when it is open. */
@@ -166,13 +157,57 @@ export class ContextMenu {
 
   /** Opens another list where the last one was. */
   again(items: readonly MenuItem[]): void {
+    const { owner } = this;
     this.show(this.at.x, this.at.y, items);
+    this.about(owner);
+  }
+
+  /** Shows which row the menu is about while it is open. */
+  about(owner: (() => HTMLElement | null) | null): void {
+    this.owner = owner;
+    this.mark();
+  }
+
+  /** Marks the row again after the list was drawn anew. */
+  mark(): void {
+    const row = (this.isOpen && this.owner?.()) || null;
+    if (row === this.marked) return;
+    this.marked?.classList.remove("has-menu", "is-joined");
+    row?.classList.add("has-menu");
+    row?.classList.toggle("is-joined", !this.arm.hidden);
+    this.marked = row;
+  }
+
+  /** Opens something at the right of the row it changes, or under it, with an arm from one to the other; where there is no room it opens where the menu was. On a phone it is a sheet. */
+  openBeside(owner: () => HTMLElement | null, content: HTMLElement): void {
+    const { x, y } = this.at;
+    this.show(x, y, []);
+    this.node.append(content);
+    if (isPhone) return;
+    const row = owner()?.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = this.node;
+    if (row && row.right + ARM_LENGTH + width + MARGIN <= window.innerWidth) {
+      place(this.node, row.right + ARM_LENGTH, row.top - ARM_WIDTH, false);
+      this.reach("right", row.right - 1, row.top + (row.height - ARM_WIDTH) / 2);
+    } else if (row && row.bottom + ARM_LENGTH + height + MARGIN <= window.innerHeight) {
+      place(this.node, row.left, row.bottom + ARM_LENGTH, false);
+      this.reach("below", row.left + ARM_INSET, row.bottom - 1);
+    } else place(this.node, x, y, false);
+    this.about(owner);
+  }
+
+  private reach(way: keyof typeof ARMS, left: number, top: number): void {
+    const { style } = this.arm;
+    const [width, height] = way === "right" ? [ARM_LENGTH + 2, ARM_WIDTH] : [ARM_WIDTH, ARM_LENGTH + 2];
+    this.arm.innerHTML = ARMS[way];
+    Object.assign(style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+    this.node.after(this.arm);
+    this.arm.hidden = false;
   }
 
   hide(): void {
-    clearTimeout(this.timer);
-    this.isHovered = false;
-    this.node.hidden = this.shade.hidden = true;
+    this.node.hidden = this.shade.hidden = this.arm.hidden = true;
+    this.about(null);
     this.anchor?.setAttribute("aria-expanded", "false");
     this.anchor = null;
   }

@@ -2,17 +2,22 @@ import { LossError } from "../app-store";
 import { ICONS } from "../icons";
 import type { Folder, Note, Vault, VaultContent } from "../pass/model";
 import { canMoveFolder, childFolders } from "../pass/tree";
+import { markOf } from "../pass/waiting";
 import { realId } from "../places";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { ask } from "./dialog";
 import type { Dragged } from "./drag";
+import { newItemRow } from "./kinds";
 import type { ContextMenu, MenuItem } from "./popover";
+import { openVaultLook } from "./vault-look";
 
 /** A list that lets its rows be named in place. */
 export interface NamingList {
   rename(id: string): void;
   newFolder(parentId: string | null): void;
+  /** What changes the open vault. */
+  vaultMenu(shareId: string): MenuItem[];
 }
 
 /** Signs out; after the warning that a note will be lost, the next try goes on. */
@@ -33,7 +38,7 @@ export const isLostByTrash = (note: Note): boolean => !note.itemId && Boolean(no
 /** Asks, then moves a note to Proton's trash; one Proton does not have yet is gone for good. A note with nothing in it is not asked about. */
 export function trashNote(actions: Actions, note: Note): void {
   const isEmpty = !note.itemId && !isLostByTrash(note);
-  const lossy = note.itemId !== null && note.local === "failed";
+  const lossy = note.itemId !== null && markOf(note) === "failed";
   const text = isLostByTrash(note) ? TEXT.trashUnsavedAsk : lossy ? TEXT.trashLossyAsk : TEXT.trashAsk;
   if (isEmpty) actions.trash([note.id]);
   else ask({ title: `${TEXT.trash}: ${note.title || TEXT.untitled}`, text, action: TEXT.trash, isDanger: true, run: async () => actions.trash([note.id], lossy) });
@@ -57,6 +62,13 @@ function deleteFolder(actions: Actions, { id, name }: Folder, { notes, folders }
   else ask({ title: `${TEXT.deleteFolder}: ${name}`, text: TEXT.deleteFolderAsk, action: TEXT.trash, isDanger: true, run: async () => actions.deleteFolder(id) });
 }
 
+/** What changes a folder itself. */
+export const folderChanges = (actions: Actions, folder: Folder, content: VaultContent, menu: ContextMenu, rename: () => void): MenuItem[] => [
+  { label: TEXT.rename, icon: ICONS.rename, run: rename },
+  ...(content.folders.length > 1 ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(folderChoices(content.folders, folder.parentId, (parentId) => actions.moveFolder(folder.id, parentId), folder.id)) }] : []),
+  { label: TEXT.deleteFolder, icon: ICONS.trash, run: () => deleteFolder(actions, folder, content), divider: true },
+];
+
 /** The folders of a vault as a menu; `from` is where what moves is now, if it is in one place, `without` a folder left out with everything in it. */
 export function folderChoices(folders: readonly Folder[], from: string | null | undefined, move: (folderId: string | null) => void, without?: string): MenuItem[] {
   const level = (parentId: string | null, depth: number): MenuItem[] =>
@@ -76,8 +88,11 @@ export const dropInto = (actions: Actions, { folders }: VaultContent, folderId: 
 });
 
 export const noteItems = (actions: Actions, note: Note, content: VaultContent, menu: ContextMenu, rename: () => void): MenuItem[] => [
+  ...(note.local === "failed" ? [{ label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryNote(note.id) }] : []),
   { label: TEXT.rename, icon: ICONS.rename, run: rename },
   ...(content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(noteChoices(actions, [note.id], content, note.folderId)) }] : []),
+  { label: TEXT.share, icon: ICONS.share, run: () => actions.openShare(note.id) },
+  ...(note.kind === "wifi" ? [{ label: TEXT.qrCode, icon: ICONS.qrCode, run: () => actions.openWifiCode(note.id) }] : []),
   { label: TEXT.copyText, icon: ICONS.copy, run: () => actions.copy(note.text) },
   ...(note.itemId ? [{ label: TEXT.versions, icon: ICONS.versions, run: () => actions.openVersions(note.id) }] : []),
   { label: TEXT.trash, icon: ICONS.trash, run: () => trashNote(actions, note), divider: true },
@@ -86,18 +101,20 @@ export const noteItems = (actions: Actions, note: Note, content: VaultContent, m
 export const folderItems = (actions: Actions, folder: Folder, content: VaultContent, menu: ContextMenu, list: NamingList): MenuItem[] => [
   ...(folder.local === "failed" ? [{ label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(folder.id) }] : []),
   { label: TEXT.newNoteHere, icon: ICONS.noteAdd, run: () => actions.newNote(folder.id) },
+  ...newItemRow(actions, menu, folder.id),
   { label: TEXT.newSubfolder, icon: ICONS.folderAdd, run: () => list.newFolder(folder.id) },
-  { label: TEXT.rename, icon: ICONS.rename, run: () => list.rename(folder.id) },
-  ...(content.folders.length > 1 ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(folderChoices(content.folders, folder.parentId, (parentId) => actions.moveFolder(folder.id, parentId), folder.id)) }] : []),
-  { label: TEXT.deleteFolder, icon: ICONS.trash, run: () => deleteFolder(actions, folder, content), divider: true },
+  ...folderChanges(actions, folder, content, menu, () => list.rename(folder.id)),
 ];
 
-/** What can be done with a vault Proton refused. Deleting it is asked about first: it is nowhere else. */
-export function vaultItems(actions: Actions, { shareId, name }: Vault, notes: number, rename: () => void): MenuItem[] {
+/** What can be done with a vault. One Proton refused can be tried again or deleted, which is asked about first: it is nowhere else. */
+export function vaultItems(actions: Actions, vault: Vault, notes: number, menu: ContextMenu, rename: () => void): MenuItem[] {
+  const { shareId, name, local } = vault;
   const askFirst = (): void => ask({ title: `${TEXT.trash}: ${name}`, text: `${TEXT.deleteLocalAsk} ${notes}`, action: TEXT.trash, isDanger: true, run: async () => actions.dropVault(shareId) });
-  return [
-    { label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(shareId) },
+  const changes: MenuItem[] = [
+    { label: TEXT.newNoteHere, icon: ICONS.noteAdd, run: () => actions.newNoteIn(shareId) },
     { label: TEXT.rename, icon: ICONS.rename, run: rename },
-    { label: TEXT.deleteLocal, icon: ICONS.trash, run: askFirst, divider: true },
+    { label: TEXT.vaultLook, icon: ICONS.look, run: () => openVaultLook(menu, actions, vault) },
   ];
+  if (local !== "failed") return changes;
+  return [{ label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(shareId) }, ...changes, { label: TEXT.deleteLocal, icon: ICONS.trash, run: askFirst, divider: true }];
 }

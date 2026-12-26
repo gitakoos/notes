@@ -1,5 +1,6 @@
 import { plainText } from "./markdown";
 import type { Note } from "./model";
+import { fieldsOf } from "./waiting";
 
 /** Lower case without accents, so "arvizturo" finds "árvíztűrő". */
 export function fold(value: string): string {
@@ -18,7 +19,7 @@ const foldedNotes = new WeakMap<Note, Folded>();
 function folded(note: Note): Folded {
   const known = foldedNotes.get(note);
   if (known) return known;
-  const fields = note.fields.filter((field) => field.kind === "text").map((field) => `${field.name} ${field.value}`);
+  const fields = fieldsOf(note).filter((field) => field.kind === "text").map((field) => `${field.name} ${field.value}`);
   const made = { title: fold(note.title), text: fold([note.text, ...fields].join("\n")) };
   foldedNotes.set(note, made);
   return made;

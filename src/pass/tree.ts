@@ -58,6 +58,12 @@ export function notesIn(notes: readonly Note[], folders: readonly Folder[], fold
   return byFolder(folders)(notes).get(folderId) ?? [];
 }
 
+/** The notes in a folder and in every folder under it (null: the whole vault). */
+export function notesUnder(notes: readonly Note[], folders: readonly Folder[], folderId: string | null): readonly Note[] {
+  if (folderId === null) return notes;
+  return [...byFolder(folders)(notes)].flatMap(([id, here]) => (folderPath(folders, id).some((folder) => folder.id === folderId) ? here : []));
+}
+
 /** Whether a folder can go into another (null: the top of the vault): not into itself, into one inside it, or where it is. */
 export function canMoveFolder(folders: readonly Folder[], id: string, parentId: string | null): boolean {
   const folder = folders.find((f) => f.id === id);

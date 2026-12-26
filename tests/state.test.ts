@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../src/pass/model";
-import { homelessNotes, INITIAL_STATE, lastNotes, stageOf } from "../src/state";
+import { folderBeside, homelessNotes, INITIAL_STATE, lastNotes, stageOf } from "../src/state";
 
 const account = { id: "a", name: "a@example.com" };
 
@@ -54,5 +54,25 @@ describe("homelessNotes", () => {
     const state = { ...INITIAL_STATE, phase: "ready" as const, vaults: [{ name: "Here", shareId: "here" }], contents };
     expect(homelessNotes(state).map((n) => n.id)).toEqual(["lost"]);
     expect(homelessNotes({ ...state, phase: "loading" })).toEqual([]);
+  });
+});
+
+describe("folderBeside", () => {
+  const folders = [
+    { id: "flat", name: "Flat", parentId: null },
+    { id: "renovation", name: "Renovation", parentId: "flat" },
+    { id: "network", name: "Network", parentId: null },
+  ];
+  const at = (folderId: string | null) => ({ vaultId: "home", folderId, contents: { home: { notes: [], folders } } });
+
+  it("keeps the list a note is opened from", () => {
+    expect(folderBeside(at(null), "home", "renovation")).toBeNull();
+    expect(folderBeside(at("flat"), "home", "renovation")).toBe("flat");
+  });
+
+  it("goes to the folder of a note that is not in the list", () => {
+    expect(folderBeside(at("network"), "home", "renovation")).toBe("renovation");
+    expect(folderBeside(at("network"), "home", null)).toBeNull();
+    expect(folderBeside(at(null), "work", "servers")).toBe("servers");
   });
 });
