@@ -1,6 +1,10 @@
-//! The web pages the app can open in the browser: a few of its own, which the page of the app just names, and Proton's sign-in.
+//! The web pages the app can open in the browser: a few of its own, which the page of the app just names, Proton's sign-in, and the links in the notes.
 
 use serde::Deserialize;
+use tauri::Url;
+
+/// A longer address is no link somebody wrote.
+const MAX_ADDRESS: usize = 8192;
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +34,17 @@ pub fn open_folder(folder: &std::path::Path) -> Result<(), String> {
 
 pub fn open(page: WebPage) -> Result<(), String> {
     show(page.address())
+}
+
+/// The address of a web page as the system gets it: nothing but `http` and `https`, so a link can start no program and open no file.
+fn web_address(text: &str) -> Option<Url> {
+    let address = Url::parse(text).ok().filter(|_| text.len() <= MAX_ADDRESS)?;
+    (matches!(address.scheme(), "http" | "https") && address.has_host()).then_some(address)
+}
+
+/// Opens the page a link in a note goes to.
+pub fn open_link(address: &str) -> Result<(), String> {
+    show(web_address(address).ok_or("not a web page")?.as_str())
 }
 
 /// Opens the sign-in page `pass-cli` gave.
@@ -76,5 +91,19 @@ mod tests {
         assert_eq!(serde_json::from_str::<WebPage>("\"source\"").unwrap().address(), "https://github.com/gitakoos/notes");
         assert_eq!(serde_json::from_str::<WebPage>("\"author\"").unwrap().address(), "https://akoos.eu");
         assert!(serde_json::from_str::<WebPage>("\"https://example.com\"").is_err());
+    }
+
+    #[test]
+    fn a_link_opens_web_pages_only() {
+        assert_eq!(web_address("https://example.com/a b?c=\"d\"").unwrap().as_str(), "https://example.com/a%20b?c=%22d%22");
+        assert_eq!(web_address("HTTP://Example.com").unwrap().as_str(), "http://example.com/");
+        for other in ["file:///C:/Windows/notepad.exe", "javascript:alert(1)", "ms-settings:", "mailto:a@example.com", "C:\\Windows", "\\\\server\\share", "example.com", "https://", ""] {
+            assert!(web_address(other).is_none(), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_link_that_is_too_long_is_not_opened() {
+        assert!(web_address(&format!("https://example.com/{}", "a".repeat(MAX_ADDRESS))).is_none());
     }
 }

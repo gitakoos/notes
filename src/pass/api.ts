@@ -421,6 +421,12 @@ export const openPage = async (page: WebPage): Promise<void> => {
   if (inApp()) await invoke("open_page", { page });
 };
 
+/** Opens the page of a link in a note in the browser. */
+export const openLink = async (address: string): Promise<void> => {
+  if (inApp()) await invoke("open_link", { address });
+  else window.open(address, "_blank", "noopener,noreferrer");
+};
+
 /** The number of the newest version on GitHub; asked only when the user wants to know. */
 export const newestVersion = async (): Promise<string> => (inApp() ? invoke<string>("newest_version") : version);
 

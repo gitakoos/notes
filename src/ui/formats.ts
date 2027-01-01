@@ -3,8 +3,8 @@ import type { Format } from "../pass/markdown";
 import { TEXT } from "../text";
 import type { MenuItem } from "./popover";
 
-/** What can be put on or into a text: a mark, a link to a note, a table. */
-export type Tool = Format | "link" | "table";
+/** What can be put on or into a text: a mark, a link to a note or a web page, a table. */
+export type Tool = Format | "link" | "web" | "table";
 
 export const FORMATS: { format: Tool; label: string; icon: string; key?: string }[] = [
   { format: "mark", label: TEXT.fmtMark, icon: ICONS.mark, key: "h" },
@@ -19,11 +19,12 @@ export const FORMATS: { format: Tool; label: string; icon: string; key?: string 
   { format: "code", label: TEXT.fmtCode, icon: ICONS.code },
   { format: "codeblock", label: TEXT.fmtCodeBlock, icon: ICONS.codeblock },
   { format: "link", label: TEXT.fmtLink, icon: ICONS.link },
+  { format: "web", label: TEXT.fmtWeb, icon: ICONS.web },
   { format: "table", label: TEXT.fmtTable, icon: ICONS.table },
 ];
 
 /** What only makes sense where nothing is selected. */
-const EMPTY_TOOLS: readonly Tool[] = ["heading", "list", "task", "link", "table"];
+const EMPTY_TOOLS: readonly Tool[] = ["heading", "list", "task", "link", "web", "table"];
 
 /** The tools for a selection, or for the place of the cursor. */
 export const toolsFor = (hasSelection: boolean): typeof FORMATS => FORMATS.filter(({ format }) => (hasSelection ? format !== "table" : EMPTY_TOOLS.includes(format)));

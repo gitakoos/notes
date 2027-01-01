@@ -411,6 +411,7 @@ export const hu: Words = {
   fmtTask: "Pipálós lista",
   fmtHeading: "Címsor",
   fmtLink: "Hivatkozás jegyzetre",
+  fmtWeb: "Hivatkozás weboldalra",
   fmtTable: "Táblázat",
   addRow: "Új sor",
   addColumn: "Új oszlop",

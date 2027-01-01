@@ -13,7 +13,8 @@ export interface TextWorld {
   picture(name: string): Picture | null;
   hasFile(name: string): boolean;
   openFile(name: string): void;
-  /** Copies the address of a page: the window itself opens none. */
+  /** Follows a link out of the app. */
+  openAddress(address: string): void;
   copyAddress(address: string): void;
 }
 

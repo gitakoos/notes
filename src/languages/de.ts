@@ -411,6 +411,7 @@ export const de: Words = {
   fmtTask: "Checkliste",
   fmtHeading: "Überschrift",
   fmtLink: "Link zu einer Notiz",
+  fmtWeb: "Link zu einer Webseite",
   fmtTable: "Tabelle",
   addRow: "Zeile einfügen",
   addColumn: "Spalte einfügen",

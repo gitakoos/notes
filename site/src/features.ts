@@ -61,6 +61,7 @@ export const groups: Group[] = [
     pictures: pair("graph", "graph", "The graph of a vault"),
     features: [
       both("Note links", "Type @ or [[ and pick a note. Links to missing notes create them when opened"),
+      both("Web links", "Type or paste an address, or paste it over selected text. Links open in your browser"),
       both("Backlinks", "Every note lists the notes that link to it"),
       both("Automatic updates", "Links stay correct when you rename or move a note or folder"),
       both("Graph", "All notes in a vault and the links between them"),

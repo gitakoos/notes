@@ -410,6 +410,7 @@ export const en = {
   fmtTask: "Checklist",
   fmtHeading: "Heading",
   fmtLink: "Link to a note",
+  fmtWeb: "Link to a web page",
   fmtTable: "Table",
   addRow: "Add row",
   addColumn: "Add column",

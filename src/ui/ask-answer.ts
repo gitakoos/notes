@@ -51,6 +51,8 @@ export class AskAnswer implements Audience, TalkView {
       picture: () => null,
       hasFile: () => false,
       openFile: () => undefined,
+      // (a page could be told in its address what the model read, so an answer opens none)
+      openAddress: events.copy,
       copyAddress: events.copy,
     };
   }

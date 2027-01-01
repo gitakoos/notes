@@ -1758,8 +1758,22 @@ textarea.note-title {
   cursor: pointer;
 }
 
-.md-link:hover:where(:not(.is-phone *)) {
+:is(.md-web, .md-link):hover:where(:not(.is-phone *)) {
+  border-radius: var(--radius-mark);
+  background: var(--line-soft);
+}
+
+.md-web .md-link:hover:where(:not(.is-phone *)) {
+  background: none;
+}
+
+.md-link:hover:where(:not(.is-phone *)),
+.md-web:hover:where(:not(.is-phone *)) .md-link {
   text-decoration-color: currentcolor;
+}
+
+[contenteditable="true"] .md-link {
+  cursor: text;
 }
 
 .md-link.is-missing,

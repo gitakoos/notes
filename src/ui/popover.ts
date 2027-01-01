@@ -45,7 +45,7 @@ function place(node: HTMLElement, x: number, y: number, above: boolean, from = 0
   node.style.left = "0px";
   node.style.top = "0px";
   const { offsetWidth: width, offsetHeight: height } = node;
-  const left = Math.max(from + MARGIN, Math.min(x - (above ? width / 2 : 0), window.innerWidth - width - MARGIN));
+  const left = Math.max(MARGIN, Math.min(Math.max(from + MARGIN, x - (above ? width / 2 : 0)), window.innerWidth - width - MARGIN));
   const top = above ? Math.max(MARGIN, y - height - MARGIN) : Math.max(MARGIN, Math.min(y, window.innerHeight - height - MARGIN));
   node.style.left = snap(left);
   node.style.top = snap(top);
@@ -252,7 +252,7 @@ export interface TextTools {
 }
 
 /** The order of the marks on a phone, where the end of the bar is off the screen: what a list or a quick note needs comes first. */
-const PHONE_ORDER: readonly Tool[] = ["task", "list", "mark", "bold", "heading", "link", "quote", "italic", "underline", "strike", "table", "code", "codeblock"];
+const PHONE_ORDER: readonly Tool[] = ["task", "list", "mark", "bold", "heading", "link", "web", "quote", "italic", "underline", "strike", "table", "code", "codeblock"];
 
 /** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while a note is written, with undo in the place of copy. */
 export class FormatBar {
@@ -298,7 +298,7 @@ export class FormatBar {
     window.addEventListener("resize", () => this.hide());
   }
 
-  /** Shows the bar above (x, y), not further left than `from`; on a phone at the bottom. */
+  /** Shows the bar above (x, y), not further left than `from` while there is room; on a phone at the bottom. */
   show(x: number, y: number, from: number, tools: TextTools): void {
     this.tools = tools;
     this.askTool.hidden = !tools.ask;

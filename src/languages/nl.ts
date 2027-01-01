@@ -411,6 +411,7 @@ export const nl: Words = {
   fmtTask: "Takenlijst",
   fmtHeading: "Kop",
   fmtLink: "Link naar een notitie",
+  fmtWeb: "Link naar een webpagina",
   fmtTable: "Tabel",
   addRow: "Rij toevoegen",
   addColumn: "Kolom toevoegen",

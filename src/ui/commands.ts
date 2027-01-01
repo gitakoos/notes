@@ -15,6 +15,7 @@ export function textCommands(editor: Editor, tableItems: readonly MenuItem[], no
   const today = dailyTitle(new Date());
   const inLine: Command[] = [
     { label: TEXT.fmtLink, icon: ICONS.link, words: "link note", run: () => editor.format("link") },
+    { label: TEXT.fmtWeb, icon: ICONS.web, words: "link web page address url", run: () => editor.format("web") },
     { label: TEXT.todaysDate, icon: ICONS.today, words: "today date", hint: today, run: () => editor.insert(today) },
   ];
   const ofNote = noteItems.map((item) => asCommand(item, "field file"));

@@ -411,6 +411,7 @@ export const fr: Words = {
   fmtTask: "Liste de tâches",
   fmtHeading: "Titre",
   fmtLink: "Lien vers une note",
+  fmtWeb: "Lien vers une page web",
   fmtTable: "Tableau",
   addRow: "Ajouter une ligne",
   addColumn: "Ajouter une colonne",

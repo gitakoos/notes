@@ -28,7 +28,7 @@ To update, install the new version over the old one.
 - Vaults and folders from Proton Pass, with search across all of them.
 - Home page with your recent notes and vaults, and several notes open in tabs on desktop.
 - Sections under a note, each with its own title.
-- `[[Links]]` between notes, backlinks and a graph.
+- `[[Links]]` between notes, backlinks and a graph. Web links open in your browser.
 - Version history. Restore a whole version or a single deleted field.
 - Hidden fields, two-factor codes and attachments. Add several files at once, and open images, PDF, audio and video in the app.
 - Share by secure link or email invitation, and show a Wi-Fi network as a QR code.

@@ -4,10 +4,11 @@ import { ICONS } from "../icons";
 import { askLabel, isReady, shortName, writeHereLabel } from "../assistant/ask";
 import { HERE } from "../assistant/question";
 import { pasteWith } from "../paste";
+import { webAddress } from "../pass/address";
 import { fileIn, isPicture, stemLength } from "../pass/files";
 import { bytesOf, fitsNote, MAX_ITEM_BYTES, MAX_NAME, MAX_TEXT, weightOf } from "../pass/lengths";
 import { NoteIndex } from "../pass/links";
-import type { PickedFile } from "../pass/api";
+import { openLink, type PickedFile } from "../pass/api";
 import { freeName, isFreeName, isSection, type Attachment, type ExtraField, type Note, type VaultContent } from "../pass/model";
 import { findRanges, type Range } from "../pass/search";
 import { columnRight, dropColumn, dropRow, rowBelow } from "../pass/table";
@@ -40,11 +41,13 @@ import type { Command } from "./typing-menu";
 const TYPING_PAUSE_MS = 400;
 
 /** What can be done with the link that was clicked, if it is one. */
-function linkItem(target: Element, world: TextWorld): MenuItem | null {
+function linkItems(target: Element, world: TextWorld): MenuItem[] {
   const { note, file, address } = target.closest<HTMLElement>("[data-note], [data-file], [data-address]")?.dataset ?? {};
-  if (note) return { label: TEXT.open, icon: ICONS.note, run: () => world.openNote(note) };
-  if (file) return { label: TEXT.open, icon: ICONS.openFile, run: () => world.openFile(file) };
-  return address ? { label: TEXT.copyLink, icon: ICONS.link, run: () => world.copyAddress(address) } : null;
+  if (note) return [{ label: TEXT.open, icon: ICONS.note, run: () => world.openNote(note) }];
+  if (file) return [{ label: TEXT.open, icon: ICONS.openFile, run: () => world.openFile(file) }];
+  if (!address) return [];
+  const copy = { label: TEXT.copyLink, icon: ICONS.link, run: () => world.copyAddress(address) };
+  return webAddress(address) ? [{ label: TEXT.open, icon: ICONS.web, run: () => world.openAddress(address) }, copy] : [copy];
 }
 
 /** The open note. It lives as long as the note is open and is updated in place, so the cursor is never lost. */
@@ -109,6 +112,11 @@ export class NoteView implements Searched {
         const file = fileIn(shownFiles(this.note, this.files).list, name);
         if (file) this.openFile(file);
       },
+      openAddress: (address) => {
+        const page = webAddress(address);
+        if (page) void openLink(page).catch(() => notify("error", TEXT.noBrowser));
+        else actions.copy(address);
+      },
       copyAddress: (address) => actions.copy(address),
     });
     this.editor = this.active = new Editor(note.text, {
@@ -154,8 +162,8 @@ export class NoteView implements Searched {
     event.preventDefault();
     this.active = editor;
     const [first, ...others] = this.textItems();
-    const link = linkItem(event.target as Element, this.world);
-    this.menu.show(event.clientX, event.clientY, link ? [link, { ...first!, divider: true }, ...others] : [first!, ...others]);
+    const links = linkItems(event.target as Element, this.world);
+    this.menu.show(event.clientX, event.clientY, links.length ? [...links, { ...first!, divider: true }, ...others] : [first!, ...others]);
   }
 
   /** A long text field, written in its place. The assistant is not called in it: it never gets a field. */
@@ -630,7 +638,7 @@ export class NoteView implements Searched {
     const items: MenuItem[] = [];
     if (picked && isEditing) items.push({ label: TEXT.cut, icon: ICONS.cut, keys: "Ctrl+X", run: () => void navigator.clipboard.writeText(picked).then(() => editor.insert(""), () => notify("error", TEXT.clipboardFailed)) });
     if (picked) items.push({ label: TEXT.copy, icon: ICONS.copy, keys: "Ctrl+C", run: () => actions.copy(picked) });
-    if (isEditing) items.push({ label: TEXT.paste, icon: ICONS.paste, keys: "Ctrl+V", run: () => pasteWith((text) => editor.insert(text.replace(/\r\n?/g, "\n"))) });
+    if (isEditing) items.push({ label: TEXT.paste, icon: ICONS.paste, keys: "Ctrl+V", run: () => pasteWith((text) => editor.paste(text.replace(/\r\n?/g, "\n"))) });
     if (!isEditing && this.isWritable) items.push({ label: TEXT.editing, icon: ICONS.rename, keys: "Ctrl+E", run: () => actions.setEditing(true) });
     items.push({ label: TEXT.selectAll, icon: ICONS.selectAll, keys: "Ctrl+A", run: () => editor.selectAll() });
     if (editor === this.editor && settings().assistant.service !== "off") {

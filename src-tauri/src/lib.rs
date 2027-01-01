@@ -663,6 +663,12 @@ async fn open_page(page: pages::WebPage) -> Result<(), String> {
     blocking(move || pages::open(page)).await
 }
 
+/// Opens the page of a link in a note in the browser, when the link is clicked.
+#[tauri::command]
+async fn open_link(address: String) -> Result<(), String> {
+    blocking(move || pages::open_link(&address)).await
+}
+
 fn store_file(app: &AppHandle, account: &str) -> Result<PathBuf, String> {
     if !cli::valid_id(account) {
         return Err("invalid account id".into());
@@ -1223,6 +1229,7 @@ pub fn run() {
             hide_app,
             stay_awake,
             open_page,
+            open_link,
             newest_version,
             log_note,
             log_text,

@@ -154,7 +154,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun openPage(invoke: Invoke) {
     val page = Uri.parse(invoke.parseArgs(PageArgs::class.java).url)
-    if (page.scheme != "https") return invoke.reject("not a web page")
+    if (page.scheme != "https" && page.scheme != "http") return invoke.reject("not a web page")
     try {
       activity.startActivity(Intent(Intent.ACTION_VIEW, page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
       invoke.resolve()

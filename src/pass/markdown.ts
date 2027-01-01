@@ -1,7 +1,9 @@
+import { typedAddress } from "./address";
+
 /**
  * The markdown a note can carry, kept as plain characters in its text: ==highlight==, **bold**, *italic*, ~~strike~~,
  * <u>underline</u>, `code`, ``` fenced code ```, "> quote", "- list", "- [ ] task", "# heading", | tables |, [[links]] to
- * notes, ![[pictures]], [words](address), a line of "---", and indentation.
+ * notes, ![[pictures]], [words](address), an address by itself or in <>, a line of "---", and indentation.
  */
 
 export type InlineKind = "bold" | "italic" | "strike" | "underline" | "mark";
@@ -65,20 +67,30 @@ const MARKS: { open: string; close: string; kind: MarkKind; isWord?: boolean }[]
 ];
 
 const NOTE_LINK = /(!?)\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/y;
-const WEB_LINK = /!?\[([^[\]\n]+)\]\(\s*<?([^()<>\s]+)>?\s*\)/y;
+const WEB_LINK = /!?\[([^[\]\n]+)\]\(\s*<?((?:[^()<>\s]|\([^()<>\s]*\))+)>?(?:\s+"[^"\n]*")?\s*\)/y;
+const LINK_START = /[[!<hw]/i;
 
 /** The link that starts at a place of the text, if there is one. */
-function linkAt(src: string, at: number): Mark | null {
+function linkAt(src: string, at: number, to: number): Mark | null {
   NOTE_LINK.lastIndex = WEB_LINK.lastIndex = at;
   const note = NOTE_LINK.exec(src);
   if (note) {
     const [whole, bang, name, words] = note;
-    const to = at + whole.length;
-    const innerFrom = to - 2 - (words || name!).length - (words === "" ? 1 : 0);
-    return { kind: bang ? "image" : "link", from: at, to, innerFrom, innerTo: innerFrom + (words || name!).length, target: name!.replace(/\\$/, "").trim() };
+    const end = at + whole.length;
+    const innerFrom = end - 2 - (words || name!).length - (words === "" ? 1 : 0);
+    return { kind: bang ? "image" : "link", from: at, to: end, innerFrom, innerTo: innerFrom + (words || name!).length, target: name!.replace(/\\$/, "").trim() };
   }
   const web = WEB_LINK.exec(src);
-  return web && { kind: "web", from: at, to: at + web[0].length, innerFrom: at + web[0].indexOf("[") + 1, innerTo: at + web[0].indexOf("[") + 1 + web[1]!.length, target: web[2] };
+  return web ? { kind: "web", from: at, to: at + web[0].length, innerFrom: at + web[0].indexOf("[") + 1, innerTo: at + web[0].indexOf("[") + 1 + web[1]!.length, target: web[2] } : addressAt(src, at, to);
+}
+
+/** The address that stands by itself at a place of the text, or between < and >. */
+function addressAt(src: string, at: number, to: number): Mark | null {
+  const innerFrom = src[at] === "<" ? at + 1 : at;
+  const address = typedAddress(src, innerFrom, to);
+  const innerTo = innerFrom + address.length;
+  if (!address || (innerFrom > at && src[innerTo] !== ">")) return null;
+  return { kind: "web", from: at, to: innerTo + innerFrom - at, innerFrom, innerTo, target: /^www\./i.test(address) ? `https://${address}` : address };
 }
 
 const isWordSign = (sign: string | undefined): boolean => sign !== undefined && /[\p{L}\p{N}_/]/u.test(sign);
@@ -87,9 +99,10 @@ const isWordSign = (sign: string | undefined): boolean => sign !== undefined && 
 export function parseMarks(src: string, from: number, to: number, out: Mark[] = []): Mark[] {
   let i = from;
   while (i < to) {
-    const link = src[i] === "[" || src[i] === "!" ? linkAt(src, i) : null;
+    const link = LINK_START.test(src[i]!) ? linkAt(src, i, to) : null;
     if (link && link.to <= to) {
       out.push(link);
+      if (link.kind === "web" && link.innerFrom > link.from) out.push(...parseMarks(src, link.innerFrom, link.innerTo).filter(({ kind }) => kind !== "web"));
       i = link.to;
       continue;
     }

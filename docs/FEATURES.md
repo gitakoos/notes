@@ -12,13 +12,14 @@
 - The path of the open note over it, each step a button; Alt+Left goes one step up. On a phone the arrow at the top does, and lists every place above when there is more than one.
 - New note (Ctrl+N) in the open folder. An empty one is not saved; one without a title gets its first line.
 - Daily note (Ctrl+D): opens the note titled with today's date (`2026-12-22`), or starts it in the open folder.
-- Reading and writing (Ctrl+E, a double click, or the one button that shows the mode). While writing, only the part at the cursor shows its signs.
+- Reading and writing (Ctrl+E, a double click, or the one button that shows the mode). While writing, only the part at the cursor shows its signs, and a web link its address.
 - Highlight, bold, italic, underline, strike, code, code block, quote, list, headings, a line across.
 - Tasks to tick, while reading too.
 - Tables: Tab and Enter go from cell to cell, the right-click menu has the rows and columns.
-- `/` in the text opens a menu: headings, checklist, lists, quote, table, code block, divider, link, today's date, a field or a file. In a table it adds and removes rows and columns. Typing narrows it, `/tab` is enough for a table.
+- `/` in the text opens a menu: headings, checklist, lists, quote, table, code block, divider, link to a note or a web page, today's date, a field or a file. In a table it adds and removes rows and columns. Typing narrows it, `/tab` is enough for a table.
 - `@` offers the notes to link to and calls the assistant.
 - `[[` offers the notes and links to one. A click opens it, or starts it when it is not there yet. When more notes have one title, the link names the folder too: `[[Day 1/Notes]]`. A new title or place of a note, and a new name of a folder, is written into the links. Under a note stand the notes that link to it.
+- Web links: an address in a note is a link by itself, and `[words](https://example.com)` gives it words. An address pasted over selected words makes them a link. A click opens it in the browser, while writing Ctrl with the click.
 - A graph of the notes and their links, for a vault.
 - Pictures in the text: paste one, or put in an attached one with `![[name]]`.
 - The earlier versions of a note, as Proton keeps them, by day, with how many lines were added and removed. A version shows its changes or its full text. Copy from one, restore it with its fields, or bring back a single deleted field.
