@@ -210,9 +210,9 @@ export class AskBox {
   }
 
   private sync(): void {
-    const pick = iconButton(TEXT.addFile, ICONS.file, () =>
-      void this.actions.pickFile().then(
-        (file) => file && this.addFiles([file]),
+    const pick = iconButton(TEXT.addFiles, ICONS.file, () =>
+      void this.actions.pickFiles().then(
+        (files) => this.addFiles(files),
         (error) => this.complain(message(error)),
       ),
     );

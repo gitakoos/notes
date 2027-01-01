@@ -189,6 +189,7 @@ export const en = {
   qrHint: "Scan with a phone camera to join the network.",
   qrNoName: "Add the network name first.",
   addFile: "Attach a file",
+  addFiles: "Attach files",
   fieldName: "Name",
   fieldValue: "Value",
   totpValue: "Secret key or otpauth:// address",

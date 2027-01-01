@@ -6,7 +6,7 @@ import { listAgain, loadFiles } from "./attached";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFile, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { createHands } from "./hands";
 import { ICONS } from "./icons";
@@ -546,7 +546,8 @@ const actions: ConstructorParameters<typeof App>[1] = {
     changeField(id, from, to);
   },
   writeField,
-  pickFile,
+  pickFiles,
+  letGo: ({ id }) => void closeOpened(id).catch(() => undefined),
   async attach(id, file, name) {
     app.commit();
     try {
@@ -650,7 +651,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   saveFile({ shareId, itemId }, file: Attachment) {
     if (itemId) void savePlace(() => saveFile(store.current.account?.id ?? "", shareId, itemId, file));
   },
-  openOther: () => openOther(pickFile),
+  openOther: () => openOther(async () => (await pickFiles(false))[0] ?? null),
   changeLanguage(language) {
     if (isTransferring()) return notify("error", TEXT.transferRuns);
     app.commit();

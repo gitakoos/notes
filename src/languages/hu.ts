@@ -190,6 +190,7 @@ export const hu: Words = {
   qrHint: "Olvasd be a telefon kamerájával a csatlakozáshoz.",
   qrNoName: "Előbb add meg a hálózat nevét.",
   addFile: "Fájl csatolása",
+  addFiles: "Fájlok csatolása",
   fieldName: "Név",
   fieldValue: "Érték",
   totpValue: "Titkos kulcs vagy otpauth:// cím",

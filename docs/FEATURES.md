@@ -38,7 +38,7 @@
 - A vault shared with this account to be looked at says "View only": its notes, fields and files open and can be copied, and nothing in it can be changed, moved or shared. Something new, also an answer of the assistant, asks for another vault. In a vault shared for editing only sharing is left out.
 - A note somebody shares on its own, not with its vault, is only in Proton Pass; this app shows vaults.
 - A Wi-Fi network shows as a QR code that a phone's camera joins with. It is made on the device.
-- Attached files: attach, with a name typed before, or take one off; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
+- Attached files: attach one, with a name typed before, or choose several at once, on the phone too; take one off; open pictures, PDF, text, sound and video inside the app, under one bar with what can be done with the file; save where the user says. Other kinds, programs too, are only saved, never opened.
 - Open a file from outside, only to look at it: Ctrl+O or the bottom bar, on a phone the account menu or "open with" in another app. Its menu can save a copy, attach it to the open note or start a new note with it; until then nothing of it goes to Proton. A PDF protected by a password asks for it.
 - A picture or file is there as soon as it is attached, can be opened, and goes to Proton in the background, also after a restart. A dot shows that it is still waiting, a message when a deletion is done.
 - Pictures and files that were opened once open at once the next time, also offline: encrypted copies stay on the device, up to 500 MB.

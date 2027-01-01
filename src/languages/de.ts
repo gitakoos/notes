@@ -190,6 +190,7 @@ export const de: Words = {
   qrHint: "Mit der Handykamera scannen, um dem Netzwerk beizutreten.",
   qrNoName: "Gib zuerst den Netzwerknamen ein.",
   addFile: "Datei anhängen",
+  addFiles: "Dateien anhängen",
   fieldName: "Name",
   fieldValue: "Wert",
   totpValue: "Geheimer Schlüssel oder otpauth://-Adresse",

@@ -190,6 +190,7 @@ export const es: Words = {
   qrHint: "Escanéalo con la cámara del móvil para conectarte a la red.",
   qrNoName: "Añade primero el nombre de la red.",
   addFile: "Adjuntar un archivo",
+  addFiles: "Adjuntar archivos",
   fieldName: "Nombre",
   fieldValue: "Valor",
   totpValue: "Clave secreta o dirección otpauth://",

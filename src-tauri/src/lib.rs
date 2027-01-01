@@ -114,8 +114,9 @@ mod dialogs {
     use std::path::PathBuf;
     use tauri::WebviewWindow;
 
-    pub fn pick_file(window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
-        Ok(rfd::FileDialog::new().set_parent(window).pick_file())
+    pub fn pick_files(window: &WebviewWindow, many: bool) -> Result<Vec<PathBuf>, String> {
+        let dialog = rfd::FileDialog::new().set_parent(window);
+        Ok(if many { dialog.pick_files().unwrap_or_default() } else { dialog.pick_file().into_iter().collect() })
     }
 
     pub fn pick_folder(window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
@@ -133,8 +134,8 @@ mod dialogs {
     use std::path::PathBuf;
     use tauri::WebviewWindow;
 
-    pub fn pick_file(_window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
-        phone::pick_file()
+    pub fn pick_files(_window: &WebviewWindow, many: bool) -> Result<Vec<PathBuf>, String> {
+        phone::pick_files(many)
     }
 
     pub fn pick_folder(_window: &WebviewWindow) -> Result<Option<PathBuf>, String> {
@@ -363,11 +364,11 @@ async fn pass_move_note(share_id: String, item_id: String, folder_id: Option<Str
     call(cli::move_args(&share_id, &item_id, folder_id.as_deref())?).await
 }
 
-/// Asks for a file in the system's own dialog; `None` when nothing was chosen. The page gets its name, never its path.
+/// Asks for files in the system's own dialog, one or `many`; none when nothing was chosen. The page gets their names, never their paths.
 #[tauri::command]
-async fn pass_pick_file(window: WebviewWindow, picked: State<'_, Picked>) -> Result<Option<PickedFile>, String> {
-    let chosen = blocking(move || dialogs::pick_file(&window)).await?;
-    chosen.map(|path| picked.add(path)).transpose()
+async fn pass_pick_files(window: WebviewWindow, picked: State<'_, Picked>, many: bool) -> Result<Vec<PickedFile>, String> {
+    let chosen = blocking(move || dialogs::pick_files(&window, many)).await?;
+    chosen.into_iter().map(|path| picked.add(path)).collect()
 }
 
 /// Asks for a folder and lists the files in it. The page gets their places in the folder, never where that is.
@@ -1197,7 +1198,7 @@ pub fn run() {
             pass_uninvite,
             pass_expel,
             share_text,
-            pass_pick_file,
+            pass_pick_files,
             pass_attach_files,
             pick_folder,
             keep_pasted,

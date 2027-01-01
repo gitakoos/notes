@@ -126,9 +126,9 @@ pub fn sign_in_over() -> Result<(), String> {
     ask("signInOver", ())
 }
 
-/// Lets the user choose a file; a copy of it lies in the cache until the next start.
-pub fn pick_file() -> Result<Option<PathBuf>, String> {
-    ask_value("pickFile", ())
+/// Lets the user choose a file, or `many`; copies of them lie in the cache until the next start.
+pub fn pick_files(many: bool) -> Result<Vec<PathBuf>, String> {
+    Ok(ask_value("pickFiles", json!({ "many": many }))?.unwrap_or_default())
 }
 
 /// A file another app asked to open here, if there is one that was not taken yet; a copy of it lies in the cache.

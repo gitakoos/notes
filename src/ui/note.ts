@@ -126,7 +126,7 @@ export class NoteView implements Searched {
     const fields = [el("div", "note-fields", [this.extra, code, this.add]), this.form];
     const parts: Child[] = isPhone || note.kind ? [...fields, body, this.more] : [body, this.more, ...fields];
     this.node = el("article", `note-view${note.kind ? " is-item" : ""}`, [this.title, this.moment, ...parts, this.linked, this.counter.node]);
-    takeFiles(this.node, (files) => void this.attachAll(files));
+    takeFiles(this.node, (files) => void this.addAll(files));
     this.listenEmptySpace(body);
     this.update(note, files, isEditing, content);
     this.drawLinked();
@@ -251,9 +251,13 @@ export class NoteView implements Searched {
   /** What can be added to the note besides its text. */
   addItems(): MenuItem[] {
     const askFile = async (): Promise<void> => {
-      const file = await this.actions.pickFile();
+      const [file, ...others] = await this.actions.pickFiles();
       if (!file) return;
-      this.openForm(fileForm(this.actions, this.note, file, this.closeForm));
+      if (others.length) {
+        await this.attachAll([file, ...others]);
+        return [file, ...others].forEach(this.actions.letGo);
+      }
+      this.openForm(fileForm(this.actions, this.note, file, () => (this.closeForm(), this.actions.letGo(file))));
       this.form.querySelector("input")?.setSelectionRange(0, stemLength(file.name));
     };
     return addItems(
@@ -516,7 +520,7 @@ export class NoteView implements Searched {
         this.pill = null;
         this.editor.closePill(typed);
       },
-      attach: (files) => void this.attachAll(files.map(({ file }) => file)),
+      attach: (files) => void this.addAll(files.map(({ file }) => file)),
     });
     this.pill = pill;
     this.editor.openPill(pill, at);
@@ -524,10 +528,17 @@ export class NoteView implements Searched {
   }
 
   /** Attaches files one after the other; what goes wrong with one is shown and the rest still go. */
-  private async attachAll(files: readonly PickedFile[]): Promise<void> {
+  private async attachAll(files: readonly PickedFile[]): Promise<string[]> {
     const { id } = this.note;
     const names: string[] = [];
     for (const file of files) await this.actions.attach(id, file, file.name).then(() => names.push(file.name), () => undefined);
+    return names;
+  }
+
+  /** Attaches files and shows the pictures among them in the text. */
+  private async addAll(files: readonly PickedFile[]): Promise<void> {
+    const { id } = this.note;
+    const names = await this.attachAll(files);
     if (this.note.id === id) this.showInText(names.filter(isPicture));
   }
 

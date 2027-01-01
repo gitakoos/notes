@@ -299,7 +299,7 @@ export const demo = {
       this.written.set(names.join("/"), text);
     },
   },
-  picked: { id: -1, name: "scan0042.pdf", size: 184_320 },
+  picked: [{ id: -1, name: "scan0042.pdf", size: 184_320 }],
   readPicked: async (id: number): Promise<Uint8Array<ArrayBuffer>> => (dropped[id] ? new Uint8Array(await dropped[id].arrayBuffer()) : demoFile("lease")),
   waiting: {
     ids: new Map<string, number>(),

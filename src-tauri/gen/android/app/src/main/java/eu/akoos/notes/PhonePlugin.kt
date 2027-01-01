@@ -57,6 +57,11 @@ class PlaceArgs {
 }
 
 @InvokeArg
+class PickArgs {
+  var many: Boolean = false
+}
+
+@InvokeArg
 class CopyArgs {
   lateinit var file: String
 }
@@ -170,15 +175,18 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
-  fun pickFile(invoke: Invoke) {
-    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-    startActivityForResult(invoke, intent, "filePicked")
+  fun pickFiles(invoke: Invoke) {
+    val many = invoke.parseArgs(PickArgs::class.java).many
+    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many)
+    startActivityForResult(invoke, intent, "filesPicked")
   }
 
   @ActivityCallback
-  fun filePicked(invoke: Invoke, result: ActivityResult) {
-    val uri = result.data?.data ?: return invoke.resolve(value(null))
-    answer(invoke) { value(copyOf(uri, Long.MAX_VALUE).path) }
+  fun filesPicked(invoke: Invoke, result: ActivityResult) {
+    // (several come as a clip, a single one as the data)
+    val clip = result.data?.clipData
+    val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(result.data?.data)
+    answer(invoke) { JSObject().apply { put("value", org.json.JSONArray(copiesOf(uris))) } }
   }
 
   /** What another app asked to open here, until the page takes it. */
@@ -373,6 +381,18 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.reject(error.message ?: error.javaClass.simpleName)
       }
     }
+  }
+
+  /** Copies of all the files, or of none when one of them cannot be read. */
+  private fun copiesOf(uris: List<Uri>): List<String> {
+    val made = mutableListOf<File>()
+    try {
+      uris.mapTo(made) { copyOf(it, Long.MAX_VALUE) }
+    } catch (error: Exception) {
+      made.forEach { it.parentFile?.deleteRecursively() }
+      throw error
+    }
+    return made.map { it.path }
   }
 
   private fun copyOf(uri: Uri, limit: Long): File {

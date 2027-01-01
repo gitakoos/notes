@@ -255,8 +255,8 @@ export interface PickedFile {
   size: number;
 }
 
-/** Lets the user choose a file; null when nothing was chosen. */
-export const pickFile = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("pass_pick_file") : demo.picked);
+/** Lets the user choose files, or only one; none when nothing was chosen. */
+export const pickFiles = async (many = true): Promise<PickedFile[]> => (inApp() ? invoke<PickedFile[]>("pass_pick_files", { many }) : demo.picked.slice(0, many ? undefined : 1));
 
 /** A chosen file, the note it goes to, and its name there. */
 export interface FileToSend {

@@ -50,7 +50,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `pass_link`, `pass_unlink` | `note link`, for an hour to 30 days, with the choices as JSON through the standard input; `note unlink` |
 | `pass_invite`, `pass_uninvite`, `pass_expel` | `note invite`, the address and the role as JSON through the standard input; `note uninvite`; `item member remove` |
 | `share_text` | no CLI, only on a phone: Android's list of the apps that take a text |
-| `pass_pick_file` | the system's dialog for a file |
+| `pass_pick_files` | the system's dialog for a file, or for several |
 | `pass_attach_files` | `note attach-files`, up to 50 chosen files for notes of one vault: a line of JSON that names them, then the files, through the standard input |
 | `pass_read_files` | `note files`, for several files of a note at once and the list of its files; the page gets each one as soon as it is there. A file with a copy in the seen files comes from there, without the CLI |
 | `seen_keep_only`, `seen_drop` | no CLI, deletes the copies of files that are no longer attached, or one of them |

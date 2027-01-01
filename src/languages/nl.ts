@@ -190,6 +190,7 @@ export const nl: Words = {
   qrHint: "Scan met de camera van je telefoon om verbinding te maken.",
   qrNoName: "Voeg eerst de netwerknaam toe.",
   addFile: "Bestand bijvoegen",
+  addFiles: "Bestanden bijvoegen",
   fieldName: "Naam",
   fieldValue: "Waarde",
   totpValue: "Geheime sleutel of otpauth://-adres",

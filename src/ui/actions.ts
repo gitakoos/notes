@@ -89,7 +89,9 @@ export interface Actions {
   /** Takes over what is typed in a field, a new one without `from`; Proton gets it once the typing rests or the note is left. */
   writeField(id: string, from: ExtraField | null, to: ExtraField): void;
   /** Asks for a file to attach; null when nothing was chosen. */
-  pickFile(): Promise<PickedFile | null>;
+  pickFiles(): Promise<PickedFile[]>;
+  /** A chosen file is not needed any more: the copy a phone made of it goes. */
+  letGo(file: PickedFile): void;
   /** Attaches a chosen file under this name; done when it is kept on this device. */
   attach(id: string, file: PickedFile, name: string): Promise<void>;
   /** Attaches pictures from the clipboard in the background; the names they get come at once. */

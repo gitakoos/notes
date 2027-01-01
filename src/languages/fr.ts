@@ -190,6 +190,7 @@ export const fr: Words = {
   qrHint: "Scannez-le avec l'appareil photo du téléphone pour rejoindre le réseau.",
   qrNoName: "Ajoutez d'abord le nom du réseau.",
   addFile: "Joindre un fichier",
+  addFiles: "Joindre des fichiers",
   fieldName: "Nom",
   fieldValue: "Valeur",
   totpValue: "Clé secrète ou adresse otpauth://",
