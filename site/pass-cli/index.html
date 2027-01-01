@@ -40,8 +40,8 @@
 
       <section aria-labelledby="notes-only">
         <h2 id="notes-only">Which items it can read</h2>
-        <p>It gives out notes and, if you turn them on in the settings, custom items, SSH keys and Wi-Fi networks. For logins, cards, aliases and identities it returns only the ID, type, folder and dates, never the title or content.</p>
-        <p>Proton has no sign-in for notes only, and the type of an item is encrypted. <code>pass-cli</code> therefore decrypts every item of a vault in memory to find the notes. The limits above stop other programs from using this <code>pass-cli</code> to read your passwords. They do not protect you from malware that runs under your user account and takes over the session itself.</p>
+        <p>It can give out notes, custom items, SSH keys and Wi-Fi networks. Notes asks for the last three only if you turn them on in the settings. For logins, cards, aliases and identities it returns only the ID, type, folder and dates, never the title or content.</p>
+        <p>Proton has no sign-in for notes only, and the type of an item is encrypted. <code>pass-cli</code> therefore decrypts every item of a vault in memory to find the notes. The limits above stop other programs from using this <code>pass-cli</code> to read your logins and cards. They do not protect you from malware that runs under your user account and takes over the session itself.</p>
       </section>
 
       <section aria-labelledby="removed">
@@ -80,8 +80,8 @@
               <td data-label="What it does in Proton's version">Manage shared vaults, invitations and organizations</td>
             </tr>
             <tr>
-              <th scope="row"><code>item update</code>, <code>item delete</code>, <code>item attachment</code>, <code>item alias</code>, <code>item share</code></th>
-              <td data-label="What it does in Proton's version">Change, delete and share items of any kind. For notes, the commands below replace them</td>
+              <th scope="row"><code>item update</code>, <code>item delete</code>, <code>item untrash</code>, <code>item attachment</code>, <code>item alias</code>, <code>item share</code></th>
+              <td data-label="What it does in Proton's version">Change, delete, restore and share items of any kind. For notes, the commands below replace most of them. <code>item create</code> can only make notes</td>
             </tr>
             <tr>
               <th scope="row"><code>vault delete</code>, <code>vault share</code>, <code>vault transfer</code>, <code>vault member</code></th>

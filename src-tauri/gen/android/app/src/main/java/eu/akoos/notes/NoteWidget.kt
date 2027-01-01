@@ -75,7 +75,7 @@ class NoteWidget : AppWidgetProvider() {
         null
       }
 
-    /** Until 0.7 a place was kept as plain JSON. One that cannot be sealed is asked for again. */
+    /** The first test builds kept a place as plain JSON. One that cannot be sealed is asked for again. */
     private fun sealOld(context: Context, widget: Int) {
       val kept = places(context).getString(widget.toString(), null)
       if (kept == null || !kept.startsWith("{")) return

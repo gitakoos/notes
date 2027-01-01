@@ -18,7 +18,7 @@ A sign-in to Proton Pass is for the whole account, and the type of an item is kn
 - `item list --filter-type` does not know the other types.
 - The packages only these commands needed are not built in.
 
-This keeps other programs from using the one in the app to read passwords. It does not limit the session: malware that runs as you and takes the session and its key could still use them with a program of its own.
+This keeps other programs from using the one in the app to read logins and cards. Notes, custom items, SSH keys and Wi-Fi networks it does give out, with their hidden fields; the app asks for the last three only when they are turned on. It does not limit the session: malware that runs as you and takes the session and its key could still use them with a program of its own.
 
 ## What is changed
 

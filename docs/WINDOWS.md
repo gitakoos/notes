@@ -11,7 +11,7 @@ Its window is `src-tauri\installer\pages.nsh`, with a file of texts for each lan
 It puts `pass-cli` beside the app. These files are not in the repository, so put them in `src-tauri\pass-cli` first:
 
 1. `notes-pass.exe`, the `pass-cli.exe` built as [PASS-CLI.md](PASS-CLI.md) says, against the OpenSSL library in the next line.
-2. `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.2/pass-cli-windows-x86_64.zip) of version 2.8.2, SHA-256 `56601543582d0b8bc60f2296975b0b03b0f5a3df73eff6c4bbe84be3cfac7bc4`. It is signed by Proton AG.
+2. `libcrypto-3-x64.dll` from [Proton's zip](https://proton.me/download/pass-cli/2.8.2/pass-cli-windows-x86_64.zip) of version 2.8.2. The SHA-256 of the zip is `56601543582d0b8bc60f2296975b0b03b0f5a3df73eff6c4bbe84be3cfac7bc4`. The library is signed by Proton AG.
 3. `vcruntime140.dll` from `VC\Redist\MSVC\<version>\x64\Microsoft.VC143.CRT` of the Visual Studio Build Tools: `notes-pass.exe` needs it, and a new Windows does not have it.
 4. `LICENSE.txt`, a copy of `LICENSE`: `pass-cli` is under the GPL-3.0 too.
 

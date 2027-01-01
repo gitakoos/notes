@@ -25,7 +25,7 @@ The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50
 - **PDF** is drawn with [pdf.js](https://mozilla.github.io/pdf.js/), as on a phone.
 - Starting the app again brings the open window forward.
 
-Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/session`, the encrypted log in `data/eu.akoos.notes/log.bin`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
+Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/session`, the Lumo key, encrypted, in `data/eu.akoos.notes/assistant`, the encrypted log in `data/eu.akoos.notes/log.bin`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
 
 ## Build
 

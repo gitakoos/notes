@@ -63,7 +63,7 @@
               <tr>
                 <th scope="row">Lumo<span class="host">lumo-api.proton.me</span></th>
                 <td data-label="When">Only if you add your own API key: when you ask a question, add the key or open the assistant settings</td>
-                <td data-label="What is sent">Your question, the text shown with it and the files you add. If you let the assistant search and read, also the titles, places, dates and text of notes it finds in the vaults you choose. Extra fields and two-factor codes are never sent</td>
+                <td data-label="What is sent">Your question, the text shown with it and the files you add. Today's date is sent too, and if you choose vaults for the assistant, their names. If you let the assistant search and read, also the titles, places, dates and text of notes it finds in the vaults you choose. Extra fields and two-factor codes are never sent</td>
               </tr>
               <tr>
                 <th scope="row">Google and Quad9 DNS<span class="host">dns.google, dns.quad9.net</span></th>
@@ -92,7 +92,7 @@
           <li><strong>Lumo API key</strong>, if you add one, encrypted.</li>
           <li><strong>Last used account and vaults, and open tabs</strong>, encrypted.</li>
           <li><strong>Log</strong> of the last 1,000 events, such as "note saved, 742 ms" or "offline", encrypted. It contains no names, note text, email addresses or IDs. It leaves your device only if you copy or save it yourself, under Settings, Log.</li>
-          <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted and contain nothing about you or your notes.</li>
+          <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted. They contain nothing about your notes or account, only the address of your own model if you entered one.</li>
           <li><strong>Widgets</strong>: the name and ID of the chosen vault and folder, encrypted. The names are also visible on your home screen.</li>
           <li><strong>App lock on Linux</strong>: a value derived from the password, encrypted. The password itself is not stored. On Windows and Android the system checks your PIN, face or fingerprint and only tells Notes the result.</li>
           <li><strong>Proton session</strong>, encrypted, with its key in the Windows credential store, your Linux keyring or your phone's key store.</li>
@@ -107,7 +107,7 @@
           <tbody>
             <tr>
               <th scope="row">Windows</th>
-              <td data-label="Folder"><code>notes-data</code>, in the folder Notes is installed to. If it cannot write there: <code>%LOCALAPPDATA%\eu.akoos.notes</code></td>
+              <td data-label="Folder"><code>notes-data</code>, in the folder Notes is installed to. If it cannot write there, or if the program was only copied and not installed: <code>%LOCALAPPDATA%\eu.akoos.notes</code></td>
             </tr>
             <tr>
               <th scope="row">Linux</th>
@@ -119,16 +119,17 @@
             </tr>
           </tbody>
         </table>
-        <p>Everything Notes stores is in this one folder. Settings, Storage shows what is in it and how big it is.</p>
-        <p>When you sign out, unsaved changes are saved to Proton first. Then everything above except the settings is deleted from the device. On Windows the uninstaller signs you out and deletes the settings too if you tick its box. It does not save changes first.</p>
+        <p>All files Notes stores are in this one folder. Only keys are outside it, in the Windows credential store, your Linux keyring or your phone's key store. Settings, Storage shows what is in the folder and how big it is.</p>
+        <p>When you sign out, unsaved changes are saved to Proton first. If that fails, you stay signed in. Only changes to a vault that no longer exists, or unsaved changes while the app is locked, can be deleted without saving, after you confirm. Then everything above except the settings is deleted from the device.</p>
+        <p>On Windows the uninstaller signs you out and deletes all files of Notes if you tick its box. Without it the files stay. On Linux they stay unless you uninstall with <code>--delete-data</code>. Android deletes them with the app. Uninstalling does not save changes first.</p>
         <p>Earlier versions of a note are loaded from Proton when you open them and are not stored. Exported files are not encrypted. Hidden fields and two-factor keys are not exported.</p>
-        <p>Notes never writes attachments to the disk unencrypted, unless you save or export them. On Android, files you choose are copied to the app's cache and deleted when you sign out or at the next start at the latest. Copied secrets are removed from the clipboard after about a minute, unless you copied something else. If Notes is in the background on Android, it cannot check this and clears the clipboard either way.</p>
+        <p>Notes never writes attachments to the disk unencrypted, unless you save or export them. On Android, files you choose or open from another app are copied to the app's cache and deleted when you sign out or at the next start at the latest. Copied secrets are removed from the clipboard after about a minute, unless you copied something else. If Notes is in the background on Android, it cannot check this and clears the clipboard either way. On Linux, the clipboard history of some desktops may keep a copied secret.</p>
       </section>
 
       <section aria-labelledby="permissions">
         <h2 id="permissions">Android permissions</h2>
         <ul>
-          <li><strong>Internet</strong>, to connect to Proton.</li>
+          <li><strong>Internet</strong>, for the connections listed above.</li>
           <li><strong>Foreground service</strong>, to keep the connection open while you sign in or while your last changes are being saved.</li>
         </ul>
         <p>Android grants these automatically. Notes does not ask for access to your files, camera, contacts or location. It can only read files you choose. Android backup and device transfer are turned off, so you sign in again on a new phone. On Android 13 and newer, the app's content is hidden in the list of recent apps. On older versions it is hidden only while app lock is on.</p>
