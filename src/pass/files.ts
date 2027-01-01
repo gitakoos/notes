@@ -88,3 +88,11 @@ export function pastedName(mime: string, now: Date): string | null {
   const extension = PASTED[mime];
   return extension ? `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.${extension}` : null;
 }
+
+const PLAY_TRIES = 4;
+
+/** WebKitGTK now and then misreads an MP4 from memory and plays the same one at the next try. */
+export function playAgain(media: EventTarget & { load(): void }, failed: () => void): void {
+  let left = PLAY_TRIES - 1;
+  media.addEventListener("error", () => (left-- > 0 ? media.load() : failed()));
+}

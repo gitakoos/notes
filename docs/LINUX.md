@@ -1,6 +1,6 @@
 # The Linux app
 
-The same page and Rust host as on Windows, as a Flatpak with the changed `pass-cli` of the app inside ([PASS-CLI.md](PASS-CLI.md)). It is made for Wayland and X11, and has been tried on X11.
+The same page and Rust host as on Windows, as a Flatpak with the changed `pass-cli` of the app inside ([PASS-CLI.md](PASS-CLI.md)). It is made for Wayland and X11, and has been tried on both.
 
 ## Install
 

@@ -1,7 +1,7 @@
 import { message } from "../app-store";
 import { formatSize } from "../format";
 import { ICONS } from "../icons";
-import { decodeText, isProtected, shownAs, type Shown } from "../pass/files";
+import { decodeText, isProtected, playAgain, shownAs, type Shown } from "../pass/files";
 import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import { openDialog } from "./dialog";
@@ -24,8 +24,9 @@ function picture(url: string): HTMLElement {
   return image;
 }
 
-function player(kind: "audio" | "video", url: string): HTMLElement {
+function player(kind: "audio" | "video", url: string, failed: () => void): HTMLElement {
   const media = el(kind, "viewer-media");
+  playAgain(media, failed);
   media.src = url;
   media.controls = true;
   return media;
@@ -71,8 +72,10 @@ export function openFile(menu: ContextMenu, actions: Pick<Actions, "copy">, file
     }
     if (kind === "pdf" && (!HAS_PDF_VIEW || isProtected(bytes))) return void showPages(bytes).catch(() => fail(TEXT.notShown));
     url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-    const node = kind === "image" ? picture(url) : kind === "pdf" ? pdfFrame(url, file.name) : player(kind, url);
-    node.addEventListener("error", () => fail(TEXT.notShown));
+    const failed = (): void => fail(TEXT.notShown);
+    if (kind === "audio" || kind === "video") return content.replaceChildren(player(kind, url, failed));
+    const node = kind === "image" ? picture(url) : pdfFrame(url, file.name);
+    node.addEventListener("error", failed);
     content.replaceChildren(node);
   };
   /** The one of WebView2 asks for a password in its own look. */

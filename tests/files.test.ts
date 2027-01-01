@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { decodeText, fileIn, freeName, isProtected, pastedName, renamedFile, shownAs, stemLength } from "../src/pass/files";
+import { describe, expect, it, vi } from "vitest";
+import { decodeText, fileIn, freeName, isProtected, pastedName, playAgain, renamedFile, shownAs, stemLength } from "../src/pass/files";
 
 describe("shownAs", () => {
   it("knows a picture, a document and a text by the end of the name", () => {
@@ -98,5 +98,29 @@ describe("fileIn", () => {
     expect(fileIn(files, "bed.png")).toBe(files[0]);
     expect(fileIn(files, "images/Bed.png")).toBe(files[0]);
     expect(fileIn(files, "ed.png")).toBeUndefined();
+  });
+});
+
+describe("playAgain", () => {
+  const media = () => Object.assign(new EventTarget(), { load: vi.fn() });
+
+  it("loads a sound or video again after an error", () => {
+    const [video, failed] = [media(), vi.fn()];
+    playAgain(video, failed);
+    video.dispatchEvent(new Event("error"));
+    expect(video.load).toHaveBeenCalledTimes(1);
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("gives up after the fourth error", () => {
+    const [video, failed] = [media(), vi.fn()];
+    playAgain(video, failed);
+    video.dispatchEvent(new Event("error"));
+    video.dispatchEvent(new Event("error"));
+    video.dispatchEvent(new Event("error"));
+    expect(failed).not.toHaveBeenCalled();
+    video.dispatchEvent(new Event("error"));
+    expect(video.load).toHaveBeenCalledTimes(3);
+    expect(failed).toHaveBeenCalledTimes(1);
   });
 });
