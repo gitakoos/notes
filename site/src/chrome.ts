@@ -1,6 +1,6 @@
 import { element, mount } from "./dom";
 
-export type Page = "home" | "features" | "privacy";
+export type Page = "home" | "features" | "privacy" | "pass-cli";
 
 interface Link {
   label: string;
@@ -16,6 +16,7 @@ export const urls = {
   features: `${base}features/`,
   download: `${base}#download`,
   privacy: `${base}privacy/`,
+  passCli: `${base}pass-cli/`,
   source: repository,
   license: `${repository}/blob/HEAD/LICENSE`,
   author: "https://akoos.eu",
@@ -30,6 +31,7 @@ const NAME = "Notes";
 const navLinks: Link[] = [
   { label: "Features", href: urls.features, page: "features" },
   { label: "Privacy", href: urls.privacy, page: "privacy" },
+  { label: "pass-cli", href: urls.passCli, page: "pass-cli" },
   { label: "Source", href: urls.source },
   { label: "Download", href: urls.download },
 ];

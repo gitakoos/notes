@@ -720,8 +720,8 @@ td {
     font-size: var(--text-sm);
   }
 
-  /* (it is in the footer too) */
-  .site-header li:nth-child(3) {
+  /* (the source is in the footer too, the page on pass-cli is linked from the privacy page) */
+  .site-header li:is(:nth-child(3), :nth-child(4)) {
     display: none;
   }
 

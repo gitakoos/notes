@@ -2,19 +2,19 @@
   {
     "system": "windows",
     "name": "Notes_0.1.0_x64-setup.exe",
-    "size": 16083668,
-    "sha256": "ee4eaf69fec3db8c70c61e479cf8b7cd35e6408f129635a7e21d76d281072b70"
+    "size": 13804046,
+    "sha256": "da6c024888c62a3c2580520d69f344dff676b05951c1c1151242ca8d49eb640e"
   },
   {
     "system": "linux",
     "name": "Notes-0.1.0-x86_64.flatpak",
-    "size": 15022936,
-    "sha256": "80a110652406cca07549e6aa280c469f3ccd774d439b8adfbcce8a71a25b89fb"
+    "size": 12472232,
+    "sha256": "1ad1b15ad855ec77dfbc3f7611cc24aea20959b28b59b758d6244f179729990c"
   },
   {
     "system": "android",
     "name": "Notes-0.1.0-arm64.apk",
-    "size": 22080154,
-    "sha256": "05c1f083a617a13c73a587d31f761610cbe9f3d9cdf88dae18b69296007b4191"
+    "size": 18610498,
+    "sha256": "ed2393c3b7fa78e66f74af1a2ea8bfbc934ea74250eb657e57894ce82b8bb5ea"
   }
 ]

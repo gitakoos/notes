@@ -48,6 +48,7 @@ export const groups: Group[] = [
       both("Images", "Paste an image or show an attached one in the text"),
       both("Daily note", "Creates or opens a note with today's date as its title"),
       both("Reading mode", "Prevents accidental edits. On desktop, switch with Ctrl+E or a double click"),
+      desktop("Text width", "Narrow, medium or full, chosen in the settings"),
       both("Character count", "Appears when you get close to Proton's limit of 25,000 characters"),
     ],
   },
@@ -98,12 +99,13 @@ export const groups: Group[] = [
     features: [
       both("Hidden fields", "Passwords and PINs stay masked until you reveal them"),
       both("Two-factor codes", "Add a TOTP key and the current code shows in the note"),
-      both("Text fields and dates", "For contract numbers, addresses, expiry dates and similar details"),
+      both("Sections", "Add more texts under a note, each with its own title, and edit them in place"),
+      both("Dates", "For expiry dates, appointments and similar details"),
       both("Other items", "Turn on API credentials, databases, servers, SSH keys and Wi-Fi networks in the settings to see and edit them with your notes"),
       both("Safe copying", "The clipboard is cleared about a minute after you copy a secret"),
       both("Wi-Fi QR code", "Show a saved network as a QR code and join it with a phone camera"),
       both("Attachments", "Up to 100 MB per file. Requires a paid Proton plan"),
-      both("File preview", "Images, PDF, text, audio and video open in the app"),
+      both("File preview", "Images, PDF, text, audio and video open in the app. An encrypted copy makes them open faster next time"),
       both("Other files", "Open a file from your device without uploading it"),
     ],
   },
@@ -136,12 +138,12 @@ export const groups: Group[] = [
   {
     id: "import",
     title: "Import and export",
-    lead: "Import an Obsidian vault or any folder of Markdown files, and export back to Markdown.",
-    pictures: [{ name: "import", width: 2120, height: 1200, alt: "The import dialog on desktop" }],
+    lead: "Import an Obsidian vault or any folder of Markdown files, and export back to Markdown. Import is in beta.",
+    pictures: [{ name: "import", width: 2120, height: 1400, alt: "The import dialog on desktop" }],
     steps: [
       "Click Import notes and choose a folder. The original files are not changed.",
-      "Choose a vault or create a new one, then select the folders and file types to import.",
-      "Choose how to handle notes over 25,000 characters, then start the import. It can continue in the background.",
+      "Select the folders and file types to import, and how to handle notes over 25,000 characters.",
+      "Choose a vault or create a new one, check the preview, then start the import. It can continue in the background.",
       "Check the result. Failed items are listed with the reason. If the import was interrupted, run it again: notes that were already imported are skipped.",
     ],
     features: [
@@ -170,11 +172,14 @@ export const groups: Group[] = [
     id: "assistant",
     title: "Assistant",
     lead: "Optional. Off until you turn it on.",
-    pictures: pair("assistant", "assistant", "An answer about a note"),
+    pictures: pair("assistant", "assistant", "An answer with links to its sources"),
     features: [
       both("Lumo", "Proton's AI assistant, with your own API key. Usage is billed by Proton"),
       both("Your own model", "Ollama, LM Studio or any OpenAI-compatible server, on your computer, in your network or over Tailscale"),
       both("Ask about a note", "Send a note, a selection or a file. Hidden fields and codes are never sent"),
+      both("Works in your notes", "Let it search, create, edit or move notes. Each permission is off until you turn it on, and you choose the vaults"),
+      both("Links to your notes", "Answers list their sources. Click one to open the note at that part"),
+      both("Asks first", "Always, only for existing notes, or never. You can undo each step, and it cannot delete or share notes"),
       both("Use the answer", "Insert it, replace the selection, or save it as a new note"),
       both("@lumo", "Type it in a note to write there with the assistant"),
     ],
@@ -212,6 +217,7 @@ export const limits: [what: string, limit: string, then: string][] = [
 export const missing: string[] = [
   "There is no iOS or macOS app.",
   "Logins, cards, aliases and identities are not shown.",
+  "A single note that someone shares with you opens in Proton Pass, not in Notes. Notes in a shared vault do appear.",
   "Vaults can only be shared or deleted in Proton Pass. Deleting one would also delete its logins.",
   "Renaming, moving and deleting folders, deleting notes, and opening attachments or earlier versions require a connection.",
   "Earlier versions do not include attachments.",
@@ -221,7 +227,7 @@ export const missing: string[] = [
 /** What the app says when something goes wrong, in its own words (`src/languages/en.ts`). */
 export const messages: [says: string, why: string, then: string][] = [
   ["No connection", "Proton cannot be reached", "You can keep working offline. Notes reconnects and syncs automatically"],
-  ["Too many requests to Proton. Try again in a few minutes.", "Proton limits how many requests an account can send", "Syncing pauses for five minutes, then continues. An import pauses for a minute"],
+  ["Too many requests to Proton. Try again in a few minutes.", "Proton limits how many requests an account can send", "Syncing pauses for five minutes, then continues. An import pauses for five minutes or longer, then continues more slowly"],
   ["You have been signed out. Refresh to sign in again.", "Your session expired or was ended in your Proton account", "Unsaved changes stay on your device and sync after you sign in again"],
   ["Your Proton plan does not include pass-cli, which Notes needs.", "Proton only offers pass-cli on some plans", "You cannot use Notes with this account"],
   ["You have read-only access to this vault.", "The vault was shared with you without permission to edit", "Move your changes to another vault on the Sync page"],

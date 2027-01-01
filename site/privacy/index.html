@@ -30,8 +30,9 @@
       <section aria-labelledby="summary">
         <h2 id="summary">Summary</h2>
         <ul>
-          <li>Your notes are stored in your Proton Pass account. Notes reads and writes them through <code>pass-cli</code>, Proton's open source command line tool, with <a href="#contact">a few added commands</a>. They are encrypted before they leave your device.</li>
-          <li>You sign in on Proton's page in your browser. Notes never sees your password.</li>
+          <li>Your notes are stored in your Proton Pass account. Notes reads and writes them through <code>pass-cli</code>, Proton's open source command line tool, <a href="/pass-cli/">modified for notes</a>. They are encrypted before they leave your device.</li>
+          <li>You sign in on Proton's page in your browser. Notes never sees your Proton password.</li>
+          <li>Signing in gives access to your whole Proton Pass account, because Proton has no sign-in for notes only. The included <code>pass-cli</code> decrypts the items of a vault in memory to find the notes. It never passes on logins, cards, aliases or identities, and its commands for exporting or reading passwords are removed.</li>
           <li>There are no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
           <li>Notes has no server of its own. The developer does not receive any of your data.</li>
         </ul>
@@ -61,7 +62,7 @@
               <tr>
                 <th scope="row">Lumo<span class="host">lumo-api.proton.me</span></th>
                 <td data-label="When">Only if you add your own API key: when you ask a question, add the key or open the assistant settings</td>
-                <td data-label="What is sent">Your question, the text shown with it and the files you add. Hidden fields and two-factor codes are never sent</td>
+                <td data-label="What is sent">Your question, the text shown with it and the files you add. If you let the assistant search and read, also the titles, places, dates and text of notes it finds in the vaults you choose. Extra fields and two-factor codes are never sent</td>
               </tr>
               <tr>
                 <th scope="row">Google and Quad9 DNS<span class="host">dns.google, dns.quad9.net</span></th>
@@ -85,9 +86,10 @@
         <ul>
           <li><strong>Notes, folders and vaults</strong>, including unsaved changes. Everything is encrypted, names too: with your Windows account, or with AES-256 and a key from your Linux keyring or your phone. Hidden fields and two-factor keys are not included, except new or changed ones until they are saved to Proton.</li>
           <li><strong>New images and attachments</strong>, encrypted, until they are saved to Proton.</li>
+          <li><strong>Images and attachments you viewed</strong>, encrypted, up to 500 MB, so they open faster and offline. The ones you have not opened for the longest are deleted first.</li>
           <li><strong>Sync history</strong>: the last 200 changes saved from this device, with names, places and times, encrypted.</li>
           <li><strong>Lumo API key</strong>, if you add one, encrypted.</li>
-          <li><strong>Last used account and vaults</strong>, encrypted.</li>
+          <li><strong>Last used account and vaults, and open tabs</strong>, encrypted.</li>
           <li><strong>Log</strong> of the last 1,000 events, such as "note saved, 742 ms" or "offline", encrypted. It contains no names, note text, email addresses or IDs. It leaves your device only if you copy or save it yourself, under Settings, Log.</li>
           <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted and contain nothing about you or your notes.</li>
           <li><strong>Widgets</strong>: the name and ID of the chosen vault and folder, encrypted. The names are also visible on your home screen.</li>
@@ -119,7 +121,7 @@
         <p>Everything Notes stores is in this one folder. Settings, Storage shows what is in it and how big it is.</p>
         <p>When you sign out, unsaved changes are saved to Proton first. Then everything above except the settings is deleted from the device.</p>
         <p>Earlier versions of a note are loaded from Proton when you open them and are not stored. Exported files are not encrypted. Hidden fields and two-factor keys are not exported.</p>
-        <p>Attachments you open stay in memory. Notes never writes them to the disk unencrypted, unless you save or export them. On Android, files you choose are copied to the app's cache and deleted at the next start at the latest. Copied secrets are removed from the clipboard after about a minute, unless you copied something else. If Notes is in the background on Android, it cannot check this and clears the clipboard either way.</p>
+        <p>Notes never writes attachments to the disk unencrypted, unless you save or export them. On Android, files you choose are copied to the app's cache and deleted at the next start at the latest. Copied secrets are removed from the clipboard after about a minute, unless you copied something else. If Notes is in the background on Android, it cannot check this and clears the clipboard either way.</p>
       </section>
 
       <section aria-labelledby="permissions">
@@ -145,7 +147,7 @@
         <p>Questions: <a href="mailto:contact@notesforproton.eu">contact@notesforproton.eu</a></p>
       </section>
 
-      <p class="updated">Last updated: 26 December 2026</p>
+      <p class="updated">Last updated: 31 December 2026</p>
     </main>
     <footer id="site-footer" class="site-footer"></footer>
     <script type="module" src="/src/privacy.ts"></script>
