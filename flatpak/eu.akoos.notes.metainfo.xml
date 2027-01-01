@@ -30,6 +30,6 @@
     <display_length compare="ge">720</display_length>
   </requires>
   <releases>
-    <release version="0.1.0" date="2026-12-26" />
+    <release version="0.1.0" date="2027-01-01" />
   </releases>
 </component>
