@@ -125,15 +125,28 @@ pub fn drop_halves() {
     }
 }
 
+/// A new file beside the wanted one. A file of the user that has such a name already stays as it is.
+#[cfg(not(target_os = "android"))]
+fn new_half(target: &Path) -> std::io::Result<(PathBuf, fs::File)> {
+    let mut number = 0;
+    loop {
+        let mut name = target.file_name().ok_or(std::io::ErrorKind::InvalidInput)?.to_owned();
+        name.push(if number == 0 { ".part".to_string() } else { format!(".{number}.part") });
+        let part = target.with_file_name(name);
+        match fs::File::create_new(&part) {
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && number < 99 => number += 1,
+            file => return file.map(|file| (part, file)),
+        }
+    }
+}
+
 /// Writes a new file beside the wanted one and puts it in its place when it is whole, so a failed one leaves nothing and an older one stays.
 #[cfg(not(target_os = "android"))]
 pub fn save(target: &Target, write: impl FnOnce(fs::File) -> Result<(), String>) -> Result<(), String> {
     let failed = |e: std::io::Error| format!("the file could not be written: {e}");
-    let mut name = target.file_name().ok_or("invalid path")?.to_owned();
-    name.push(".part");
-    let part = target.with_file_name(name);
+    let (part, file) = new_half(target).map_err(failed)?;
     halves().push(part.clone());
-    let done = fs::File::create(&part).map_err(failed).and_then(write).and_then(|()| fs::rename(&part, target).map_err(failed));
+    let done = write(file).and_then(|()| fs::rename(&part, target).map_err(failed));
     halves().retain(|half| *half != part);
     done.inspect_err(|_| {
         let _ = fs::remove_file(&part);
@@ -359,6 +372,19 @@ mod tests {
         save(&target, |mut file| file.write_all(b"new").map_err(|e| e.to_string())).unwrap();
         assert_eq!(fs::read(&target).unwrap(), b"new");
         assert_eq!(fs::read_dir(target.parent().unwrap()).unwrap().count(), 1);
+        fs::remove_dir_all(target.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    #[cfg(not(target_os = "android"))]
+    fn a_half_never_takes_the_place_of_a_file_of_the_user() {
+        let target = folder("half").join("a.txt");
+        let own = target.with_file_name("a.txt.part");
+        fs::write(&own, b"own").unwrap();
+        save(&target, |mut file| file.write_all(b"new").map_err(|e| e.to_string())).unwrap();
+        assert_eq!(fs::read(&own).unwrap(), b"own");
+        assert_eq!(fs::read(&target).unwrap(), b"new");
+        assert_eq!(fs::read_dir(target.parent().unwrap()).unwrap().count(), 2);
         fs::remove_dir_all(target.parent().unwrap()).unwrap();
     }
 
