@@ -465,17 +465,19 @@ struct ChosenFile {
 async fn pass_attach_files(picked: State<'_, Picked>, share_id: String, files: Vec<ChosenFile>) -> Result<CliResult, String> {
     let given = files.iter().map(|file| picked.file(file.file_id)).collect::<Result<Vec<_>, _>>()?;
     blocking(move || {
-        let args = cli::vault_args(&["note", "attach-files"], &share_id)?;
         let sizes = given.iter().map(|file| file.size()).collect::<Result<Vec<_>, _>>()?;
         let named: Vec<_> = files.into_iter().zip(&sizes).map(|(ChosenFile { item_id, name, .. }, &size)| cli::FileToAttach { item_id, name, size }).collect();
-        let line = cli::files_words(&named)?;
-        let feed = move |pipe: &mut dyn Write| {
-            pipe.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
-            given.iter().zip(sizes).try_for_each(|(file, size)| file.copy_exactly(size, pipe))
-        };
-        cli::send_file(args, Box::new(feed), FILE_LIMIT)
+        send_files(&share_id, &named, move |pipe| given.iter().zip(sizes).try_for_each(|(file, size)| file.copy_exactly(size, pipe)))
     })
     .await
+}
+
+/// Attaches several files with one call; `feed` writes the bytes of all of them, one after the other.
+fn send_files(share_id: &str, files: &[cli::FileToAttach], feed: impl FnOnce(&mut dyn Write) -> Result<(), String> + Send + 'static) -> Result<CliResult, String> {
+    let args = cli::vault_args(&["note", "attach-files"], share_id)?;
+    let line = cli::files_words(files)?;
+    let all = move |pipe: &mut dyn Write| pipe.write_all(line.as_bytes()).map_err(|e| e.to_string()).and_then(|()| feed(pipe));
+    cli::send_file(args, Box::new(all), FILE_LIMIT)
 }
 
 /// Saves an attached file. It goes from the CLI, or from the copy of it here, straight into the file the user wanted.
@@ -779,6 +781,25 @@ async fn waiting_read(app: AppHandle, account: String, id: String, bytes: Channe
 }
 
 /// Deletes the waiting files of an account, all but these.
+/// A file that waits, with its name in the note.
+#[derive(serde::Deserialize)]
+struct WaitingFile {
+    id: String,
+    name: String,
+}
+
+/// Attaches files that waited to a note with one call; the answer says for each how it went.
+#[tauri::command]
+async fn waiting_attach_files(app: AppHandle, account: String, share_id: String, item_id: String, files: Vec<WaitingFile>) -> Result<CliResult, String> {
+    let sealed = files.iter().map(|file| waiting_file(&app, &account, &file.id)).collect::<Result<Vec<_>, _>>()?;
+    blocking(move || {
+        let sizes = sealed.iter().map(|file| files::size_of_waiting(file)).collect::<Result<Vec<_>, _>>()?;
+        let named: Vec<_> = files.into_iter().zip(sizes).map(|(WaitingFile { name, .. }, size)| cli::FileToAttach { item_id: item_id.clone(), name, size }).collect();
+        send_files(&share_id, &named, move |pipe| sealed.iter().try_for_each(|file| store::open_file(file, pipe)))
+    })
+    .await
+}
+
 #[tauri::command]
 async fn waiting_keep_only(app: AppHandle, account: String, ids: Vec<String>) -> Result<(), String> {
     let folder = store::files_folder(&store_file(&app, &account)?);
@@ -1223,6 +1244,7 @@ pub fn run() {
             store_clear,
             waiting_keep,
             waiting_attach,
+            waiting_attach_files,
             waiting_read,
             waiting_keep_only,
             waiting_drop,

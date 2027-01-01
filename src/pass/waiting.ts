@@ -76,6 +76,21 @@ export function shownFiles(note: Pick<Note, "hasFiles" | "waiting">, known: Know
 /** The file a change attached, among the ones Proton has. */
 export const arrivedFile = ({ name, known = [] }: { name: string; known?: string[] }, files: readonly Attachment[]): Attachment | undefined => files.find((file) => file.name === name && !known.includes(file.id));
 
+type NewFile = NoteChange & { kind: "attach" };
+
+/** The files from this change on that Proton surely has nothing of and that can go with one call. */
+export function filesFrom(waiting: readonly NoteChange[], changeId: string, maxFiles: number, maxBytes: number): NewFile[] {
+  const files: NewFile[] = [];
+  let bytes = 0;
+  for (const change of waiting.slice(waiting.findIndex(({ id }) => id === changeId))) {
+    if (change.kind !== "attach" || change.mark || change.tried || files.length === maxFiles) break;
+    bytes += change.size;
+    if (files.length && bytes > maxBytes) break;
+    files.push(change);
+  }
+  return files;
+}
+
 /** A change that is kept: the hidden value Proton has is left out, and read again before it is sent. */
 export const keptChange = (change: NoteChange): NoteChange => ({
   ...change,

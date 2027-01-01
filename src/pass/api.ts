@@ -268,13 +268,15 @@ export interface FileToSend {
 /** How a file went: attached, why not, or null when something before it failed. */
 export type FileOutcome = true | Error | null;
 
+const outcomesOf = (answer: string, count: number): FileOutcome[] => parseOutcomes(answer, count).map((outcome) => (typeof outcome === "string" ? refusal(outcome) : outcome));
+
 /** Attaches chosen files to notes of a vault with one call, which ends at the first failure. */
 export async function attachFiles(shareId: string, files: readonly FileToSend[]): Promise<FileOutcome[]> {
   if (!inApp()) {
     for (const { itemId, fileId, name } of files) await demo.attach(shareId, itemId, fileId, name);
     return files.map(() => true);
   }
-  return parseOutcomes(await run("pass_attach_files", { shareId, files }), files.length).map((outcome) => (typeof outcome === "string" ? refusal(outcome) : outcome));
+  return outcomesOf(await run("pass_attach_files", { shareId, files }), files.length);
 }
 
 /** A file in a folder the user chose. */
@@ -495,6 +497,12 @@ export const waitingStore = {
   async attach(account: string, id: string, shareId: string, itemId: string, name: string): Promise<void> {
     if (inApp()) await run("waiting_attach", { account: accountKey(account), id, shareId, itemId, name }).catch(orFailure);
     else await demo.attach(shareId, itemId, demo.waiting.picked(id), name);
+  },
+  /** Attaches several with one call, which ends at the first failure. */
+  async attachFiles(account: string, shareId: string, itemId: string, files: readonly { id: string; name: string }[]): Promise<FileOutcome[]> {
+    if (inApp()) return outcomesOf(await run("waiting_attach_files", { account: accountKey(account), shareId, itemId, files: files.map(({ id, name }) => ({ id, name })) }).catch(orFailure), files.length);
+    for (const { id, name } of files) await demo.attach(shareId, itemId, demo.waiting.picked(id), name);
+    return files.map(() => true);
   },
   drop: async (account: string, id: string): Promise<void> => (inApp() ? invoke("waiting_drop", { account: accountKey(account), id }) : undefined),
   /** Proton has the file under this id: its copy stays as one of a file that was read. */

@@ -125,7 +125,7 @@ pub fn note(area: &str, event: &str, fields: &[(&str, Value)]) {
 
 /// The words a call of the CLI starts with, which are the app's own: "note edit".
 pub fn call_name(args: &[String]) -> String {
-    args.iter().take(3).take_while(|word| word.chars().all(|c| c.is_ascii_lowercase())).cloned().collect::<Vec<_>>().join("_")
+    args.iter().take(3).take_while(|word| word.starts_with(|c: char| c.is_ascii_lowercase()) && word.chars().all(|c| c.is_ascii_lowercase() || c == '-')).cloned().collect::<Vec<_>>().join("_").replace('-', "_")
 }
 
 /// Why the CLI refused, as a code: its own words can name a vault or a folder.
@@ -324,6 +324,7 @@ mod tests {
         let args = |words: &[&str]| words.iter().map(|word| (*word).to_string()).collect::<Vec<_>>();
         assert_eq!(call_name(&args(&["vault", "create", "--name=Diary"])), "vault_create");
         assert_eq!(call_name(&args(&["note", "edit", "--share-id=abc", "--item-id=def"])), "note_edit");
+        assert_eq!(call_name(&args(&["note", "attach-files", "--share-id=abc"])), "note_attach_files");
         assert_eq!(call_name(&args(&["item", "Diary"])), "item");
     }
 

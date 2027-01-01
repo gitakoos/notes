@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attachment, ExtraField, FieldChange, Note, NoteChange } from "../src/pass/model";
-import { asNew, fieldsOf, hasOldSecrets, holdsNew, isBlank, isDone, isMeant, madeWith, markOf, shownFiles, withFieldChange } from "../src/pass/waiting";
+import { asNew, fieldsOf, filesFrom, hasOldSecrets, holdsNew, isBlank, isDone, isMeant, madeWith, markOf, shownFiles, withFieldChange } from "../src/pass/waiting";
 
 const PIN: ExtraField = { name: "Pin", kind: "hidden", value: "12" };
 const DOOR: ExtraField = { name: "Door", kind: "hidden", value: "34" };
@@ -172,5 +172,28 @@ describe("fields with the same name", () => {
   it("are not read again when Proton has them empty", () => {
     expect(isBlank({ ...PIN, value: "" })).toBe(true);
     expect(isBlank({ ...PIN, value: "", isEmpty: true })).toBe(false);
+  });
+});
+
+describe("the files that go with one call", () => {
+  const PICTURES: NoteChange[] = [attach("a", { size: 4 }), attach("b", { size: 4 }), attach("c", { size: 4 })];
+  const ids = (waiting: NoteChange[], from: string, files = 10, bytes = 100): string[] => filesFrom(waiting, from, files, bytes).map(({ id }) => id);
+
+  it("begin with the one that is next", () => {
+    expect(ids(PICTURES, "b")).toEqual(["b", "c"]);
+  });
+
+  it("are not more than one call takes", () => {
+    expect(ids(PICTURES, "a", 2)).toEqual(["a", "b"]);
+    expect(ids(PICTURES, "a", 10, 8)).toEqual(["a", "b"]);
+  });
+
+  it("have a large one alone", () => {
+    expect(ids([attach("a", { size: 500 }), attach("b", { size: 4 })], "a")).toEqual(["a"]);
+  });
+
+  it("end before one Proton may have and before another change", () => {
+    expect(ids([PICTURES[0]!, attach("b", { tried: true })], "a")).toEqual(["a"]);
+    expect(ids([PICTURES[0]!, change(null, PIN), PICTURES[1]!], "a")).toEqual(["a"]);
   });
 });

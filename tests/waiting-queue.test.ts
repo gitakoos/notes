@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   readNote: vi.fn(),
   trashNote: vi.fn(),
   updateNote: vi.fn(),
-  waitingStore: { keep: vi.fn(), read: vi.fn(), attach: vi.fn(), drop: vi.fn(), settle: vi.fn(), keepOnly: vi.fn() },
+  waitingStore: { keep: vi.fn(), read: vi.fn(), attach: vi.fn(), attachFiles: vi.fn(), drop: vi.fn(), settle: vi.fn(), keepOnly: vi.fn() },
   seenStore: { drop: vi.fn(), keepOnly: vi.fn() },
   localStore: {},
   OfflineError: class OfflineError extends Error {},
@@ -233,8 +233,9 @@ describe("an attached file", () => {
 
 describe("two files with one name", () => {
   it("both reach Proton when the first is refused at first", async () => {
+    api.waitingStore.attachFiles.mockResolvedValueOnce([new Error("something else"), null]);
     api.waitingStore.attach.mockRejectedValueOnce(new Error("something else"));
-    api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f2", "a.png")] });
+    api.readItem.mockResolvedValueOnce({ note: note(), files: [] }).mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f2", "a.png")] });
     store.set({ offline: true });
     await attach("n", 3, "a.png", 9);
     await attach("n", 4, "a.png", 9);
@@ -243,6 +244,63 @@ describe("two files with one name", () => {
     await saveAll();
     await saveAll();
     expect(api.waitingStore.attach.mock.calls.map(([, id]) => id)).toEqual([first!.id, second!.id, first!.id]);
+  });
+});
+
+describe("several files of a note", () => {
+  const [A, B, C] = [file("f1", "a.png"), file("f2", "b.png"), file("f3", "a.png")];
+  const inProton = (...files: Attachment[]) => ({ note: note({ hasFiles: files.length > 0 }), files });
+  const waitWith = async (...names: string[]): Promise<string[]> => {
+    store.set({ offline: true });
+    for (const name of names) await attach("n", 3, name, 9);
+    await settled();
+    store.set({ offline: false });
+    return here().waiting!.map(({ id }) => id);
+  };
+
+  it("go with one call and one reading after it", async () => {
+    const [a, b, c] = await waitWith("a.png", "b.png", "a.png");
+    api.waitingStore.attachFiles.mockResolvedValue([true, true, true]);
+    api.readItem.mockResolvedValue(inProton(A!, B!, C!));
+    await saveAll();
+    expect(api.waitingStore.attachFiles).toHaveBeenCalledOnce();
+    expect(api.waitingStore.attachFiles.mock.calls[0]).toMatchObject(["a", "v", "real", [{ id: a, name: "a.png" }, { id: b, name: "b.png" }, { id: c, name: "a.png" }]]);
+    expect(api.waitingStore.attach).not.toHaveBeenCalled();
+    expect(api.readItem).toHaveBeenCalledOnce();
+    expect(here()).toMatchObject({ hasFiles: true, waiting: undefined });
+    expect(api.waitingStore.settle.mock.calls).toEqual([["a", a, "f1"], ["a", b, "f2"], ["a", c, "f3"]]);
+  });
+
+  it("go on after one that is refused, which stays with its reason", async () => {
+    const [a, b, c] = await waitWith("a.png", "b.png", "c.png");
+    api.waitingStore.attachFiles.mockResolvedValueOnce([true, new Error("exceeds the maximum allowed size"), null]);
+    api.waitingStore.attach.mockImplementation(async (_account: string, id: string) => {
+      if (id === b) throw new Error("exceeds the maximum allowed size");
+    });
+    api.readItem.mockResolvedValue(inProton(A!));
+    await saveAll();
+    expect(api.waitingStore.attach.mock.calls.map(([, id]) => id)).toEqual([b, c]);
+    expect(here().waiting).toMatchObject([{ id: b, mark: "failed", problem: TEXT.fileTooBig }]);
+    expect(api.waitingStore.settle).toHaveBeenCalledWith("a", a, "f1");
+  });
+
+  it("are not attached twice when the answer was lost", async () => {
+    await waitWith("a.png", "b.png");
+    api.waitingStore.attachFiles.mockRejectedValueOnce(new api.OfflineError());
+    api.readItem.mockResolvedValue(inProton(A!, B!));
+    await saveAll();
+    expect(api.waitingStore.attachFiles).toHaveBeenCalledOnce();
+    expect(api.waitingStore.attach).not.toHaveBeenCalled();
+    expect(here().waiting).toBeUndefined();
+  });
+
+  it("wait without a connection", async () => {
+    await waitWith("a.png", "b.png");
+    api.waitingStore.attachFiles.mockRejectedValue(new api.OfflineError());
+    api.readItem.mockRejectedValue(new api.OfflineError());
+    await saveAll();
+    expect(here().waiting).toMatchObject([{ kind: "attach", mark: undefined }, { kind: "attach", mark: undefined }]);
+    expect(store.current.offline).toBe(true);
   });
 });
 

@@ -7,12 +7,12 @@ import { changeField as sendField, detachFile, listAttachments, readFiles, readI
 import type { FieldStep } from "./pass/history";
 import { MAX_ITEM_BYTES, weightOf } from "./pass/lengths";
 import { freeName, type Attachment, type ExtraField, type FieldChange, type Note, type NoteChange } from "./pass/model";
-import { arrivedFile, isBlank, isDone, isMeant, isOpen, withField, withFieldChange } from "./pass/waiting";
+import { arrivedFile, filesFrom, isBlank, isDone, isMeant, isOpen, withField, withFieldChange } from "./pass/waiting";
 import type { Deed } from "./pass/uploads";
 import { FINAL, isResting, SAVE_IDLE_MS } from "./refusals";
 import { SaveQueue } from "./save-queue";
 import { saves } from "./saving";
-import { sendFile } from "./sending";
+import { MAX_FILE_BYTES, MAX_FILES, sendFile } from "./sending";
 import { findNote, isHomeless } from "./state";
 import { TEXT } from "./text";
 
@@ -138,6 +138,12 @@ async function sendWaiting(id: string): Promise<void> {
   let isRefused = false;
   for (let change = next(); change; change = next()) {
     const { id: changeId } = change;
+    const files = filesFrom(findNote(store.current, id)?.waiting ?? [], changeId, MAX_FILES, MAX_FILE_BYTES);
+    if (files.length > 1) {
+      await saves.after(id, () => inBackground(() => sendTogether(id, files)));
+      if (isResting()) isRefused = true;
+      continue;
+    }
     meant.delete(changeId);
     if (!(await saves.after(id, () => inBackground(() => send(id, changeId))))) isRefused = true;
   }
@@ -202,6 +208,32 @@ async function send(id: string, changeId: string): Promise<boolean> {
       return true;
     }
     return refused(id, change, message(error));
+  }
+}
+
+/** Sends several files with one call. One that did not get there counts as tried, and goes alone next; the ones after it can go together again. */
+async function sendTogether(id: string, files: readonly (NoteChange & { kind: "attach" })[]): Promise<void> {
+  const note = findNote(store.current, id);
+  if (!note?.itemId) return;
+  const { shareId, itemId } = note;
+  const patchAll = (change: Parameters<typeof patchChange>[2]): void => store.batch(() => files.forEach((file) => patchChange(id, file.id, change)));
+  patchAll({ mark: "pending", tried: true });
+  try {
+    patchAll({ known: await knownFiles(note) });
+    await keepNow();
+    const outcomes = await waitingStore.attachFiles(accountId(), shareId, itemId, files);
+    const now = outcomes.includes(true) ? (await readItem(shareId, itemId)).files : null;
+    const isStuck = outcomes.every((outcome) => outcome === null);
+    store.batch(() => {
+      for (const [at, file] of files.entries()) {
+        if (now && outcomes[at] === true) settle(id, file, now);
+        else if (outcomes[at] === null && !isStuck) patchChange(id, file.id, { tried: undefined, known: undefined });
+      }
+    });
+  } catch {
+    // (why it failed shows when the files go one by one)
+  } finally {
+    patchAll({ mark: undefined });
   }
 }
 

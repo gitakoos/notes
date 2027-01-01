@@ -13,15 +13,12 @@ import { shownFiles, waitingFiles } from "./pass/waiting";
 import { addFolder, dropFolder, dropVault, placeReady } from "./places";
 import { isReading, readVault } from "./reading";
 import { isResting } from "./refusals";
-import { sendFile } from "./sending";
+import { MAX_FILE_BYTES, MAX_FILES, sendFile } from "./sending";
 import { TEXT } from "./text";
 
 /** What one call takes: less than the CLI allows, so that a lost answer is not much. */
 const MAX_BATCH = 50;
 const MAX_BATCH_CHARS = 1_000_000;
-/** So many files, and about so many bytes, go to Proton with one call: each call costs a few requests of its own. */
-const MAX_FILES = 10;
-const MAX_FILE_BYTES = 20_000_000;
 const MINUTE_MS = 60_000;
 /** After "too many requests" the next try waits so many minutes, longer each time in a row; then it gives up. */
 const RESTS = [5, 10, 15, 30, 30, 30];
