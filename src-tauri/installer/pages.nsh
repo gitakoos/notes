@@ -313,9 +313,12 @@ Var H
       MessageBox MB_ICONEXCLAMATION "$(folderRefused)"
       Abort
     ${EndIf}
+    !insertmacro WHOLE_PATH $0
     ${If} $Installed != ""
-    ${AndIf} $0 != $INSTDIR
-      StrCpy $OldFolder $INSTDIR
+      !insertmacro IS_OTHER_FOLDER $INSTDIR $0 $1
+      ${If} $1 = 1
+        StrCpy $OldFolder $INSTDIR
+      ${EndIf}
     ${EndIf}
     StrCpy $INSTDIR $0
     ${NSD_GetState} $ShortcutBox $WantsShortcut
@@ -324,6 +327,33 @@ Var H
     StrCpy $PassiveMode 1
     StrCpy $UpdateMode 1
   FunctionEnd
+!macroend
+
+; A typed path as Windows understands it, without a backslash at its end
+!macro WHOLE_PATH PATH
+  System::Call 'kernel32::GetFullPathName(t "${PATH}", i ${NSIS_MAX_STRLEN}, t .s, p 0)'
+  Pop ${PATH}
+  StrCpy $2 ${PATH} 1 -1
+  StrLen $3 ${PATH}
+  ${If} $2 == "\"
+  ${AndIf} $3 > 3
+    StrCpy ${PATH} ${PATH} -1
+  ${EndIf}
+!macroend
+
+; 1 when a file made in the one folder does not show in the other: the same folder can be written in many ways
+!macro IS_OTHER_FOLDER ONE OTHER RESULT
+  StrCpy ${RESULT} 0
+  ${If} ${ONE} != ${OTHER}
+  ${AndIf} ${FileExists} "${ONE}\*.*"
+    ClearErrors
+    GetTempFileName $2 "${ONE}"
+    ${GetFileName} "$2" $3
+    ${IfNot} ${FileExists} "${OTHER}\$3"
+      StrCpy ${RESULT} 1
+    ${EndIf}
+    Delete "$2"
+  ${EndIf}
 !macroend
 
 !macroundef MUI_PAGE_DIRECTORY
@@ -422,10 +452,31 @@ Var H
   ${EndIf}
 !macroend
 
+; The app can close before its pass-cli is done: that gets ten seconds to end its work, and is closed then
+!macro END_CLI FOLDER
+  ${If} ${FileExists} "${FOLDER}\pass-cli\notes-pass.exe"
+    StrCpy $R1 0
+    ${Do}
+      ClearErrors
+      FileOpen $R2 "${FOLDER}\pass-cli\notes-pass.exe" a
+      ${IfNot} ${Errors}
+        FileClose $R2
+        ${ExitDo}
+      ${EndIf}
+      Sleep 500
+      IntOp $R1 $R1 + 1
+    ${LoopUntil} $R1 = 20
+    !insertmacro CheckIfAppIsRunning "${FOLDER}\pass-cli\notes-pass.exe" "${PRODUCTNAME}"
+  ${EndIf}
+!macroend
+
 ; Into another folder than before: what the app keeps moves along, then the copy in the old one goes
 !macro NSIS_HOOK_PREINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro END_CLI "$INSTDIR"
   ${If} $OldFolder != ""
     !insertmacro CheckIfAppIsRunning "$OldFolder\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    !insertmacro END_CLI "$OldFolder"
     !insertmacro MOVE_KEPT
     ExecWait '"$OldFolder\uninstall.exe" /S _?=$OldFolder'
     Delete "$OldFolder\uninstall.exe"
@@ -435,6 +486,19 @@ Var H
 
 ; Programs Windows makes no error report of: one could have a part of their memory in it
 !define NO_REPORTS "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"
+
+; With what the app keeps the session at Proton goes too; without a connection only the one here
+!macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro END_CLI "$INSTDIR"
+  ${If} $UpdateMode <> 1
+  ${AndIf} $DeleteAppDataCheckboxState = 1
+  ${AndIf} ${FileExists} "$INSTDIR\notes-data\session\*.*"
+    System::Call 'kernel32::SetEnvironmentVariable(t "PROTON_PASS_SESSION_DIR", t "$INSTDIR\notes-data\session")'
+    nsExec::Exec /TIMEOUT=20000 '"$INSTDIR\pass-cli\notes-pass.exe" logout'
+    Pop $0
+  ${EndIf}
+!macroend
 
 ; What the app keeps is beside the program (storage.rs)
 !macro NSIS_HOOK_POSTUNINSTALL
