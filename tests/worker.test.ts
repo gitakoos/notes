@@ -90,6 +90,7 @@ describe("searching", () => {
     expect(found).not.toContain("client");
     expect(found).not.toContain("| Key");
     expect(await run("search_notes", { query: "marigold" })).toContain("No note has these words");
+    expect(await run("search_notes", { query: "marigold garden" })).not.toContain("marigold");
   });
 
   it("does not know a vault that was not chosen", async () => {
@@ -273,7 +274,7 @@ it("gives an open note an id only when it may work with it", () => {
 });
 
 it("tells the model what is open, and what is turned off", () => {
-  expect(worker.about()).toMatch(/^You can work in these vaults: "Home", "Seen" \(read only\)\. The open vault is "Home"\. The open note is n1, "Electricity bill"\. When your answer names a note, write it as a link/);
+  expect(worker.about()).toMatch(/^You can work in these vaults: "Home", "Seen" \(read only\)\. The open vault is "Home"\. The open note is n1\. When your answer names a note, write it as a link/);
   reach = { ...reach, rights: { search: false, make: true, change: false } };
   expect(worker.about()).toBe('You can work in these vaults: "Home", "Seen" (read only). The open vault is "Home". You cannot search or read notes, or change or move existing notes. If the user wants that, say it can be turned on in the settings of the assistant.');
 });

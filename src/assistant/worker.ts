@@ -162,7 +162,7 @@ export class Worker {
     return [
       vaults.length && (rights.search || rights.make || rights.change) ? `You can work in these vaults: ${names.map(([name, vault]) => `"${inside(name)}"${isWritable(vault) ? "" : " (read only)"}`).join(", ")}.` : "",
       here && `The open vault is "${inside(here)}".`,
-      note && this.canHandle(note) && `The open note is ${this.idOf(note)}, "${inside(note.title)}".`,
+      note && this.canHandle(note) && `The open note is ${this.idOf(note)}.`,
       this.canRead() && LINKS,
       off.length || !vaults.length ? `You cannot ${(vaults.length ? off : ["search, read or change notes"]).join(", or ")}. If the user wants that, say it can be turned on in the settings of the assistant.` : "",
     ]
@@ -275,7 +275,7 @@ export class Worker {
     this.audience.tell({ kind: "searched", words: query.trim(), count: found.length });
     if (!found.length) return `No note has these words. ${notes.length} notes were searched.`;
     const lines = found.slice(0, MAX_FOUND).map((note) => {
-      const { before, hit, after } = snippetOf(note, query) ?? { before: "", hit: "", after: "" };
+      const { before, hit, after } = snippetOf({ ...note, fields: [], waiting: undefined }, query) ?? { before: "", hit: "", after: "" };
       return `${this.line(note, contents[note.shareId]?.folders ?? [])}${hit ? `\n   ${before}${hit}${after}` : ""}`;
     });
     return `${found.length} found${found.length > MAX_FOUND ? `, the best ${MAX_FOUND}` : ""}:\n<notes>\n${inside(lines.join("\n"))}\n</notes>`;
