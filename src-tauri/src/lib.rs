@@ -185,7 +185,7 @@ async fn pass_logout() -> Result<CliResult, String> {
     blocking(|| {
         clipboard::forget_secret();
         #[cfg(target_os = "android")]
-        let _ = phone::forget_widget_places();
+        let _ = phone::forget_kept();
         Ok(())
     })
     .await?;

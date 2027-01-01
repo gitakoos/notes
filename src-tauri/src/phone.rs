@@ -146,8 +146,9 @@ pub fn set_widget_place(widget: i32, share_id: &str, folder_id: Option<&str>, na
     ask("setWidgetPlace", json!({ "widget": widget, "shareId": share_id, "folderId": folder_id, "name": name }))
 }
 
-pub fn forget_widget_places() -> Result<(), String> {
-    ask("forgetWidgetPlaces", ())
+/// Deletes the places of the widgets and the copies of picked files.
+pub fn forget_kept() -> Result<(), String> {
+    ask("forgetKept", ())
 }
 
 pub fn show_keyboard() -> Result<(), String> {

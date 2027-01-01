@@ -226,8 +226,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   }
 
   @Command
-  fun forgetWidgetPlaces(invoke: Invoke) {
+  fun forgetKept(invoke: Invoke) {
     NoteWidget.forgetPlaces(activity)
+    pickedFolder.deleteRecursively()
     invoke.resolve()
   }
 
