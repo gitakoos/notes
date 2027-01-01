@@ -10,7 +10,7 @@
 
 Notes is an app for the notes in your Proton Pass account, for Windows, Linux and Android. Your notes stay in Proton Pass, so they are also available in Proton's own apps.
 
-This is an independent project, not affiliated with Proton. It uses `pass-cli`, Proton's open source command line tool, with [a few added commands](docs/PASS-CLI.md).
+This is an independent project, not affiliated with Proton. It uses `pass-cli`, Proton's open source command line tool, [changed for notes](docs/PASS-CLI.md): some commands are added, and the ones for logins and cards are removed.
 
 ## Install
 
@@ -24,19 +24,20 @@ To update, install the new version over the old one.
 
 ## What it does
 
-- Markdown editor with checklists, tables, images and code.
+- Markdown editor with checklists, tables, images, code and highlighting.
 - Vaults and folders from Proton Pass, with search across all of them.
-- Several notes open in tabs on desktop.
+- Home page with your recent notes and vaults, and several notes open in tabs on desktop.
+- Sections under a note, each with its own title.
 - `[[Links]]` between notes, backlinks and a graph.
-- Version history with restore.
-- Hidden fields, two-factor codes and attachments.
+- Version history. Restore a whole version or a single deleted field.
+- Hidden fields, two-factor codes and attachments. Add several files at once, and open images, PDF, audio and video in the app.
 - Share by secure link or email invitation, and show a Wi-Fi network as a QR code.
-- Optional: API credentials, servers, SSH keys and Wi-Fi networks from Proton Pass beside your notes.
+- Optional: API credentials, databases, servers, SSH keys and Wi-Fi networks from Proton Pass beside your notes.
 - Offline mode. Changes are encrypted on your device and sync when you are back online.
 - Import from Obsidian or any Markdown folder (beta), and export to Markdown (desktop).
 - Daily note, with a home screen widget on Android.
 - App lock with Windows Hello, your phone's screen lock, or a password on Linux.
-- Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server. If you allow it, it can search, create and edit notes.
+- Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server. If you allow it, it can search, create, edit and move notes in the vaults you choose.
 - English, German, Spanish, French, Hungarian, Dutch and Polish.
 
 <p align="center">
@@ -45,7 +46,7 @@ To update, install the new version over the old one.
 
 ## Your data
 
-You sign in on Proton's page, so the app never sees your Proton password. The sign-in is for the whole Pass account, but the included `pass-cli` gives out no logins, cards, aliases or identities. There is no server in between and no tracking. The local copy is encrypted and deleted when you sign out. See the [privacy page](https://www.notesforproton.eu/privacy/) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
+You sign in on Proton's page, so the app never sees your Proton password. The sign-in is for the whole Pass account, but the included `pass-cli` gives out no logins, cards, aliases or identities. There is no server in between and no tracking. The local copy is encrypted and deleted when you sign out. The settings show what is stored and how big it is. See the [privacy page](https://www.notesforproton.eu/privacy/) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
 ## Build
 
