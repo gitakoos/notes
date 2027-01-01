@@ -1,0 +1,22 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Comment=Unofficial client for the notes in Proton Pass
+Comment[de]=Inoffizielle App für die Notizen in Proton Pass
+Comment[es]=Aplicación no oficial para las notas de Proton Pass
+Comment[fr]=Application non officielle pour les notes de Proton Pass
+Comment[nl]=Onofficiële app voor de notities in Proton Pass
+Comment[pl]=Nieoficjalna aplikacja do notatek w Proton Pass
+Comment[hu]=Nem hivatalos app a Proton Pass jegyzeteihez
+Exec=notes
+Icon=eu.akoos.notes
+Categories=Office;
+Keywords=note;proton;pass;
+Keywords[de]=notiz;proton;pass;
+Keywords[es]=nota;proton;pass;
+Keywords[fr]=note;proton;pass;
+Keywords[nl]=notitie;proton;pass;
+Keywords[pl]=notatka;proton;pass;
+Keywords[hu]=jegyzet;proton;pass;
+StartupNotify=true
+StartupWMClass=eu.akoos.notes

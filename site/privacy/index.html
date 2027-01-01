@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ececec" />
+    <meta name="description" content="What Notes stores on your device and what it sends over the internet." />
+    <link rel="canonical" href="https://www.notesforproton.eu/privacy/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Notes" />
+    <meta property="og:title" content="Privacy in Notes, the notes app for Proton Pass" />
+    <meta property="og:description" content="What Notes stores on your device and what it sends over the internet." />
+    <meta property="og:url" content="https://www.notesforproton.eu/privacy/" />
+    <meta property="og:image" content="https://www.notesforproton.eu/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Notes on desktop and Android" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>Privacy in Notes, the notes app for Proton Pass</title>
+  </head>
+  <body>
+    <header id="site-header" class="site-header"></header>
+    <main class="prose">
+      <h1>Privacy</h1>
+      <p class="lead">What Notes stores on your device and what it sends, on Windows, Linux and Android.</p>
+
+      <section aria-labelledby="summary">
+        <h2 id="summary">Summary</h2>
+        <ul>
+          <li>Your notes are stored in your Proton Pass account. Notes reads and writes them through <code>pass-cli</code>, Proton's open source command line tool, <a href="/pass-cli/">modified for notes</a>. They are encrypted before they leave your device.</li>
+          <li>You sign in on Proton's page in your browser. Notes never sees your Proton password.</li>
+          <li>Signing in gives access to your whole Proton Pass account, because Proton has no sign-in for notes only. The included <code>pass-cli</code> decrypts the items of a vault in memory to find the notes. It never passes on logins, cards, aliases or identities, and its commands for exporting or reading passwords are removed.</li>
+          <li>There are no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
+          <li>Notes has no server of its own. The developer does not receive any of your data.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="sent">
+        <h2 id="sent">Network connections</h2>
+        <table class="services">
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">When</th>
+              <th scope="col">What is sent</th>
+            </tr>
+          </thead>
+          <tbody>
+              <tr>
+                <th scope="row">Proton Pass<span class="host">pass-api.proton.me</span></th>
+                <td data-label="When">While you use the app</td>
+                <td data-label="What is sent">Your notes, fields and files, end-to-end encrypted by <code>pass-cli</code></td>
+              </tr>
+              <tr>
+                <th scope="row">Proton account<span class="host">account.proton.me</span></th>
+                <td data-label="When">When you sign in, in your browser</td>
+                <td data-label="What is sent">What you enter on Proton's page</td>
+              </tr>
+              <tr>
+                <th scope="row">Lumo<span class="host">lumo-api.proton.me</span></th>
+                <td data-label="When">Only if you add your own API key: when you ask a question, add the key or open the assistant settings</td>
+                <td data-label="What is sent">Your question, the text shown with it and the files you add. Today's date is sent too, and if you choose vaults for the assistant, their names. If you let the assistant search and read, also the titles, places, dates and text of notes it finds in the vaults you choose. Extra fields and two-factor codes are never sent</td>
+              </tr>
+              <tr>
+                <th scope="row">Google and Quad9 DNS<span class="host">dns.google, dns.quad9.net</span></th>
+                <td data-label="When">Only when Proton cannot be reached directly</td>
+                <td data-label="What is sent">A DNS request for another route to Proton, without any note data. This is built into <code>pass-cli</code> by Proton and cannot be turned off in Notes</td>
+              </tr>
+              <tr>
+                <th scope="row">GitHub<span class="host">api.github.com</span></th>
+                <td data-label="When">Only when you click "Check for updates"</td>
+                <td data-label="What is sent">A request for the latest version number</td>
+              </tr>
+          </tbody>
+        </table>
+        <p>When you share an item, Proton creates the link or sends the invitation, and receives the email address you enter. The key of a secure link is part of the link itself and is not sent to Proton unencrypted. Anyone with the link can view the item until it expires or you delete the link.</p>
+        <p>Each of these services can see your IP address. If you use your own model, questions are sent only to the server address you enter. Unencrypted <code>http://</code> addresses are accepted only on your device or in your own network, for example over Tailscale.</p>
+        <p>Links to akoos.eu, this website, the source code and new versions open in your browser only when you click them. On Windows, the installer downloads Microsoft's WebView2 if it is missing. WebView2 displays the app window. Its crash reports to Microsoft and its background connections are turned off, and the installer sets Windows to make no error reports of Notes.</p>
+      </section>
+
+      <section aria-labelledby="device">
+        <h2 id="device">Data on your device</h2>
+        <ul>
+          <li><strong>Notes, folders and vaults</strong>, including unsaved changes. Everything is encrypted, names too: with your Windows account, or with AES-256 and a key from your Linux keyring or your phone. Hidden fields and two-factor keys are not included, except new or changed ones until they are saved to Proton.</li>
+          <li><strong>New images and attachments</strong>, encrypted, until they are saved to Proton.</li>
+          <li><strong>Images and attachments you viewed</strong>, encrypted, up to 500 MB, so they open faster and offline. The ones you have not opened for the longest are deleted first.</li>
+          <li><strong>Sync history</strong>: the last 200 changes saved from this device, with names, places and times, encrypted.</li>
+          <li><strong>Lumo API key</strong>, if you add one, encrypted.</li>
+          <li><strong>Last used account and vaults, and open tabs</strong>, encrypted.</li>
+          <li><strong>Log</strong> of the last 1,000 events, such as "note saved, 742 ms" or "offline", encrypted. It contains no names, note text, email addresses or IDs. It leaves your device only if you copy or save it yourself, under Settings, Log.</li>
+          <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted. They contain nothing about your notes or account, only the address of your own model if you entered one.</li>
+          <li><strong>Widgets</strong>: the name and ID of the chosen vault and folder, encrypted. The names are also visible on your home screen.</li>
+          <li><strong>App lock on Linux</strong>: a value derived from the password, encrypted. The password itself is not stored. On Windows and Android the system checks your PIN, face or fingerprint and only tells Notes the result.</li>
+          <li><strong>Proton session</strong>, encrypted, with its key in the Windows credential store, your Linux keyring or your phone's key store.</li>
+        </ul>
+        <table class="services">
+          <thead>
+            <tr>
+              <th scope="col">System</th>
+              <th scope="col">Folder</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Windows</th>
+              <td data-label="Folder"><code>notes-data</code>, in the folder Notes is installed to. If it cannot write there, or if the program was only copied and not installed: <code>%LOCALAPPDATA%\eu.akoos.notes</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Linux</th>
+              <td data-label="Folder"><code>~/.var/app/eu.akoos.notes</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Android</th>
+              <td data-label="Folder">The app's private storage, which other apps cannot open</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>All files Notes stores are in this one folder. Only keys are outside it, in the Windows credential store, your Linux keyring or your phone's key store. Settings, Storage shows what is in the folder and how big it is.</p>
+        <p>When you sign out, unsaved changes are saved to Proton first. If that fails, you stay signed in. Only changes to a vault that no longer exists, or unsaved changes while the app is locked, can be deleted without saving, after you confirm. Then everything above except the settings is deleted from the device.</p>
+        <p>On Windows the uninstaller signs you out and deletes all files of Notes if you tick its box. Without it the files stay. On Linux they stay unless you uninstall with <code>--delete-data</code>. Android deletes them with the app. Uninstalling does not save changes first.</p>
+        <p>Earlier versions of a note are loaded from Proton when you open them and are not stored. Exported files are not encrypted. Hidden fields and two-factor keys are not exported.</p>
+        <p>Notes never writes attachments to the disk unencrypted, unless you save or export them. On Android, files you choose or open from another app are copied to the app's cache and deleted when you sign out or at the next start at the latest. Copied secrets are removed from the clipboard after about a minute, unless you copied something else. If Notes is in the background on Android, it cannot check this and clears the clipboard either way. On Linux, the clipboard history of some desktops may keep a copied secret.</p>
+      </section>
+
+      <section aria-labelledby="permissions">
+        <h2 id="permissions">Android permissions</h2>
+        <ul>
+          <li><strong>Internet</strong>, for the connections listed above.</li>
+          <li><strong>Foreground service</strong>, to keep the connection open while you sign in or while your last changes are being saved.</li>
+        </ul>
+        <p>Android grants these automatically. Notes does not ask for access to your files, camera, contacts or location. It can only read files you choose. Android backup and device transfer are turned off, so you sign in again on a new phone. On Android 13 and newer, the app's content is hidden in the list of recent apps. On older versions it is hidden only while app lock is on.</p>
+      </section>
+
+      <section aria-labelledby="contact">
+        <h2 id="contact">Source and contact</h2>
+        <p>
+          Notes is open source under the GPL-3.0, at
+          <a href="https://github.com/gitakoos/notes" rel="noopener">github.com/gitakoos/notes</a>. It is an independent project, not affiliated with, endorsed by, or supported by Proton AG. See also
+          <a href="https://proton.me/legal/privacy" rel="noopener">Proton's privacy policy</a>.
+        </p>
+        <p>
+          Notes includes a modified version of Proton's <code>pass-cli</code> 2.8.2. Proton did not make or review the changes. They are
+          <a href="https://github.com/gitakoos/notes/blob/HEAD/docs/PASS-CLI.md" rel="noopener">documented in the repository</a>, with instructions to build it yourself.
+        </p>
+        <p>Questions: <a href="mailto:contact@notesforproton.eu">contact@notesforproton.eu</a></p>
+      </section>
+
+      <p class="updated">Last updated: 1 January 2027</p>
+    </main>
+    <footer id="site-footer" class="site-footer"></footer>
+    <script type="module" src="/src/privacy.ts"></script>
+  </body>
+</html>

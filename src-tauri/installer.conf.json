@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "pass-cli/": "pass-cli/"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "installerHooks": "installer/pages.nsh",
+        "languages": ["English", "Hungarian", "German", "French", "Dutch", "Spanish", "Polish"],
+        "customLanguageFiles": {
+          "English": "installer/English.nsh",
+          "Hungarian": "installer/Hungarian.nsh",
+          "German": "installer/German.nsh",
+          "French": "installer/French.nsh",
+          "Dutch": "installer/Dutch.nsh",
+          "Spanish": "installer/Spanish.nsh",
+          "Polish": "installer/Polish.nsh"
+        }
+      }
+    }
+  }
+}

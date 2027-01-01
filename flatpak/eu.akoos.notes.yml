@@ -1,0 +1,73 @@
+# Builds Notes for Linux; docs/LINUX.md says how. npm and cargo download what the lock files name, so the build has a network.
+app-id: eu.akoos.notes
+runtime: org.gnome.Platform
+runtime-version: "50"
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+command: notes
+
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # The sound of an attached file.
+  - --socket=pulseaudio
+
+modules:
+  # Proton's command line tool with the commands of Notes; docs/PASS-CLI.md says what they are.
+  - name: notes-pass
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/notes-pass/cargo-home
+        OPENSSL_NO_VENDOR: "1"
+        CARGO_PROFILE_RELEASE_LTO: thin
+    build-commands:
+      - cargo build --release --locked -p pass-cli
+      - install -Dm755 target/release/pass-cli /app/bin/notes-pass
+    sources:
+      - type: git
+        url: https://github.com/protonpass/pass-cli.git
+        commit: 45a4ae3b74195a9a478b9124ec1a39214a5bd898
+      - type: patch
+        path: ../pass-cli/notes.patch
+
+  - name: notes
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin
+      build-args:
+        - --share=network
+      env:
+        CARGO_HOME: /run/build/notes/cargo-home
+        npm_config_cache: /run/build/notes/npm-cache
+    build-commands:
+      - npm ci --no-audit --no-fund
+      - npm run build
+      # Without this feature the app would look for the page on a development server.
+      - cargo build --release --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
+      - install -Dm755 src-tauri/target/release/notes /app/bin/notes
+      - install -Dm644 flatpak/eu.akoos.notes.desktop -t /app/share/applications
+      - install -Dm644 flatpak/eu.akoos.notes.metainfo.xml -t /app/share/metainfo
+      - install -Dm644 src-tauri/icons/icon.svg /app/share/icons/hicolor/scalable/apps/eu.akoos.notes.svg
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/eu.akoos.notes.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/eu.akoos.notes.png
+      - install -Dm644 LICENSE -t /app/share/licenses/eu.akoos.notes
+    sources:
+      - type: dir
+        path: ..
+        skip:
+          - .git
+          - .flatpak-builder
+          - dist
+          - node_modules
+          - src-tauri/gen
+          - src-tauri/pass-cli
+          - src-tauri/target

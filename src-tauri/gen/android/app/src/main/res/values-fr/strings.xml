@@ -1,0 +1,12 @@
+<resources>
+    <string name="sign_in">Connexion</string>
+    <string name="sign_in_waits">En attente de la connexion dans le navigateur</string>
+    <string name="sign_in_back">Quand vous avez terminé, touchez ici pour revenir.</string>
+    <string name="saving">Enregistrement</string>
+    <string name="saving_notes">Enregistrement de vos notes</string>
+    <string name="widget_name">Recherche et note du jour</string>
+    <string name="widget_about">Rechercher dans les notes et écrire la note du jour</string>
+    <string name="widget_search">Rechercher</string>
+    <string name="widget_daily">Note du jour</string>
+    <string name="widget_no_place">Choisir un emplacement</string>
+</resources>

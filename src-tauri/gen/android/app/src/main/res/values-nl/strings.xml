@@ -1,0 +1,12 @@
+<resources>
+    <string name="sign_in">Inloggen</string>
+    <string name="sign_in_waits">Wachten op het inloggen in de browser</string>
+    <string name="sign_in_back">Tik hier om terug te gaan als je daar klaar bent.</string>
+    <string name="saving">Opslaan</string>
+    <string name="saving_notes">Je notities worden opgeslagen</string>
+    <string name="widget_name">Zoeken en notitie van vandaag</string>
+    <string name="widget_about">Notities doorzoeken en de notitie van vandaag schrijven</string>
+    <string name="widget_search">Zoeken</string>
+    <string name="widget_daily">Dagnotitie</string>
+    <string name="widget_no_place">Plaats kiezen</string>
+</resources>

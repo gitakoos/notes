@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Notes",
+  "identifier": "eu.akoos.notes",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5320",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Notes",
+        "windowClassname": "eu.akoos.notes",
+        "width": 1280,
+        "height": 760,
+        "minWidth": 720,
+        "minHeight": 480,
+        "center": true,
+        "backgroundColor": "#171717",
+        "decorations": false,
+        "generalAutofillEnabled": false,
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; media-src blob:; frame-src blob:; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Akoos",
+    "copyright": "Copyright (C) 2026 Akoos",
+    "homepage": "https://www.notesforproton.eu",
+    "license": "GPL-3.0-only",
+    "shortDescription": "Unofficial client for the notes in Proton Pass",
+    "resources": { "../LICENSE": "LICENSE.txt" },
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+<resources>
+    <!-- The window until the page is drawn, and its empty picture among the recent apps: the colour of the page in both themes -->
+    <style name="Theme.Notes" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/widget_back</item>
+        <item name="android:windowBackground">@color/widget_back</item>
+        <item name="colorPrimary">@color/widget_back</item>
+        <item name="colorPrimaryDark">@color/widget_back</item>
+        <item name="android:statusBarColor">@color/widget_back</item>
+    </style>
+</resources>

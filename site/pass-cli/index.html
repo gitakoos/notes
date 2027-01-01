@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0d0d" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ececec" />
+    <meta name="description" content="How Notes uses pass-cli, Proton's command line tool: what is removed, what is added and where your data goes." />
+    <link rel="canonical" href="https://www.notesforproton.eu/pass-cli/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Notes" />
+    <meta property="og:title" content="pass-cli in Notes, the notes app for Proton Pass" />
+    <meta property="og:description" content="How Notes uses pass-cli, Proton's command line tool: what is removed, what is added and where your data goes." />
+    <meta property="og:url" content="https://www.notesforproton.eu/pass-cli/" />
+    <meta property="og:image" content="https://www.notesforproton.eu/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Notes on desktop and Android" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>pass-cli in Notes, the notes app for Proton Pass</title>
+  </head>
+  <body>
+    <header id="site-header" class="site-header"></header>
+    <main class="prose">
+      <h1>pass-cli in Notes</h1>
+      <p class="lead">Notes connects to Proton only through <code>pass-cli</code>, Proton's open source command line tool. Notes includes a modified version of it that works with notes and cannot give out your logins.</p>
+
+      <section aria-labelledby="works">
+        <h2 id="works">How it works</h2>
+        <ol class="steps">
+          <li>You sign in on Proton's page in your browser. Proton gives the session to <code>pass-cli</code>, not your password.</li>
+          <li>For everything it reads or saves, Notes runs <code>pass-cli</code> with one of a fixed list of commands. Note text and attachments are passed between the two in memory.</li>
+          <li><code>pass-cli</code> encrypts and decrypts on your device with Proton's own code and connects to Proton's servers.</li>
+          <li>Your notes are ordinary Proton Pass items. You can open and edit them in Proton Pass at any time.</li>
+        </ol>
+      </section>
+
+      <section aria-labelledby="notes-only">
+        <h2 id="notes-only">Which items it can read</h2>
+        <p>It can give out notes, custom items, SSH keys and Wi-Fi networks. Notes asks for the last three only if you turn them on in the settings. For logins, cards, aliases and identities it returns only the ID, type, folder and dates, never the title or content.</p>
+        <p>Proton has no sign-in for notes only, and the type of an item is encrypted. <code>pass-cli</code> therefore decrypts every item of a vault in memory to find the notes. The limits above stop other programs from using this <code>pass-cli</code> to read your logins and cards. They do not protect you from malware that runs under your user account and takes over the session itself.</p>
+      </section>
+
+      <section aria-labelledby="removed">
+        <h2 id="removed">What is removed</h2>
+        <p>These commands are not in the program at all.</p>
+        <table class="services">
+          <thead>
+            <tr>
+              <th scope="col">Command</th>
+              <th scope="col">What it does in Proton's version</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>export</code></th>
+              <td data-label="What it does in Proton's version">Exports whole vaults, passwords included, to an HTML file</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>run</code>, <code>inject</code></th>
+              <td data-label="What it does in Proton's version">Pass passwords to other programs or write them into files</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>password</code>, <code>totp</code></th>
+              <td data-label="What it does in Proton's version">Generate passwords and two-factor codes</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>ssh-agent</code></th>
+              <td data-label="What it does in Proton's version">Offers your SSH keys to other programs</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>agent</code>, <code>personal-access-token</code></th>
+              <td data-label="What it does in Proton's version">Let AI agents and scripts sign in with a token. The token sign-in is removed too</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>share</code>, <code>invite</code>, <code>organization</code></th>
+              <td data-label="What it does in Proton's version">Manage shared vaults, invitations and organizations</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>item update</code>, <code>item delete</code>, <code>item untrash</code>, <code>item attachment</code>, <code>item alias</code>, <code>item share</code></th>
+              <td data-label="What it does in Proton's version">Change, delete, restore and share items of any kind. For notes, the commands below replace most of them. <code>item create</code> can only make notes</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>vault delete</code>, <code>vault share</code>, <code>vault transfer</code>, <code>vault member</code></th>
+              <td data-label="What it does in Proton's version">Delete a vault, share it or give it to someone else</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>user</code>, <code>session</code>, <code>settings</code>, <code>update</code>, <code>support</code>, <code>completions</code></th>
+              <td data-label="What it does in Proton's version">Account, settings and self-update, which Notes does not need</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section aria-labelledby="added">
+        <h2 id="added">What is added</h2>
+        <p>Proton's version has no commands for these, or needs unencrypted files or a visible command line for them.</p>
+        <table class="services">
+          <thead>
+            <tr>
+              <th scope="col">Command</th>
+              <th scope="col">What it does</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>note edit</code></th>
+              <td data-label="What it does">Changes the title and text, or adds, changes and deletes one field</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note import</code></th>
+              <td data-label="What it does">Creates up to 100 notes at once and keeps their dates</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note history</code></th>
+              <td data-label="What it does">Reads the earlier versions of a note</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note attach</code>, <code>note file</code>, <code>note detach</code></th>
+              <td data-label="What it does">Add, open and remove an attachment without an unencrypted copy on the disk</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note files</code></th>
+              <td data-label="What it does">Opens several attachments of a note at once, so images load faster</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note attach-files</code></th>
+              <td data-label="What it does">Adds several attachments at once with fewer requests to Proton</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note link</code>, <code>note unlink</code></th>
+              <td data-label="What it does">Create and delete a secure link</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>note shared</code>, <code>note invite</code>, <code>note uninvite</code></th>
+              <td data-label="What it does">Show who has access to a note, invite people and take invitations back</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>vault list</code>, <code>vault update</code></th>
+              <td data-label="What it does">Also read and change the icon and colour of a vault, and tell if a shared vault can be edited</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Uploads and downloads also get ten minutes per part instead of 30 seconds, so large attachments work on slow connections.</p>
+      </section>
+
+      <section aria-labelledby="where">
+        <h2 id="where">Where your data goes</h2>
+        <table class="services">
+          <thead>
+            <tr>
+              <th scope="col">What</th>
+              <th scope="col">Where it goes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Notes, fields and attachments</th>
+              <td data-label="Where it goes">To your Proton Pass account, encrypted by <code>pass-cli</code> on your device</td>
+            </tr>
+            <tr>
+              <th scope="row">Imported notes</th>
+              <td data-label="Where it goes">To the vault you choose, or a new one. Folders become folders in that vault, and linked files are attached to their note</td>
+            </tr>
+            <tr>
+              <th scope="row">Local copy</th>
+              <td data-label="Where it goes">To the app's folder on your device, encrypted. <code>pass-cli</code> does not read it</td>
+            </tr>
+            <tr>
+              <th scope="row">Proton session</th>
+              <td data-label="Where it goes">To the same folder, encrypted. Its key is in the Windows credential store, your Linux keyring or your phone's key store</td>
+            </tr>
+            <tr>
+              <th scope="row">Usage statistics</th>
+              <td data-label="Where it goes">Nowhere. They are turned off</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>The <a href="/privacy/">privacy page</a> lists everything stored on your device and every connection.</p>
+      </section>
+
+      <section aria-labelledby="check">
+        <h2 id="check">Name and source code</h2>
+        <p>Notes tells Proton its own name, <code>external-pass-notes</code>, and does not pretend to be Proton's tool. Proton can refuse this name at any time. Notes leaves out one check of Proton's version, a switch that seems to be on only for Proton's own tool. It still checks that your plan includes <code>pass-cli</code>.</p>
+        <p>The version in Notes is based on 2.8.2. Proton did not make or review the changes. All of them are <a href="https://github.com/gitakoos/notes/blob/HEAD/docs/PASS-CLI.md" rel="noopener">documented in the repository</a>, with the full patch and instructions to build it yourself. If you already have <code>pass-cli</code> installed, Notes does not use or change it.</p>
+      </section>
+    </main>
+    <footer id="site-footer" class="site-footer"></footer>
+    <script type="module" src="/src/pass-cli.ts"></script>
+  </body>
+</html>
