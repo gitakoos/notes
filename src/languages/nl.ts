@@ -92,7 +92,7 @@ export const nl: Words = {
   recent: "Recent",
   newNote: "Nieuwe notitie",
   newNoteHere: "Nieuwe notitie hier",
-  dailyNote: "Notitie van vandaag",
+  dailyNote: "Dagnotitie",
   widgetVault: "In welke kluis komt de notitie van vandaag?",
   noteVault: "In welke kluis komt de notitie?",
   widgetFolder: "In welke map komt de notitie van vandaag?",

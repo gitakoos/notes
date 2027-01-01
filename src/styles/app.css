@@ -408,10 +408,11 @@ input::-webkit-search-cancel-button {
   padding: 0 var(--space-3);
   border-radius: var(--radius-item);
   color: var(--fg-dim);
+  white-space: nowrap;
 }
 
 /* The background of the chosen row and of the one under the mouse never touch */
-:is(.side-button, .tree-row, .more-row, .note-row, .context-item, .choice, .check-line, .check-row, .version-row, .setting-way) + :is(.side-button, .tree-row, .more-row, .note-row, .context-item, .choice, .check-line, .check-row, .version-row, .setting-way) {
+:is(.side-button, .tree-row, .more-row, .note-row, .context-item, .choice, .check-line, .check-row, .version-row, .sheet-row, .setting-way) + :is(.side-button, .tree-row, .more-row, .note-row, .context-item, .choice, .check-line, .check-row, .version-row, .sheet-row, .setting-way) {
   margin-top: var(--row-gap);
 }
 
@@ -474,6 +475,7 @@ kbd {
 .tree {
   flex: 1;
   min-height: 0;
+  isolation: isolate;
   margin-right: calc(-1 * var(--space-2));
   padding-right: var(--space-2);
   overflow-y: auto;
@@ -801,6 +803,16 @@ kbd {
 
 .sheet-account {
   color: var(--fg);
+}
+
+.sheet-row {
+  white-space: nowrap;
+}
+
+.sheet-row kbd {
+  padding: 0;
+  background: none;
+  color: var(--fg-mute);
 }
 
 .sheet-row .icon {

@@ -92,7 +92,7 @@ export const pl: Words = {
   recent: "Ostatnie",
   newNote: "Nowa notatka",
   newNoteHere: "Nowa notatka tutaj",
-  dailyNote: "Dzisiejsza notatka",
+  dailyNote: "Notatka dnia",
   widgetVault: "W którym sejfie ma być dzisiejsza notatka?",
   noteVault: "W którym sejfie ma być notatka?",
   widgetFolder: "W którym folderze ma być dzisiejsza notatka?",
