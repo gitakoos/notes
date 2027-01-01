@@ -197,6 +197,7 @@ export const hu: Words = {
   badFieldName: "Ez a név már foglalt.",
   changeField: "Módosítás vagy törlés",
   fieldGone: "Ez az adat közben máshol megváltozott. Nézd meg újra.",
+  fieldElsewhere: "Ezt a részt közben máshol is módosították. A te változatod ezen a néven maradt meg:",
   secretAway: "Csak kapcsolattal látszik",
   attachments: "Csatolmányok",
   attached: "A fájl csatolva",

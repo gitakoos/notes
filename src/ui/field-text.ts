@@ -14,6 +14,8 @@ import type { TextWorld } from "./text-world";
 export interface FieldTextHost {
   /** Takes the field over as it is now; a new one without `from`. */
   write(from: ExtraField | null, to: ExtraField): void;
+  /** Whether the note still has the field as it was. */
+  isThere(field: ExtraField): boolean;
   isNameFree(name: string, field: ExtraField): boolean;
   /** This name, or one like it that no field has. */
   nameFor(name: string): string;
@@ -68,16 +70,30 @@ export class FieldText {
     return this.agreed;
   }
 
+  /** Whether something is typed that was not taken over yet. */
+  get isAhead(): boolean {
+    return this.editor.text !== this.agreed;
+  }
+
+  /** Whether the text shown here is the one of this field, whatever its name is. */
+  holds({ value, kind, place }: ExtraField): boolean {
+    return this.field !== null && kind === "text" && value === this.agreed && place === this.field.place;
+  }
+
   /** Whether this is the field that is shown here. */
   isOf({ name, kind, place }: ExtraField): boolean {
     return this.field !== null && kind === "text" && name === this.field.name && place === this.field.place;
   }
 
   update({ field, change }: ShownField, isEditing: boolean): void {
-    this.field = field;
-    if (document.activeElement !== this.name) this.name.value = field.name;
-    if (this.editor.text === this.agreed) this.editor.setText(field.value);
-    this.agreed = field.value;
+    // (what another device wrote meanwhile stays apart from what is typed here: `change` sees that the field is gone)
+    const isOther = this.isAhead && field.value !== this.agreed && field.value !== this.editor.text;
+    if (!isOther) {
+      if (document.activeElement !== this.name || this.name.value === this.field?.name) this.name.value = field.name;
+      this.field = field;
+      if (!this.isAhead) this.editor.setText(field.value);
+      this.agreed = field.value;
+    }
     this.setEditing(isEditing);
     this.isFailed = change?.mark === "failed";
     this.mark.replaceChildren(...[change && savingDot(change.mark ?? "dirty")].filter((dot) => dot instanceof HTMLElement));
@@ -122,8 +138,14 @@ export class FieldText {
 
   private change(to: ExtraField): void {
     const from = this.field;
-    this.field = to;
-    this.host.write(from, to);
+    if (!from || from.place || this.host.isThere(from)) {
+      this.field = to;
+      return this.host.write(from, to);
+    }
+    this.field = { ...to, name: this.host.nameFor(to.name) };
+    this.name.value = this.field.name;
+    notify("ok", `${TEXT.fieldElsewhere} ${this.field.name}`);
+    this.host.write(null, this.field);
   }
 
   private takeName(): void {

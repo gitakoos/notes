@@ -197,6 +197,7 @@ export const pl: Words = {
   badFieldName: "Ta nazwa jest już zajęta.",
   changeField: "Zmień lub usuń",
   fieldGone: "To pole zmieniono w międzyczasie gdzie indziej. Sprawdź je ponownie.",
+  fieldElsewhere: "Tę sekcję zmieniono też na innym urządzeniu. Twoja wersja została zapisana jako:",
   secretAway: "Widoczne tylko z połączeniem",
   attachments: "Załączniki",
   fields: "Pola",

@@ -197,6 +197,7 @@ export const nl: Words = {
   badFieldName: "Deze naam is al in gebruik.",
   changeField: "Wijzigen of verwijderen",
   fieldGone: "Dit veld is intussen ergens anders gewijzigd. Bekijk het opnieuw.",
+  fieldElsewhere: "Dit gedeelte is ook op een ander apparaat gewijzigd. Jouw versie is opgeslagen als:",
   secretAway: "Alleen zichtbaar met verbinding",
   attachments: "Bijlagen",
   fields: "Velden",

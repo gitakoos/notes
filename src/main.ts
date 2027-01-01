@@ -496,7 +496,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   changeNote(id, change, before) {
     const note = findNote(store.current, id);
     if (!note || ((change.title ?? note.title) === note.title && (change.text ?? note.text) === note.text)) return;
-    const known = note.known ?? (note.local ? undefined : [{ title: note.title, text: before ?? note.text }]);
+    const known = note.known ?? (note.local ? undefined : [before ?? { title: note.title, text: note.text }]);
     patchNote(id, { ...change, known, local: note.local === "pending" ? "pending" : "dirty", modified: new Date().toISOString() });
     saves.touch(id);
   },

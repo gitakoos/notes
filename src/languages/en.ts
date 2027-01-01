@@ -196,6 +196,7 @@ export const en = {
   badFieldName: "This name is already used.",
   changeField: "Change or delete",
   fieldGone: "This field was changed on another device. Check it and try again.",
+  fieldElsewhere: "This section was also changed on another device. Your version was saved as:",
   secretAway: "Needs a connection",
   attachments: "Attachments",
   fields: "Fields",

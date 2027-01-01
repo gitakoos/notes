@@ -197,6 +197,7 @@ export const fr: Words = {
   badFieldName: "Ce nom est déjà pris.",
   changeField: "Modifier ou supprimer",
   fieldGone: "Ce champ a été modifié ailleurs entre-temps. Vérifiez-le.",
+  fieldElsewhere: "Cette section a aussi été modifiée sur un autre appareil. Votre version a été enregistrée sous :",
   secretAway: "Visible seulement avec une connexion",
   attachments: "Pièces jointes",
   fields: "Champs",

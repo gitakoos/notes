@@ -37,7 +37,11 @@ describe("a change of a field that only waits here", () => {
   });
 
   it("takes the place of a refused one, which is not refused any more", () => {
-    expect(withFieldChange([change(null, PIN, { mark: "failed", problem: "no", tried: true })], change(PIN, DOOR))).toEqual([{ ...change(null, DOOR), mark: undefined, problem: undefined, tried: true }]);
+    expect(withFieldChange([change(null, PIN, { mark: "failed", problem: "no", tried: true })], change(PIN, DOOR))).toEqual([{ ...change(null, DOOR), mark: undefined, problem: undefined, tried: true, sent: PIN }]);
+  });
+
+  it("still goes when it was changed back, but Proton may have it", () => {
+    expect(withFieldChange([change(DOOR, PIN, { mark: "failed", tried: true })], change(PIN, DOOR))).toMatchObject([{ from: DOOR, to: DOOR, sent: PIN }]);
   });
 });
 

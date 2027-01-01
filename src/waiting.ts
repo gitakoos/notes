@@ -6,7 +6,7 @@ import { moment } from "./moment";
 import { changeField as sendField, detachFile, listAttachments, readFiles, readItem, seenStore, waitingStore, type FileReader, type WantedFiles } from "./pass/api";
 import type { FieldStep } from "./pass/history";
 import { MAX_ITEM_BYTES, weightOf } from "./pass/lengths";
-import type { Attachment, ExtraField, Note, NoteChange } from "./pass/model";
+import { freeName, type Attachment, type ExtraField, type FieldChange, type Note, type NoteChange } from "./pass/model";
 import { arrivedFile, isBlank, isDone, isMeant, isOpen, withField, withFieldChange } from "./pass/waiting";
 import type { Deed } from "./pass/uploads";
 import { FINAL, isResting, SAVE_IDLE_MS } from "./refusals";
@@ -149,7 +149,8 @@ async function beforeSending(change: NoteChange, shareId: string, itemId: string
   const from = change.kind === "field" && change.from && isBlank(change.from) ? change.from : null;
   if (!change.tried && !from) return { next: change, now: null };
   const now = await readItem(shareId, itemId);
-  const meant = from && now.note?.fields.find((field) => isMeant(field, from));
+  const there = (wanted: ExtraField | null | undefined): ExtraField | undefined => (wanted ? now.note?.fields.find((field) => isMeant(field, wanted)) : undefined);
+  const meant = (change.kind === "field" ? there(change.sent) : undefined) ?? there(from);
   return { next: meant && change.kind === "field" ? { ...change, from: meant } : change, now };
 }
 
@@ -179,11 +180,12 @@ async function send(id: string, changeId: string): Promise<boolean> {
   patchChange(id, changeId, { mark: "pending" });
   try {
     const { next, now } = await beforeSending(change, shareId, itemId);
+    if (next.kind === "field" && next.sent && now?.note) patchNote(id, { fields: now.note.fields });
     let files = now?.files ?? null;
     if (!now || !isDone(next, { fields: now.note?.fields ?? [], files: now.files })) {
       const known = change.kind === "attach" ? (change.known ?? (await knownFiles(note))) : undefined;
       if (next.kind === "field" && next.to && weightOf({ ...note, fields: withField(now?.note?.fields ?? note.fields, next) }) > MAX_ITEM_BYTES) throw new Error("the note is too long");
-      patchChange(id, changeId, { tried: true, known });
+      patchChange(id, changeId, { tried: true, known, ...(next.kind === "field" && next.sent && { from: next.from, sent: undefined }) });
       await keepNow();
       await deliver(next, shareId, itemId);
       files = change.kind === "attach" ? await readItem(shareId, itemId).then((after) => after.files, () => null) : null;
@@ -251,6 +253,10 @@ async function refused(id: string, change: NoteChange, problem: string): Promise
     notify("ok", TEXT.fileDropped);
     return true;
   }
+  if (problem === TEXT.fieldGone && change.kind === "field" && change.to?.kind === "text" && change.to.value && !change.to.place) {
+    await keepBoth(id, change.id);
+    return true;
+  }
   if (isDrop(change) && isBusy) patchChange(id, change.id, { mark: undefined });
   else if (isDrop(change)) setWaiting(id, (waiting) => waiting.filter((one) => one.id !== change.id));
   else patchChange(id, change.id, { mark: "failed", problem, ...(FINAL.includes(problem) && { tried: undefined, known: undefined }) }); // (after these Proton has nothing of it for sure)
@@ -260,6 +266,28 @@ async function refused(id: string, change: NoteChange, problem: string): Promise
 }
 
 const nameOf = (change: NoteChange): string => (change.kind === "attach" ? change.name : change.kind === "detach" ? change.file.name : fieldLabel(change.to ?? change.from!));
+
+/** The change and the later ones that were made on top of it. */
+const withLater = (change: FieldChange, waiting: readonly NoteChange[]): FieldChange[] => {
+  const later = waiting.find((one): one is FieldChange => one.kind === "field" && one.id !== change.id && one.from !== null && change.to !== null && isMeant(one.from, change.to));
+  return later ? [change, ...withLater(later, waiting.slice(waiting.indexOf(later) + 1))] : [change];
+};
+
+/** A text that was changed on another device too: theirs stays, and the one from here becomes a field of its own. */
+async function keepBoth(id: string, changeId: string): Promise<void> {
+  await readAgain(id);
+  const note = findNote(store.current, id);
+  const change = note?.waiting?.find((one) => one.id === changeId);
+  if (!note?.waiting || change?.kind !== "field") return;
+  const changes = withLater(change, note.waiting);
+  const { to } = changes.at(-1)!;
+  const own = to && !note.fields.some((field) => isMeant(field, to)) ? { ...change, from: null, to: { ...to, name: freeName(to.name, note.fields) }, mark: undefined, tried: undefined, problem: undefined } : null;
+  const gone = new Set(changes.map((one) => one.id));
+  setWaiting(id, (waiting) => waiting.flatMap((one) => (one.id === changeId && own ? [own] : gone.has(one.id) ? [] : [one])));
+  if (!own) return;
+  notify("ok", `${TEXT.fieldElsewhere} ${own.to.name}`);
+  waitingQueue.touch(id);
+}
 
 /** Takes the fields and files as Proton has them, after it refused to change them. */
 async function readAgain(id: string): Promise<void> {

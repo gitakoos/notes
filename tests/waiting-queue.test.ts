@@ -390,3 +390,60 @@ describe("what is typed in a field", () => {
     expect(here()).toMatchObject({ fields: [whole], waiting: undefined });
   });
 });
+
+describe("a section changed on another device too", () => {
+  const SHOP: ExtraField = { name: "Shopping", kind: "text", value: "lemons" };
+  const MINE: ExtraField = { ...SHOP, value: "lemons, salt" };
+  const THEIRS: ExtraField = { ...SHOP, value: "limes" };
+
+  it("stays as theirs, and the one from here gets a name of its own", async () => {
+    show({ fields: [SHOP] });
+    api.changeField.mockRejectedValueOnce(new Error("The field is not there any more")).mockResolvedValue(undefined);
+    api.readItem.mockResolvedValue({ note: note({ fields: [THEIRS] }), files: [] });
+    writeField("n", SHOP, MINE);
+    await waitingQueue.flush("n");
+    expect(here().fields).toEqual([THEIRS]);
+    expect(here().waiting).toMatchObject([{ kind: "field", from: null, to: { ...MINE, name: "Shopping 2" } }]);
+    await waitingQueue.flush("n");
+    expect(api.changeField).toHaveBeenLastCalledWith("v", "real", null, { ...MINE, name: "Shopping 2" });
+    expect(here().fields).toEqual([THEIRS, { ...MINE, name: "Shopping 2" }]);
+  });
+
+  it("takes along what was typed while it was on its way", async () => {
+    show({ fields: [SHOP] });
+    const LATER: ExtraField = { ...MINE, value: "lemons, salt, rice" };
+    api.changeField.mockImplementationOnce(async () => {
+      writeField("n", MINE, LATER);
+      throw new Error("The field is not there any more");
+    });
+    api.readItem.mockResolvedValue({ note: note({ fields: [THEIRS] }), files: [] });
+    writeField("n", SHOP, MINE);
+    await waitingQueue.flush("n");
+    await waitingQueue.flush("n");
+    expect(api.changeField).toHaveBeenCalledTimes(2);
+    expect(here()).toMatchObject({ fields: [THEIRS, { ...LATER, name: "Shopping 2" }], waiting: undefined });
+  });
+
+  it("does not take the own one for theirs when the answer to it was lost", async () => {
+    show({ fields: [SHOP] });
+    const LATER: ExtraField = { ...MINE, value: "lemons, salt, rice" };
+    api.changeField.mockRejectedValueOnce(new Error("no answer")).mockResolvedValue(undefined);
+    api.readItem.mockResolvedValue({ note: note({ fields: [MINE] }), files: [] });
+    writeField("n", SHOP, MINE);
+    await waitingQueue.flush("n");
+    expect(here().waiting).toMatchObject([{ mark: "failed" }]);
+    writeField("n", MINE, LATER);
+    await waitingQueue.flush("n");
+    expect(api.changeField).toHaveBeenLastCalledWith("v", "real", MINE, LATER);
+    expect(here()).toMatchObject({ fields: [LATER], waiting: undefined });
+  });
+
+  it("is done when they wrote the same", async () => {
+    show({ fields: [SHOP] });
+    api.changeField.mockRejectedValueOnce(new Error("The field is not there any more"));
+    api.readItem.mockResolvedValue({ note: note({ fields: [MINE] }), files: [] });
+    writeField("n", SHOP, MINE);
+    await waitingQueue.flush("n");
+    expect(here()).toMatchObject({ fields: [MINE], waiting: undefined });
+  });
+});

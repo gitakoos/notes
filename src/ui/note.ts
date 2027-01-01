@@ -11,7 +11,7 @@ import type { PickedFile } from "../pass/api";
 import { freeName, isFreeName, isSection, type Attachment, type ExtraField, type Note, type VaultContent } from "../pass/model";
 import { findRanges, type Range } from "../pass/search";
 import { columnRight, dropColumn, dropRow, rowBelow } from "../pass/table";
-import { fieldsOf, shownFields, shownFiles, type ShownField } from "../pass/waiting";
+import { fieldsOf, isMeant, shownFields, shownFiles, type ShownField } from "../pass/waiting";
 import { isPhone } from "../phone";
 import { openPictures, pictureOf, whenPictured } from "../pictures";
 import { canWrite, type Files } from "../state";
@@ -170,6 +170,7 @@ export class NoteView implements Searched {
     };
     const text: FieldText = new FieldText(shown, events, this.world, {
       write: (from, to) => this.actions.writeField(this.note.id, from, to),
+      isThere: (field) => shownFields(this.note).some((shown) => isMeant(shown.field, field)),
       isNameFree: (name, { name: own }) => isFreeName(name, fieldsOf(this.note).filter((field) => field.name !== own)),
       isWritable: () => this.isWritable,
       copy: (value) => this.actions.copy(value),
@@ -202,12 +203,16 @@ export class NoteView implements Searched {
     text.destroy();
   }
 
+  /** The field a text shows: the same one, or the one that only got another name or value meanwhile. */
+  private readonly shownBy = (text: FieldText, fields: readonly ShownField[]): ShownField | undefined =>
+    fields.find(({ field }) => text.isOf(field) && text.holds(field)) ?? fields.find(({ field }) => field.value && text.holds(field)) ?? fields.find(({ field }) => text.isOf(field));
+
   /** The long text of a field that is shown; one that is written stays one when it gets short. */
   private drawTexts(fields: readonly ShownField[]): Map<ShownField, FieldText> {
     const shown = new Map<ShownField, FieldText>();
     const left = new Set(this.texts);
     for (const one of fields) {
-      const known = [...left].find((text) => text.isOf(one.field));
+      const known = [...left].find((text) => this.shownBy(text, fields) === one);
       if (!known && !isSection(one.field, this.note)) continue;
       const text = known ?? this.fieldText(one);
       left.delete(text);
@@ -216,7 +221,7 @@ export class NoteView implements Searched {
     }
     if ([...left].some(({ editor }) => editor === this.active)) this.active = this.editor;
     this.texts = [...shown.values()];
-    const started = [...left].filter(({ isNew }) => isNew);
+    const started = [...left].filter((text) => text.isNew || text.isAhead);
     for (const text of started) {
       left.delete(text);
       text.setEditing(!this.title.readOnly);
@@ -458,7 +463,7 @@ export class NoteView implements Searched {
     clearTimeout(this.typing);
     const title = this.title.value;
     const { text } = this.editor;
-    const before = this.agreedText;
+    const before = { title: this.agreedTitle.trim(), text: this.agreedText };
     const change: { title?: string; text?: string } = {};
     if (title.trim() && title !== this.agreedTitle) change.title = title.trim();
     if (text !== this.agreedText) change.text = text;

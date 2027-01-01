@@ -74,7 +74,7 @@ export interface Actions {
   dailyNote(): void;
   setEditing(on: boolean): void;
   /** `before` is the text the change was made on, when a newer one may have arrived while it was typed. */
-  changeNote(id: string, change: { title?: string; text?: string }, before?: string): void;
+  changeNote(id: string, change: { title?: string; text?: string }, before?: { title: string; text: string }): void;
   /** Gives a note another title, and the links to it too. */
   renameNote(id: string, title: string): void;
   /** Changes the links to a note that had another title. */

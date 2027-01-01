@@ -37,8 +37,8 @@ export function withFieldChange(waiting: readonly NoteChange[], next: FieldChang
   const { from, to } = next;
   const before = from && waiting.find((one): one is FieldChange => one.kind === "field" && one.to !== null && isEqual(one.to, from) && isOpen(one));
   if (!before) return from && to && isEqual(from, to) ? [...waiting] : [...waiting, next];
-  const isUndone = before.from && to ? isEqual(before.from, to) : !before.from && !to;
-  return waiting.flatMap((one) => (one !== before ? [one] : isUndone ? [] : [{ ...before, to, isQuiet: next.isQuiet, mark: undefined, problem: undefined }]));
+  const isUndone = before.from && to ? !before.tried && isEqual(before.from, to) : !before.from && !to;
+  return waiting.flatMap((one) => (one !== before ? [one] : isUndone ? [] : [{ ...before, to, ...(before.tried && { sent: before.sent ?? from }), isQuiet: next.isQuiet, mark: undefined, problem: undefined }]));
 }
 
 export function shownFields(note: Pick<Note, "fields" | "waiting">): ShownField[] {

@@ -104,6 +104,8 @@ export type FieldChange = Waiting & {
   kind: "field";
   from: ExtraField | null;
   to: ExtraField | null;
+  /** What was sent before it was changed again, when the answer to that was lost: Proton has it instead of `from`, or not. */
+  sent?: ExtraField;
   /** One step of a restored version: that is told as a whole, not field by field. */
   isQuiet?: true;
 };
