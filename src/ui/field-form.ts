@@ -24,8 +24,9 @@ const KINDS: Record<FieldKind, { label: string; icon: string }> = {
 };
 
 /** What can be added to a note besides its text. */
-export const addItems = (askField: (kind: FieldKind) => void, askFile: () => void): MenuItem[] => [
-  ...(Object.keys(KINDS) as FieldKind[]).map((kind) => ({ ...KINDS[kind], run: () => askField(kind) })),
+export const addItems = (askField: (kind: FieldKind) => void, askFile: () => void, addSection?: () => void): MenuItem[] => [
+  ...(addSection ? [{ label: TEXT.addPart, icon: ICONS.text, run: addSection }] : []),
+  ...(Object.keys(KINDS) as FieldKind[]).filter((kind) => !addSection || kind !== "text").map((kind) => ({ ...KINDS[kind], run: () => askField(kind) })),
   { label: TEXT.addFile, icon: ICONS.file, run: askFile, divider: true },
 ];
 

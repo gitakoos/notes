@@ -1,32 +1,26 @@
 import { ICONS } from "../icons";
-import { counted } from "../format";
 import { last } from "../last";
 import type { Vault } from "../pass/model";
-import { isPhone } from "../phone";
 import { changeSettings, settings } from "../settings";
 import type { AppState } from "../state";
 import { TEXT } from "../text";
-import { findVaults, noteCount, readingProgress, shownVaults, sortVaults, vaultsWithNotes } from "../vaults";
+import { noteCount, readingProgress, shownVaults, vaultsWithNotes } from "../vaults";
 import type { Actions } from "./actions";
-import { button, el, icon, iconButton, nameTile, takeWordsAsTyped, vaultTile } from "./dom";
+import { button, el, iconButton, nameTile, vaultTile } from "./dom";
 import { savingDot } from "./marks";
 import { nameField, renameRow, startNaming } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
 import { vaultItems } from "./prompts";
-import { isInField, withTools } from "./row-tools";
-import { vaultSortItem, vaultSortTool } from "./sorting";
-import { menuTool } from "./tool";
+import { withTools } from "./row-tools";
+import { vaultSortItem } from "./sorting";
 
-/** Choosing the vault to write in: a search, the order, only the ones with notes or all of them, and a new one. On a phone a menu has all of that but the search. */
+/** All vaults on a phone; a menu has the order, the empty ones and a new one. */
 export class VaultPage {
   readonly node: HTMLElement;
-  private readonly search = el("input", "search-input");
   private readonly count = el("p", "page-count");
-  private readonly filter = el("div", "page-tools");
   /** How far the first reading of the notes is. */
   private readonly progress = el("div", "progress");
-  private readonly list = el("div", isPhone ? "vault-list group-rows" : "vault-list");
-  private readonly bringIn = button("pill", [], () => this.actions.importNotes());
+  private readonly list = el("div", "vault-list group-rows");
   private state: AppState | null = null;
 
   constructor(
@@ -34,36 +28,8 @@ export class VaultPage {
     private readonly menu: ContextMenu,
     private readonly redraw: () => void,
   ) {
-    this.search.type = "search";
-    this.search.placeholder = TEXT.findVault;
-    takeWordsAsTyped(this.search);
-    this.search.setAttribute("aria-label", TEXT.findVault);
-    this.search.addEventListener("input", () => this.draw());
-    this.search.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") this.list.querySelector<HTMLElement>(".place-open")?.click();
-      if (event.key !== "Escape" || !this.search.value) return;
-      this.search.value = "";
-      this.draw();
-    });
     const more = iconButton(TEXT.more, ICONS.more, () => menu.toggleUnder(more, this.menuItems()));
-    const tools = el("div", "picker-tools", [el("label", "search-field", [icon(ICONS.search), this.search]), vaultSortTool(menu, () => this.draw()), this.filter]);
-    this.list.addEventListener("contextmenu", (event) => {
-      if (event.defaultPrevented || isPhone || isInField(event)) return;
-      event.preventDefault();
-      menu.show(event.clientX, event.clientY, [
-        { label: TEXT.newVault, icon: ICONS.add, run: () => this.create() },
-        { label: TEXT.importNotes, icon: ICONS.importNotes, run: () => this.actions.importNotes() },
-        { label: TEXT.refresh, icon: ICONS.refresh, keys: "F5", run: () => this.actions.reload(), divider: true },
-      ]);
-    });
-    this.node = el("div", "picker", [
-      el("div", "picker-head", [
-        el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), ...(isPhone ? [more] : [this.bringIn, button("pill", [icon(ICONS.add), TEXT.newVault], () => this.create())])]),
-        !isPhone && tools,
-        this.progress,
-      ]),
-      this.list,
-    ]);
+    this.node = el("div", "picker", [el("div", "picker-head", [el("div", "page-head", [el("div", "page-name", [el("h1", "place-title", [TEXT.vaults]), this.count]), more]), this.progress]), this.list]);
   }
 
   private menuItems(): MenuItem[] {
@@ -82,19 +48,7 @@ export class VaultPage {
 
   render(state: AppState): void {
     this.state = state;
-    const { transfer } = state;
-    this.bringIn.replaceChildren(icon(ICONS.importNotes), !transfer ? TEXT.importNotes : transfer.isOver ? transfer.title : `${transfer.title} ${Math.floor(transfer.part * 100)}%`);
     this.draw();
-  }
-
-  /** The page is opened again: the search is empty. */
-  reset(): void {
-    this.search.value = "";
-  }
-
-  focusSearch(): void {
-    this.search.focus();
-    this.search.select();
   }
 
   /** A row for the new vault's name, first in the list. */
@@ -112,19 +66,13 @@ export class VaultPage {
   private draw(): void {
     const { state } = this;
     if (!state) return;
-    const query = this.search.value.trim();
-    const some = vaultsWithNotes(state);
-    const isFiltered = settings().onlyWithNotes && some.length > 0;
-    const { recentVaults } = last();
-    const vaults = query ? sortVaults(state, findVaults(state.vaults, query), settings().vaultSort, recentVaults) : shownVaults(state, settings(), recentVaults);
-    const total = state.vaults.length;
+    const vaults = shownVaults(state, settings(), last().recentVaults);
     const progress = readingProgress(state);
     this.showProgress(progress ? progress.done / progress.total : null);
-    this.count.hidden = isPhone && !progress;
-    this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : `${vaults.length === total ? "" : `${vaults.length} / `}${counted(total, TEXT.oneVault, TEXT.vaultsCounted)}`;
-    this.filter.replaceChildren(menuTool(this.menu, TEXT.filter, ICONS.filter, () => this.filterItems(some.length, total), isFiltered && some.length < total ? TEXT.withNotes : ""));
+    this.count.hidden = !progress;
+    this.count.textContent = progress ? `${TEXT.readingNotes} ${progress.done} / ${progress.total}` : "";
     const rows = vaults.map((vault) => this.row(vault, state));
-    this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [total ? TEXT.noMatch : TEXT.noVaults])]));
+    this.list.replaceChildren(...(rows.length ? rows : [el("p", "hint", [TEXT.noVaults])]));
   }
 
   /** The line starts from nothing at each reading, and fades out full. */
@@ -135,14 +83,6 @@ export class VaultPage {
     }
     this.progress.classList.toggle("is-on", done !== null);
     this.progress.style.setProperty("--done", String(done ?? 1));
-  }
-
-  private filterItems(withNotes: number, total: number): MenuItem[] {
-    const { onlyWithNotes } = settings();
-    return [
-      { label: TEXT.withNotes, hint: String(withNotes), checked: onlyWithNotes, run: () => this.showOnlyWithNotes(true) },
-      { label: TEXT.all, hint: String(total), checked: !onlyWithNotes, run: () => this.showOnlyWithNotes(false) },
-    ];
   }
 
   private row(vault: Vault, state: AppState): HTMLElement {

@@ -3,7 +3,7 @@ import type { Note } from "../src/pass/model";
 import { packChanges, packSnapshot, unpackSnapshot, type Snapshot } from "../src/pass/snapshot";
 
 const note = (itemId: string | null, over: Partial<Note> = {}): Note => ({ id: itemId ?? "new-1", itemId, shareId: "s", folderId: null, title: "t", text: "x", fields: [], hasFiles: false, created: "", modified: "2026-01-01", ...over });
-const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, uploads: [], recent: ["a"], readAt: { s: 5 } });
+const snapshot = (notes: Note[]): Snapshot => ({ account: { id: "u", name: "n" }, vaults: [{ name: "V", shareId: "s" }], contents: { s: { folders: [], notes } }, uploads: [], recent: ["a"], readAt: { s: 5 }, files: {}, assistantVaults: [] });
 const roundTrip = (notes: Note[]): Note[] | undefined => unpackSnapshot(packSnapshot(snapshot(notes), "1"), null)?.snapshot.contents.s?.notes;
 
 describe("the kept snapshot", () => {
@@ -97,4 +97,9 @@ describe("the changes beside the kept snapshot", () => {
     expect(opened(changes).contents.s!.notes[0]?.savedAt).toBeUndefined();
     expect(opened(changes).contents.s!.notes[0]?.movedAt).toBeUndefined();
   });
+});
+
+it("a copy from before the lists of files were kept opens without them", () => {
+  const { files: _, ...old } = JSON.parse(packSnapshot(snapshot([]), "1")) as Snapshot;
+  expect(unpackSnapshot(JSON.stringify(old), null)?.snapshot.files).toEqual({});
 });

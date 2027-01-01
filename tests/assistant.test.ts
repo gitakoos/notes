@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fitIn, parseModels, readLine, toNoteText, withoutThoughts } from "../src/assistant/answer";
-import { askedAs } from "../src/assistant/files";
+import { Calls, fitIn, parseModels, readLine, toNoteText, withoutThoughts } from "../src/assistant/answer";
+import { askedAs, isLongPaste } from "../src/assistant/files";
 import { HERE, materialText, rules, userMessage } from "../src/assistant/question";
+import type { Tool } from "../src/assistant/tools";
 import { changeAssistant } from "../src/settings";
 import { TEXT } from "../src/text";
 
 const host = vi.hoisted(() => ({ hasKey: vi.fn(), setKey: vi.fn(), models: vi.fn(), ask: vi.fn(), stop: vi.fn() }));
 vi.mock("../src/pass/api", () => ({ assistantHost: host, readPicked: vi.fn() }));
-const { ask, assistantError, isKeyTaken, isReady, readKeyState, setKey } = await import("../src/assistant/ask");
+const { ask, assistantError, canWork, isKeyTaken, isReady, readKeyState, setKey } = await import("../src/assistant/ask");
 
+const READ: Tool = { type: "function", function: { name: "read_note", description: "", parameters: {} } };
 const said = (content: string): string => JSON.stringify({ choices: [{ delta: { content } }] });
 
 describe("a question", () => {
@@ -47,14 +49,15 @@ describe("a question", () => {
 
 describe("the answer's stream", () => {
   it("gives the text of a piece", () => {
-    expect(readLine(said("Hi"))).toBe("Hi");
+    expect(readLine(said("Hi")).text).toBe("Hi");
   });
 
   it("passes over the end mark and events it does not know", () => {
-    expect(readLine("[DONE]")).toBe("");
-    expect(readLine('{"choices":[{"delta":{"content":"","reasoning":"hm"}}]}')).toBe("");
-    expect(readLine('{"type":"chat.tool_call"}')).toBe("");
-    expect(readLine("null")).toBe("");
+    const nothing = { text: "", calls: [] };
+    expect(readLine("[DONE]")).toEqual(nothing);
+    expect(readLine('{"choices":[{"delta":{"content":"","reasoning":"hm"}}]}')).toEqual(nothing);
+    expect(readLine('{"type":"chat.tool_call"}')).toEqual(nothing);
+    expect(readLine("null")).toEqual(nothing);
   });
 
   it("fails on an error in the middle", () => {
@@ -67,9 +70,26 @@ describe("the answer's stream", () => {
   });
 });
 
+describe("the calls of an answer", () => {
+  const piece = (id: string | undefined, name: string | undefined, words: unknown, index?: number) => ({ index, id, function: { name, arguments: words } });
+
+  it("keep apart two calls that have the same index and ids of their own", () => {
+    const calls = new Calls();
+    calls.add(piece("a", "read_note", '{"id":"n1"}', 0));
+    calls.add(piece("b", "read_note", '{"id":"n2"}', 0));
+    expect(calls.all.map(({ id, function: { arguments: words } }) => [id, words])).toEqual([["a", '{"id":"n1"}'], ["b", '{"id":"n2"}']]);
+  });
+
+  it("get an id, and words for arguments, from a server that sends none", () => {
+    const calls = new Calls();
+    calls.add(piece(undefined, "search_notes", { query: "x" }));
+    expect(calls.all).toEqual([{ id: "call_1", type: "function", function: { name: "search_notes", arguments: '{"query":"x"}' } }]);
+  });
+});
+
 describe("toNoteText", () => {
-  it("turns headings and other list signs into the marks of a note", () => {
-    expect(toNoteText("## Plan\n* one\n1) two\n__three__")).toBe("**Plan**\n- one\n1. two\n**three**");
+  it("turns other list signs into the marks of a note", () => {
+    expect(toNoteText("## Plan\n* one\n1) two\n__three__")).toBe("## Plan\n- one\n1. two\n**three**");
   });
 
   it("leaves code alone", () => {
@@ -96,6 +116,13 @@ it("lists only the models that can answer", () => {
   const data = [{ id: "a" }, { id: "b", name: "B", capabilities: { completion_chat: true } }, { id: "old", archived: true }, { id: "nomic-embed-text" }, { id: "c", capabilities: { completion_chat: false } }];
   expect(parseModels(JSON.stringify({ data }))).toEqual([{ id: "a", name: "a" }, { id: "b", name: "B" }]);
   expect(parseModels('{"data":null}')).toEqual([]);
+});
+
+it("takes a pasted text as a file from a length or a number of lines", () => {
+  expect(isLongPaste("a".repeat(1000))).toBe(false);
+  expect(isLongPaste("a".repeat(1001))).toBe(true);
+  expect(isLongPaste("a\n".repeat(12))).toBe(false);
+  expect(isLongPaste("a\n".repeat(13))).toBe(true);
 });
 
 it("knows which files a model can take", () => {
@@ -133,25 +160,47 @@ describe("asking", () => {
 
   it("puts the pieces together", async () => {
     host.ask.mockImplementation(async (...given: unknown[]) => {
-      const onLine = given[4] as (line: string) => void;
+      const onLine = given[5] as (line: string) => void;
       onLine(said("Hel"));
       onLine(said("lo"));
       onLine("[DONE]");
     });
     const seen: string[] = [];
-    await expect(ask([], (text) => seen.push(text)).answer).resolves.toBe("Hello");
-    expect(seen).toEqual(["Hel", "Hello", "Hello"]);
+    await expect(ask([], (text) => seen.push(text)).answer).resolves.toEqual({ text: "Hello", calls: [] });
+    expect(seen).toEqual(["Hel", "Hello"]);
   });
 
   it("keeps what came before it was stopped, and stops the host", async () => {
     host.ask.mockImplementation((...given: unknown[]) => {
-      (given[4] as (line: string) => void)(said("Hel"));
+      (given[5] as (line: string) => void)(said("Hel"));
       return new Promise(() => undefined);
     });
     const asked = ask([], () => undefined);
     asked.stop();
-    await expect(asked.answer).resolves.toBe("Hel");
+    await expect(asked.answer).resolves.toEqual({ text: "Hel", calls: [] });
     expect(host.stop).toHaveBeenCalled();
+  });
+
+  it("gives what the model wants done", async () => {
+    host.ask.mockImplementation(async (...given: unknown[]) => {
+      const onLine = given[5] as (line: string) => void;
+      onLine('{"choices":[{"delta":{"content":null,"tool_calls":[{"index":0,"id":"a","type":"function","function":{"name":"read_note","arguments":""}}]}}]}');
+      onLine('{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\\"id\\":"}}]}}]}');
+      onLine('{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\"n1\\"}"}}]}}]}');
+    });
+    await expect(ask([], () => undefined, [READ]).answer).resolves.toEqual({ text: "", calls: [{ id: "a", type: "function", function: { name: "read_note", arguments: '{"id":"n1"}' } }] });
+    expect(host.ask.mock.lastCall![4]).toEqual([READ]);
+  });
+
+  it("asks an own model that cannot use tools without them, and remembers it", async () => {
+    changeAssistant({ service: "local", localModel: "small" });
+    host.ask.mockReset();
+    host.ask.mockRejectedValueOnce('assistant status 400: "small" does not support tools');
+    host.ask.mockImplementation(async (...given: unknown[]) => (given[5] as (line: string) => void)(said("Hi")));
+    expect(canWork()).toBe(true);
+    await expect(ask([], () => undefined, [READ]).answer).resolves.toMatchObject({ text: "Hi" });
+    expect(host.ask.mock.calls.map((given) => given[4])).toEqual([[READ], []]);
+    expect(canWork()).toBe(false);
   });
 
   it("fails without an answer", async () => {

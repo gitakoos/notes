@@ -1,26 +1,32 @@
 import { busy, findFolder, message, store } from "./app-store";
 import { readDate } from "./format";
-import { attachFile, closeOpened, exportHost, importNotes, listAttachments, OfflineError, pickFolder, readPicked, SignedOutError, type FolderFile, type ImportedNote, type PickedFolder } from "./pass/api";
+import { attachFiles, closeOpened, exportHost, importNotes, listAttachments, OfflineError, pickFolder, readPicked, SignedOutError, type FileOutcome, type FolderFile, type ImportedNote, type PickedFolder } from "./pass/api";
 import { countSecrets, fileName, fileText, FILES_FOLDER, layOut } from "./pass/export";
 import { choose, type Choice, type Chosen, type Surveyed } from "./pass/choice";
 import { decodeText, freeName } from "./pass/files";
 import { batches, folderOf, Places, prepare, sameness, sorted, split, withUpper, type Prepared } from "./pass/import";
 import { MAX_ITEM_BYTES, MAX_TEXT, weightOf } from "./pass/lengths";
 import { NoteIndex } from "./pass/links";
-import type { Attachment } from "./pass/model";
+import type { Attachment, Note } from "./pass/model";
 import { folderPath } from "./pass/tree";
 import { shownFiles, waitingFiles } from "./pass/waiting";
 import { addFolder, dropFolder, dropVault, placeReady } from "./places";
 import { isReading, readVault } from "./reading";
+import { isResting } from "./refusals";
 import { sendFile } from "./sending";
 import { TEXT } from "./text";
 
 /** What one call takes: less than the CLI allows, so that a lost answer is not much. */
 const MAX_BATCH = 50;
 const MAX_BATCH_CHARS = 1_000_000;
-/** After "too many requests" the next try waits this long, so many times. */
-const REST_MS = 60_000;
-const MAX_RESTS = 10;
+/** So many files, and about so many bytes, go to Proton with one call: each call costs a few requests of its own. */
+const MAX_FILES = 10;
+const MAX_FILE_BYTES = 20_000_000;
+const MINUTE_MS = 60_000;
+/** After "too many requests" the next try waits so many minutes, longer each time in a row; then it gives up. */
+const RESTS = [5, 10, 15, 30, 30, 30];
+/** Once Proton complained, there is a pause between the calls, longer after each complaint. */
+const CALM_MS = 3_000;
 
 /** How much of something is done. */
 export interface Count {
@@ -45,8 +51,8 @@ export interface Transfer {
   /** Tells how far it is; it is asked before each step whether to stop. */
   step(progress: Progress): void;
   isStopped(): boolean;
-  /** Tells that it waits, because Proton got too many requests, or that it goes on. */
-  rests(isResting: boolean): void;
+  /** Tells until when it waits, by the computer's clock, because Proton got too many requests; null when it goes on. */
+  rests(until: number | null): void;
 }
 
 export interface ImportSource {
@@ -83,20 +89,49 @@ export const forgetSource = ({ folder }: ImportSource): void => void Promise.all
 /** What no other try of the same call can change, and the next note would only meet again. */
 const isFinal = (error: unknown): boolean => error instanceof OfflineError || error instanceof SignedOutError || [TEXT.planFull, TEXT.noPermission, TEXT.tooMany, TEXT.noCli].includes(message(error));
 
+/** Why Proton takes no file at all. */
+const NO_FILES: readonly string[] = [TEXT.noAttachments, TEXT.noPermission, TEXT.notInPlan];
+
 const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Does it, and once more after a rest when Proton got too many requests. */
-async function patiently<T>(work: () => Promise<T>, transfer: Transfer): Promise<T> {
-  for (let rests = 0; ; rests++) {
-    try {
-      return await work();
-    } catch (error) {
-      if (message(error) !== TEXT.tooMany || rests >= MAX_RESTS) throw error;
-      transfer.rests(true);
-      for (let waited = 0; waited < REST_MS && !transfer.isStopped(); waited += 1000) await pause(1000);
-      transfer.rests(false);
-      if (transfer.isStopped()) throw error;
+const isTooMany = (error: unknown): boolean => message(error) === TEXT.tooMany;
+
+/** How one transfer treats Proton: it rests when Proton got too many requests, and is slower after that. */
+class Patience {
+  private complaints = 0;
+  private inRow = 0;
+
+  constructor(private readonly transfer: Transfer) {}
+
+  /** Does it, and once more after a rest when Proton got too many requests. */
+  async take<T>(work: () => Promise<T>): Promise<T> {
+    for (;;) {
+      await this.wait(this.complaints * CALM_MS);
+      try {
+        const result = await work();
+        this.inRow = 0;
+        return result;
+      } catch (error) {
+        if (!isTooMany(error)) throw error;
+        await this.rest(error);
+      }
     }
+  }
+
+  /** Waits until Proton may be asked again. */
+  async rest(error: unknown): Promise<void> {
+    const minutes = RESTS[this.inRow++];
+    this.complaints++;
+    if (minutes === undefined) throw error;
+    this.transfer.rests(Date.now() + minutes * MINUTE_MS);
+    await this.wait(minutes * MINUTE_MS);
+    this.transfer.rests(null);
+    if (this.transfer.isStopped()) throw error;
+  }
+
+  private async wait(ms: number): Promise<void> {
+    const end = Date.now() + ms; // (the clock, not the ticks: a computer that slept has waited too)
+    while (Date.now() < end && !this.transfer.isStopped()) await pause(Math.min(1000, end - Date.now()));
   }
 }
 
@@ -122,7 +157,7 @@ interface Target {
 const TOP: Target = { id: null, path: "" };
 
 /** The folders of the vault by their path, with the ones the notes need made. Proton allows only so many: what was in a refused one goes to the folder above it. */
-async function readyFolders(shareId: string, paths: readonly string[], transfer: Transfer, refuse: (path: string, error: unknown) => void, begin: (path: string, index: number) => void): Promise<Map<string, Target>> {
+async function readyFolders(shareId: string, paths: readonly string[], transfer: Transfer, patience: Patience, refuse: (path: string, error: unknown) => void, begin: (path: string, index: number) => void): Promise<Map<string, Target>> {
   const { folders } = store.current.contents[shareId] ?? { folders: [] };
   const known = new Map<string, Target>(folders.map((folder) => folderPath(folders, folder.id).map(({ name }) => name).join("/")).map((path, index) => [path, { id: folders[index]!.id, path }]));
   for (const [index, path] of paths.entries()) {
@@ -136,7 +171,7 @@ async function readyFolders(shareId: string, paths: readonly string[], transfer:
     if (parent.path !== above) continue;
     const local = here?.id ?? addFolder(shareId, parent.id, path.slice(cut + 1));
     try {
-      const { folderId } = await patiently(() => placeReady(shareId, local), transfer);
+      const { folderId } = await patience.take(() => placeReady(shareId, local));
       if (folderId) known.set(path, { id: folderId, path });
     } catch (error) {
       if (!here) dropFolder(local);
@@ -152,7 +187,7 @@ async function readyFolders(shareId: string, paths: readonly string[], transfer:
 /** Reads a vault as it is now. What is there already is only known from a reading that worked: without one, notes could be made twice. */
 async function reread(shareId: string): Promise<void> {
   if (isReading(shareId)) await readVault(shareId); // (it began before what is looked for)
-  if (!(await readVault(shareId))) throw new Error(store.current.offline ? TEXT.offline : TEXT.refreshFailed);
+  if (!(await readVault(shareId))) throw new Error(store.current.offline ? TEXT.offline : isResting() ? TEXT.tooMany : TEXT.refreshFailed);
 }
 
 /** A note on its way, with the file it comes from. */
@@ -161,6 +196,23 @@ interface Sent {
   created: number | null;
   modified: number | null;
   prepared: Prepared<FolderFile>;
+}
+
+/** A file on its way to a note that is in Proton. */
+interface FileSent {
+  owner: Sent;
+  itemId: string;
+  file: FolderFile;
+  name: string;
+  /** Goes alone: a call with others broke off without telling what became of it. */
+  isAlone?: boolean;
+}
+
+/** The first files that go with one call. */
+function firstRun(queue: readonly FileSent[]): FileSent[] {
+  let bytes = 0;
+  const end = queue.findIndex((sent, at) => at > 0 && (at === MAX_FILES || sent.isAlone || queue[0]!.isAlone || (bytes += queue[at - 1]!.file.size) + sent.file.size > MAX_FILE_BYTES));
+  return queue.slice(0, end < 0 ? undefined : end);
 }
 
 /** Reads the chosen notes, cuts the long ones, and puts the files no note has into notes of their own. */
@@ -214,44 +266,101 @@ export async function importInto(source: ImportSource, choice: Choice, vault: st
   const tell = (now: string): void => transfer.step({ now, counts: Object.values(counts).filter(({ total }) => total) });
   tell(TEXT.importChecks);
 
-  const { shareId } = await placeReady(vault, null);
+  const patience = new Patience(transfer);
+  const { shareId } = await patience.take(() => placeReady(vault, null));
   result.shareId = shareId;
-  await reread(shareId);
-  /** The ids of the notes in the vault, by what they are. */
-  const present = (): Map<string, string | null> => {
+  await patience.take(() => reread(shareId));
+  /** The notes in the vault, by what they are. */
+  const present = (): Map<string, Note> => {
     const { notes, folders } = store.current.contents[shareId]!;
-    return new Map(notes.filter(({ kind }) => !kind).map((note) => [sameness(folderPath(folders, note.folderId).map(({ name }) => name).join("/"), note.title, note.text), note.itemId]));
+    return new Map(notes.filter(({ kind }) => !kind).map((note) => [sameness(folderPath(folders, note.folderId).map(({ name }) => name).join("/"), note.title, note.text), note]));
   };
   const there = present();
-  const folders = await readyFolders(shareId, paths, transfer, fail, (path, index) => {
+  const folders = await readyFolders(shareId, paths, transfer, patience, fail, (path, index) => {
     counts.folders.done = index;
     tell(path);
   });
   const targetOf = ({ folder }: Prepared<FolderFile>): Target => folders.get(folder) ?? TOP;
   const keyOf = (prepared: Prepared<FolderFile>): string => sameness(targetOf(prepared).path, prepared.title || TEXT.untitled, prepared.text);
 
-  /** The files of a note come after it, one by one. False when it was stopped before the last. */
-  const enclose = async ({ files }: Prepared<FolderFile>, itemId: string, has: readonly string[] = []): Promise<boolean> => {
-    for (const { file, name } of files) {
-      if (!has.includes(name)) {
-        if (transfer.isStopped()) return false;
-        tell(name);
-        try {
-          await patiently(() => sendFile(shareId, itemId, () => attachFile(shareId, itemId, file.id, name)), transfer);
-          result.files++;
-        } catch (error) {
-          if (error instanceof OfflineError || error instanceof SignedOutError) throw error;
-          fail(file.place, error);
-        }
-      }
-      counts.files.done++;
-    }
-    return true;
+  /** The notes that are in Proton, or never will be. */
+  const settled = new Set<Sent>();
+  /** The files that wait: all notes are there before the first file goes. */
+  let queue: FileSent[] = [];
+  const enqueue = (owner: Sent, itemId: string, has: readonly string[] = []): void => {
+    const lacking = owner.prepared.files.filter(({ name }) => !has.includes(name));
+    counts.files.done += owner.prepared.files.length - lacking.length;
+    queue.push(...lacking.map(({ file, name }) => ({ owner, itemId, file, name })));
+  };
+  const settle = (one: Sent, id: string): void => {
+    result.notes++;
+    counts.notes.done++;
+    settled.add(one);
+    enqueue(one, id);
   };
 
-  const settle = async ({ prepared }: Sent, id: string): Promise<void> => {
-    result.notes++;
-    if (await enclose(prepared, id)) counts.notes.done++;
+  const leave = (sent: FileSent): void => {
+    queue = queue.filter((one) => one !== sent);
+    counts.files.done++;
+  };
+  /** One of the files failed for good. When Proton cannot be reached at all, it is not the file: everything ends. */
+  const drop = async (sent: FileSent, error: unknown): Promise<void> => {
+    try {
+      await sendFile(shareId, sent.itemId, () => Promise.reject(error));
+    } catch (reason) {
+      if (reason instanceof OfflineError || reason instanceof SignedOutError) throw reason;
+      fail(sent.file.place, reason);
+      leave(sent);
+    }
+  };
+  /** A call broke off without an answer: what is there already is not sent again, and the rest goes one by one. */
+  const sortOut = async (run: readonly FileSent[], error: unknown): Promise<void> => {
+    for (const itemId of new Set(run.map((sent) => sent.itemId))) {
+      const has = (await patience.take(() => listAttachments(shareId, itemId))).map(({ name }) => name);
+      for (const sent of run.filter((one) => one.itemId === itemId)) {
+        if (has.includes(sent.name)) {
+          result.files++;
+          leave(sent);
+        } else if (run.length === 1) await drop(sent, error);
+        else sent.isAlone = true;
+      }
+    }
+  };
+  const sendFiles = async (): Promise<void> => {
+    while (queue.length && !transfer.isStopped()) {
+      const run = firstRun(queue);
+      tell(run[0]!.file.place);
+      let outcomes: FileOutcome[];
+      try {
+        outcomes = await patience.take(async () => {
+          const [first, ...others] = await attachFiles(shareId, run.map(({ itemId, file, name }) => ({ itemId, fileId: file.id, name })));
+          if (first instanceof Error && isTooMany(first)) throw first;
+          return [first!, ...others];
+        });
+      } catch (error) {
+        if (transfer.isStopped()) return;
+        if (NO_FILES.includes(message(error))) {
+          for (const sent of queue) fail(sent.file.place, error);
+          counts.files.done = counts.files.total;
+          queue = [];
+          return;
+        }
+        if (error instanceof SignedOutError || (isFinal(error) && !(error instanceof OfflineError))) throw error;
+        await sortOut(run, error);
+        continue;
+      }
+      for (const [at, outcome] of outcomes.entries()) {
+        const sent = run[at]!;
+        if (outcome === true) {
+          result.files++;
+          leave(sent);
+        } else if (outcome && isTooMany(outcome)) {
+          await patience.rest(outcome).catch((error) => transfer.isStopped() || Promise.reject(error));
+          break; // (all that failed with it stay in the queue)
+        } else if (outcome) await drop(sent, outcome);
+      }
+    }
+    tell("");
   };
 
   const send = async (part: readonly Sent[]): Promise<void> => {
@@ -260,23 +369,24 @@ export async function importInto(source: ImportSource, choice: Choice, vault: st
     const notes = part.map(({ created, modified, prepared }): ImportedNote => ({ title: prepared.title || TEXT.untitled, note: prepared.text, folderId: targetOf(prepared).id, created, modified }));
     let ids: string[];
     try {
-      ids = await patiently(() => importNotes(shareId, notes), transfer);
+      ids = await patience.take(() => importNotes(shareId, notes));
     } catch (error) {
       if (transfer.isStopped()) return;
       if (isFinal(error)) throw error;
       if (part.length === 1) {
         fail(part[0]!.name, error);
+        settled.add(part[0]!);
         counts.notes.done++;
         counts.files.done += part[0]!.prepared.files.length;
         return;
       }
       // (some of them can be there in spite of the error, and would be made twice)
-      await reread(shareId);
+      await patience.take(() => reread(shareId));
       const made = present();
       const left: Sent[] = [];
       for (const one of part) {
-        const id = made.get(keyOf(one.prepared));
-        if (id) await settle(one, id);
+        const id = made.get(keyOf(one.prepared))?.itemId;
+        if (id) settle(one, id);
         else left.push(one);
       }
       const half = Math.ceil(left.length / 2);
@@ -284,7 +394,7 @@ export async function importInto(source: ImportSource, choice: Choice, vault: st
       if (left.length > half) await send(left.slice(half));
       return;
     }
-    for (const [index, id] of ids.entries()) await settle(part[index]!, id);
+    for (const [index, id] of ids.entries()) settle(part[index]!, id);
   };
 
   try {
@@ -296,15 +406,18 @@ export async function importInto(source: ImportSource, choice: Choice, vault: st
         waiting.push(one);
         continue;
       }
-      const itemId = there.get(same);
-      const { files } = one.prepared;
-      const isWhole = !files.length || !itemId || (await enclose(one.prepared, itemId, (await listAttachments(shareId, itemId)).map(({ name }) => name)));
+      const { itemId, hasFiles } = there.get(same)!;
       result.same++;
-      if (isWhole) counts.notes.done++;
+      counts.notes.done++;
+      settled.add(one);
+      if (itemId && one.prepared.files.length) enqueue(one, itemId, hasFiles ? (await patience.take(() => listAttachments(shareId, itemId))).map(({ name }) => name) : []);
+      else counts.files.done += one.prepared.files.length;
     }
     for (const part of batches(waiting, ({ prepared }) => prepared.text.length, MAX_BATCH, MAX_BATCH_CHARS)) await send(part);
+    await sendFiles();
   } finally {
-    result.rest = all.length - counts.notes.done;
+    const waiting = new Set(queue.map(({ owner }) => owner));
+    result.rest = all.filter((one) => !settled.has(one) || waiting.has(one)).length;
     const taken = new Set([...chosen.linked, ...[...chosen.unlinked.values()].flat()]);
     const inNotes = new Set(source.notes.flatMap(({ files }) => files));
     result.left = source.others.filter((file) => !taken.has(file) && !inNotes.has(file)).length;
@@ -342,12 +455,13 @@ export async function exportVault(shareId: string, name: string, transfer: Trans
   const index = new NoteIndex(content.notes, content.folders);
   const taken = new Set<string>();
   const result: Exported = { notes: 0, files: 0, secrets: countSecrets(laidOut.map(({ note }) => note)), rest: 0, problem: "", failures: [] };
+  const patience = new Patience(transfer);
   /** The files of a note must not hold back its text: what goes wrong with them is only listed. */
   const attempt = async <T>(name: string, work: () => Promise<T>): Promise<T | null> => {
     try {
-      return await patiently(work, transfer);
+      return await patience.take(work);
     } catch (error) {
-      if (error instanceof OfflineError || error instanceof SignedOutError) throw error;
+      if (error instanceof OfflineError || error instanceof SignedOutError || isTooMany(error)) throw error;
       result.failures.push({ name: name || TEXT.untitled, why: message(error) });
       return null;
     }
@@ -374,7 +488,8 @@ export async function exportVault(shareId: string, name: string, transfer: Trans
       await exportHost.note(folder, place, fileText(note, index, names, stored), modified && Math.floor(modified.getTime() / 1000));
       result.notes++;
     } catch (error) {
-      if (error instanceof OfflineError || error instanceof SignedOutError) return { ...result, problem: message(error) };
+      if (transfer.isStopped()) return result;
+      if (error instanceof OfflineError || error instanceof SignedOutError || isTooMany(error)) return { ...result, problem: message(error) };
       result.failures.push({ name: note.title || TEXT.untitled, why: message(error) });
     }
   }

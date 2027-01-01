@@ -1,5 +1,6 @@
 import type { ChatMessage } from "../assistant/question";
-import type { FileDrag, ImportedNote, LockKind, PickedFolder, Storage } from "./api";
+import type { Tool } from "../assistant/tools";
+import type { FileDrag, FileReader, ImportedNote, LockKind, PickedFolder, Storage } from "./api";
 import { demoFile, keepDemoFile } from "./demo-files";
 import type { Account, Attachment, ExtraField, Folder, History, ItemKind, Note, PastVersion, Vault, VaultContent, VaultChange } from "./model";
 import type { Role, SecureLink, Shared } from "./sharing";
@@ -55,7 +56,6 @@ const notes: Record<string, Note[]> = {
       fields: [
         { name: "Wi-Fi password", kind: "hidden", value: "copper-lantern-42-meadow" },
         { name: "Router admin", kind: "totp", value: "otpauth://totp/Router?secret=JBSWY3DPEHPK3PXP" },
-        { name: "Support number", kind: "text", value: "Contract 0042-1187" },
       ],
       hasFiles: true,
     }),
@@ -70,7 +70,12 @@ const notes: Record<string, Note[]> = {
   ],
   "demo-recipes": [
     note("demo-recipes", "r1", null, "Lentil soup", "**For four**\n- 250 g red lentils\n- 2 carrots, 1 onion\n- 1 tsp cumin\n\n1. Soften the onion.\n2. Add everything and simmer 25 minutes.\n3. Finish with lemon.", "2026-12-07 19:00:00"),
-    note("demo-recipes", "r2", null, "Weekend bread", "Start the dough the evening before.", "2026-11-29 10:00:00"),
+    note("demo-recipes", "r2", null, "Weekend bread", "Start the dough the evening before.", "2026-11-29 10:00:00", {
+      fields: [
+        { name: "From the baker", kind: "text", value: "Use strong flour and cold water, about two parts of flour to one and a half of water. Fold the dough three times in the first hour, then leave it alone.\n\n- 500 g flour\n- 360 g water\n- 10 g salt\n\nBake it in a hot pot with the lid on for 25 minutes and without it for another 20." },
+        { name: "Mill", kind: "text", value: "open on Saturdays" },
+      ],
+    }),
   ],
   "demo-travel": [note("demo-travel", "t1", "f-lisbon", "Packing", "- passport\n- charger\n- rain jacket", "2026-12-16 17:25:00"), note("demo-travel", "t2", "f-lisbon", "Places", "Tram 28 early in the morning.", "2026-12-15 11:45:00")],
   "demo-work": [
@@ -131,8 +136,33 @@ const dropped: File[] = [];
 
 const demoAnswers = {
   here: "**Before moving in**\n- take photos of every room\n- read the meters\n- ask for a second set of keys",
+  done: "Done. Tell me if you want anything else in it.",
+  found: "Yes. The rent is [[{}|due on the 5th]] and the notice period is [[{}|60 days, in writing]]. It is in [[{}]], in the folder [[Home/Flat]].",
   panel: "Three things stand out:\n\n- **Rent** is due on the 5th.\n- **Notice** is 60 days, in writing.\n- The signed copy and the floor plan are attached.",
 };
+
+/** What the sample assistant does for a question: it makes a note, adds to the open one, or searches, when the words say so. */
+function demoCall(messages: readonly ChatMessage[], tools: readonly Tool[]): { name: string; arguments: string } | null {
+  const last = messages.at(-1);
+  if (last?.role !== "user") return null;
+  const asked = typeof last.content === "string" ? last.content : last.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+  const id = /<note id="(n\d+)/.exec(asked)?.[1];
+  const has = (name: string): boolean => tools.some((tool) => tool.function.name === name);
+  const call = (name: string, args: object): { name: string; arguments: string } => ({ name, arguments: JSON.stringify(args) });
+  if (/make a note|jegyzetet/i.test(asked) && has("create_note")) return call("create_note", { title: "Moving in", text: demoAnswers.here });
+  if (/\badd\b/i.test(asked) && id && has("add_to_note")) return call("add_to_note", { id, text: "- ask for a second set of keys" });
+  if (/\brewrite\b/i.test(asked) && id && has("rewrite_note")) return call("rewrite_note", { id, text: demoAnswers.here });
+  const words = /(?:find|search)\s+([\p{L}\p{N}]+)/iu.exec(asked)?.[1];
+  return words && has("search_notes") ? call("search_notes", { query: words }) : null;
+}
+
+/** What the sample assistant says at the end. */
+function demoAnswer(messages: readonly ChatMessage[]): string {
+  const last = messages.at(-1);
+  if (last?.role !== "tool") return String(messages[0]?.content).includes("⟦") ? demoAnswers.here : demoAnswers.panel;
+  const lease = /^(n\d+) \|.*\| Lease$/m.exec(last.content)?.[1];
+  return lease ? demoAnswers.found.replaceAll("{}", lease) : demoAnswers.done;
+}
 
 const stamp = (): string => new Date().toISOString().slice(0, 19).replace("T", " ");
 const find = (shareId: string, itemId: string): Note | undefined => notes[shareId]?.find((n) => n.id === itemId);
@@ -296,9 +326,14 @@ export const demo = {
   assistant: {
     hasKey: false,
     models: JSON.stringify({ data: [{ id: "lumo-lite", name: "Lumo Lite" }, { id: "lumo-max", name: "Lumo Max" }] }),
-    async ask(messages: readonly ChatMessage[], onLine: (line: string) => void): Promise<void> {
-      const answer = String(messages[0]?.content).includes("⟦") ? demoAnswers.here : demoAnswers.panel;
-      for (const word of answer.split(/(?<= )/)) {
+    async ask(messages: readonly ChatMessage[], tools: readonly Tool[], onLine: (line: string) => void): Promise<void> {
+      const call = demoCall(messages, tools);
+      if (call) {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        onLine(JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: nextId(), function: call }] } }] }));
+        return onLine("[DONE]");
+      }
+      for (const word of demoAnswer(messages).split(/(?<= )/)) {
         await new Promise((resolve) => setTimeout(resolve, 15));
         onLine(JSON.stringify({ choices: [{ delta: { content: word } }] }));
       }
@@ -335,7 +370,12 @@ export const demo = {
       "2026-12-26 09:15:42 sync saved deed=changed thing=note",
       "2026-12-26 09:15:42 sync all_saved",
     ].join("\n"),
-  read: demoFile,
+  async readFiles(itemId: string, ids: readonly string[], names: readonly string[], withList: boolean, reader: FileReader): Promise<void> {
+    const list = demo.files(itemId);
+    const coming = list.filter(({ id, name }) => ids.includes(id) || names.includes(name)).map(({ id }) => id);
+    if (withList) reader.listed?.(list, coming);
+    for (const id of coming) reader.read(id, demoFile(id));
+  },
   async attach(shareId: string, itemId: string, fileId: number, name: string): Promise<void> {
     const id = nextId();
     if (dropped[fileId]) keepDemoFile(id, new Uint8Array(await dropped[fileId].arrayBuffer()));

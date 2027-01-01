@@ -4,7 +4,7 @@ const files = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(async () => undefi
 vi.mock("../src/pass/api", () => ({ localStore: files }));
 
 const { changeLast, forgetLast, last, parseLast, readLast, rememberVault } = await import("../src/last");
-const NOTHING = { account: null, vault: null, recentVaults: [] };
+const NOTHING = { account: null, vault: null, recentVaults: [], tabs: [] };
 
 beforeEach(async () => {
   await forgetLast();
@@ -13,9 +13,9 @@ beforeEach(async () => {
 
 describe("where the app was left", () => {
   it("comes back at the next start", async () => {
-    files.read.mockResolvedValue({ whole: '{"account":"a","vault":"v","recentVaults":["v","w"]}', changes: null });
+    files.read.mockResolvedValue({ whole: '{"account":"a","vault":"v","recentVaults":["v","w"],"tabs":["n"]}', changes: null });
     await readLast();
-    expect(last()).toEqual({ account: "a", vault: "v", recentVaults: ["v", "w"] });
+    expect(last()).toEqual({ account: "a", vault: "v", recentVaults: ["v", "w"], tabs: ["n"] });
   });
 
   it("is empty when it cannot be read", async () => {
@@ -34,7 +34,7 @@ describe("where the app was left", () => {
     rememberVault("v");
     rememberVault("w");
     rememberVault("v");
-    await vi.waitFor(() => expect(files.write).toHaveBeenLastCalledWith("last", "whole", '{"account":"a","vault":"v","recentVaults":["v","w"]}'));
+    await vi.waitFor(() => expect(files.write).toHaveBeenLastCalledWith("last", "whole", '{"account":"a","vault":"v","recentVaults":["v","w"],"tabs":[]}'));
   });
 
   it("is deleted after what was still being written", async () => {

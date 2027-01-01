@@ -3,6 +3,7 @@ import { hideApp, setWidgetPlace, showKeyboard, takeErrand, type Errand } from "
 import type { Vault } from "./pass/model";
 import { placeName, placeState } from "./pass/widget";
 import { readVault } from "./reading";
+import { canWrite } from "./state";
 import { TEXT } from "./text";
 import { vaultTile } from "./ui/dom";
 import type { MenuItem } from "./ui/popover";
@@ -57,14 +58,14 @@ export class Errands {
     const { vaults, contents } = store.current;
     if (shareId && placeState(errand, vaults, contents) === "unread") await this.read(shareId);
     if (this.current !== errand) return;
-    if (!shareId || placeState(errand, vaults, store.current.contents) !== "ready") return this.askVault(errand);
+    if (!shareId || placeState(errand, vaults, store.current.contents) !== "ready" || !canWrite(store.current, shareId)) return this.askVault(errand);
     this.window.writeDaily(shareId, folderId);
     await showKeyboard();
     await this.keep(errand.widget, shareId, folderId);
   }
 
   private askVault(errand: Errand): void {
-    const vaults = store.current.vaults.filter((vault) => !vault.local);
+    const vaults = store.current.vaults.filter((vault) => !vault.local && vault.access !== "view");
     if (!vaults.length) return notify("error", TEXT.noVaults);
     this.window.ask(
       TEXT.widgetVault,

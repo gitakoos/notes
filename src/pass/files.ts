@@ -63,7 +63,7 @@ export function decodeText(bytes: Uint8Array): string {
 export const isPicture = (name: string): boolean => shownAs(name)?.kind === "image";
 
 /** The last part of a path in a link. */
-const lastPart = (path: string): string => path.split(/[\\/]/).at(-1)!;
+export const lastPart = (path: string): string => path.split(/[\\/]/).at(-1)!;
 
 /** The file of a note that a mark in its text means, with or without the folders another app wrote before its name. */
 export function fileIn<T extends { name: string }>(files: readonly T[], target: string): T | undefined {

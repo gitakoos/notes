@@ -4,8 +4,9 @@ import { version } from "../../package.json";
 import { rest, TOO_MANY } from "../refusals";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
+import type { Tool } from "../assistant/tools";
 import { demo } from "./demo";
-import { newFixedFields, parseAccount, parseAttachments, parseCreatedId, parseHistory, parseImported, parseNote, parseReading, parseVaults, unopenedIn, type Account, type Attachment, type ExtraField, type History, type ItemKind, type Note, type Vault, type VaultChange, type VaultReading } from "./model";
+import { newFixedFields, parseAccount, parseAttachments, parseCreatedId, parseHistory, parseImported, parseNote, parseOutcomes, parseReading, parseVaults, unopenedIn, type Account, type Attachment, type ExtraField, type History, type ItemKind, type Note, type Vault, type VaultChange, type VaultReading } from "./model";
 import { parseLink, parseShared, type Person, type Role, type SecureLink, type Shared } from "./sharing";
 
 interface CliResult {
@@ -16,6 +17,13 @@ interface CliResult {
 
 /** Proton cannot be reached: nothing is wrong with what was asked, it can go again later. */
 export class OfflineError extends Error {}
+
+/** Proton refused what was asked; `said` is its reason, in its own words. */
+export class RefusedError extends Error {
+  constructor(line: string, cause: string, readonly said: string) {
+    super(line, { cause });
+  }
+}
 
 /** Nobody is signed in to the CLI. */
 export class SignedOutError extends Error {}
@@ -29,6 +37,8 @@ const ANSI = /\u001b\[[0-9;]*m/g;
 /** A line of the CLI's log, which stands among its complaints. */
 const LOG_LINE = /^(?:\S*\d:\d\S*\s+)?(?:ERROR|WARN|INFO|DEBUG|TRACE)\s/;
 
+const SAID = /^.*\bWARN\b.*?Proton says: (.+)$/gm;
+
 const linesOf = (words: string): string[] =>
   words
     .split(/\r?\n/)
@@ -37,11 +47,14 @@ const linesOf = (words: string): string[] =>
 
 /** The CLI's complaint as an error with one line for the screen (it prints no note texts there); its `cause` has all of it. */
 export function failure(stderr: string): Error {
-  const lines = linesOf(stderr.replace(ANSI, ""));
+  const plain = stderr.replace(ANSI, "");
+  const lines = linesOf(plain);
   const words = lines.join("\n");
   const line = lines.find((l) => l.startsWith("Error:"))?.slice("Error:".length).trim() ?? lines[0] ?? "pass-cli failed";
   if (SIGNED_OUT.test(words)) return new SignedOutError(line);
-  return OFFLINE.test(words.replace(FILE_PATH, "")) ? new OfflineError(line) : new Error(line, { cause: words });
+  if (OFFLINE.test(words.replace(FILE_PATH, ""))) return new OfflineError(line);
+  const said = [...plain.matchAll(SAID)].at(-1)?.[1]?.trim();
+  return said ? new RefusedError(line, words, said) : new Error(line, { cause: words });
 }
 
 /** The complaint as an error. After "too many requests" nothing goes to Proton by itself for a while, whatever it was asked for. */
@@ -215,6 +228,9 @@ export async function detachFile(shareId: string, itemId: string, attachmentId: 
 /** One note as Proton has it now; null when it is in the trash. */
 export const readNote = async (shareId: string, itemId: string): Promise<Note | null> => (inApp() ? parseNote(await run("pass_item", { shareId, itemId })) : demo.item(shareId, itemId));
 
+/** A note that may be in the trash. */
+export const readTrashed = async (shareId: string, itemId: string): Promise<Note | null> => (inApp() ? parseNote(await run("pass_item", { shareId, itemId }), true) : null);
+
 export async function listAttachments(shareId: string, itemId: string): Promise<Attachment[]> {
   return inApp() ? parseAttachments(await run("pass_item", { shareId, itemId })) : demo.files(itemId);
 }
@@ -242,10 +258,23 @@ export interface PickedFile {
 /** Lets the user choose a file; null when nothing was chosen. */
 export const pickFile = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("pass_pick_file") : demo.picked);
 
-/** Attaches a chosen file under a name of its own. */
-export async function attachFile(shareId: string, itemId: string, fileId: number, name: string): Promise<void> {
-  if (inApp()) await run("pass_attach", { shareId, itemId, fileId, name });
-  else await demo.attach(shareId, itemId, fileId, name);
+/** A chosen file, the note it goes to, and its name there. */
+export interface FileToSend {
+  itemId: string;
+  fileId: number;
+  name: string;
+}
+
+/** How a file went: attached, why not, or null when something before it failed. */
+export type FileOutcome = true | Error | null;
+
+/** Attaches chosen files to notes of a vault with one call, which ends at the first failure. */
+export async function attachFiles(shareId: string, files: readonly FileToSend[]): Promise<FileOutcome[]> {
+  if (!inApp()) {
+    for (const { itemId, fileId, name } of files) await demo.attach(shareId, itemId, fileId, name);
+    return files.map(() => true);
+  }
+  return parseOutcomes(await run("pass_attach_files", { shareId, files }), files.length).map((outcome) => (typeof outcome === "string" ? refusal(outcome) : outcome));
 }
 
 /** A file in a folder the user chose. */
@@ -331,14 +360,40 @@ const readBytes = (command: string, args: Record<string, unknown>): Promise<Uint
     invoke(command, { ...args, bytes }).catch(reject);
   });
 
-/** The bytes of an attached file, only in memory. */
-export async function readFile(shareId: string, itemId: string, attachmentId: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (!inApp()) return demo.read(attachmentId);
-  return readBytes("pass_read_file", { shareId, itemId, attachmentId }).catch(orFailure);
+/** The files of a note the window wants: by their ids, or by the names its text has. */
+export interface WantedFiles {
+  ids: readonly string[];
+  names?: readonly string[];
+}
+
+/** What comes of them, each as soon as it is there. */
+export interface FileReader {
+  /** The list of all files of the note, and the ids of the ones that follow. It comes when a name was asked for, or no id. */
+  listed?(files: Attachment[], coming: string[]): void;
+  /** The bytes of a file, or why it could not be read. */
+  read(id: string, bytes: Uint8Array<ArrayBuffer> | Error): void;
+}
+
+/** Reads files of a note with one call; one that was read before comes from its encrypted copy on this device. */
+export async function readFiles(account: string, shareId: string, itemId: string, { ids, names = [] }: WantedFiles, reader: FileReader): Promise<void> {
+  const withList = names.length > 0 || !ids.length;
+  if (!inApp()) return demo.readFiles(itemId, ids, names, withList, reader);
+  const files = new Channel<ArrayBuffer | { id?: string; error?: string; attachments?: unknown; coming?: string[] }>();
+  await new Promise<void>((resolve, reject) => {
+    let id = "";
+    files.onmessage = (told) => {
+      if (told instanceof ArrayBuffer) return reader.read(id, new Uint8Array(told));
+      if (told.attachments) return void (withList && reader.listed?.(parseAttachments(JSON.stringify(told)), told.coming ?? []));
+      if (told.id === undefined) return resolve();
+      id = told.id;
+      if (told.error !== undefined) reader.read(id, refusal(told.error));
+    };
+    invoke("pass_read_files", { account: accountKey(account), shareId, itemId, ids, names, withList, files }).catch(reject);
+  }).catch(orFailure);
 }
 
 /** Asks where to save an attached file and saves it there; false when no place was chosen. */
-export const saveFile = async (shareId: string, itemId: string, { id, name }: Attachment): Promise<boolean> => inApp() && invoke<boolean>("pass_save_file", { shareId, itemId, attachmentId: id, name }).catch(orFailure);
+export const saveFile = async (account: string, shareId: string, itemId: string, { id, name }: Attachment): Promise<boolean> => inApp() && invoke<boolean>("pass_save_file", { account: accountKey(account), shareId, itemId, attachmentId: id, name }).catch(orFailure);
 
 /** The text on the clipboard. In the app the host reads it, because the page would have to ask for a permission. */
 export const readClipboard = async (): Promise<string> => (inApp() ? invoke<string>("clipboard_read") : navigator.clipboard.readText());
@@ -421,11 +476,11 @@ export const assistantHost = {
   hasKey: async (): Promise<boolean> => (inApp() ? invoke<boolean>("assistant_has_key") : demo.assistant.hasKey),
   setKey: async (key: string): Promise<void> => (inApp() ? invoke("assistant_set_key", { key }) : void (demo.assistant.hasKey = key !== "")),
   models: async (service: Asked, url: string): Promise<string> => (inApp() ? invoke<string>("assistant_models", { service, url }) : demo.assistant.models),
-  ask(id: number, service: Asked, { lumoModel, localUrl, localModel }: AssistantSettings, messages: readonly ChatMessage[], onLine: (line: string) => void): Promise<void> {
-    if (!inApp()) return demo.assistant.ask(messages, onLine);
+  ask(id: number, service: Asked, { lumoModel, localUrl, localModel }: AssistantSettings, messages: readonly ChatMessage[], tools: readonly Tool[], onLine: (line: string) => void): Promise<void> {
+    if (!inApp()) return demo.assistant.ask(messages, tools, onLine);
     const channel = new Channel<string>();
     channel.onmessage = onLine;
-    return invoke("assistant_ask", { id, service, url: localUrl, model: service === "lumo" ? lumoModel : localModel, messages, onLine: channel });
+    return invoke("assistant_ask", { id, service, url: localUrl, model: service === "lumo" ? lumoModel : localModel, messages, tools, onLine: channel });
   },
   stop: async (id: number): Promise<void> => (inApp() ? invoke("assistant_stop", { id }) : undefined),
 };
@@ -442,8 +497,17 @@ export const waitingStore = {
     else await demo.attach(shareId, itemId, demo.waiting.picked(id), name);
   },
   drop: async (account: string, id: string): Promise<void> => (inApp() ? invoke("waiting_drop", { account: accountKey(account), id }) : undefined),
+  /** Proton has the file under this id: its copy stays as one of a file that was read. */
+  settle: async (account: string, id: string, attachmentId: string): Promise<void> => (inApp() ? invoke("waiting_settle", { account: accountKey(account), id, attachmentId }) : undefined),
   /** Deletes all but these. */
   keepOnly: async (account: string, ids: readonly string[]): Promise<void> => (inApp() ? invoke("waiting_keep_only", { account: accountKey(account), ids }) : undefined),
+};
+
+/** The encrypted copies of the files that were read from Proton. */
+export const seenStore = {
+  drop: async (account: string, id: string): Promise<void> => (inApp() ? invoke("seen_drop", { account: accountKey(account), id }) : undefined),
+  /** Deletes all but these. */
+  keepOnly: async (account: string, ids: readonly string[]): Promise<void> => (inApp() ? invoke("seen_keep_only", { account: accountKey(account), ids }) : undefined),
 };
 
 /** The two files of the encrypted copy: everything, and what changed since that was written. */

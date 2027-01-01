@@ -69,7 +69,7 @@ function mergePlaces<T extends Vault | Folder>(fresh: readonly T[], current: T[]
   const mine = new Map(current.filter((place) => place.local || (place.savedAt ?? 0) >= readStartedAt || stays.has(idOf(place))).map((place) => [idOf(place), place]));
   const rest = fresh.filter((place) => !mine.has(idOf(place)) && !gone.has(idOf(place)));
   const known = new Map(current.map((place) => [idOf(place), place]));
-  const isSamePlace = (one: T, other: T | undefined): other is T => other !== undefined && !other.local && one.name === other.name && (one as Folder).parentId === (other as Folder).parentId && (one as Vault).icon === (other as Vault).icon && (one as Vault).color === (other as Vault).color;
+  const isSamePlace = (one: T, other: T | undefined): other is T => other !== undefined && !other.local && one.name === other.name && (one as Folder).parentId === (other as Folder).parentId && (one as Vault).icon === (other as Vault).icon && (one as Vault).color === (other as Vault).color && (one as Vault).access === (other as Vault).access;
   const merged = [...mine.values(), ...rest].map((place) => {
     const here = known.get(idOf(place));
     return isSamePlace(place, here) ? here : place;

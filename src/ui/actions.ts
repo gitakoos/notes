@@ -1,3 +1,4 @@
+import type { Hands } from "../assistant/worker";
 import type { PickedFile } from "../pass/api";
 import type { Person, Role, SecureLink, Shared } from "../pass/sharing";
 import type { Template } from "./kinds";
@@ -54,7 +55,15 @@ export interface Actions {
   retryPlace(id: string): void;
   /** Selects these notes in the sidebar, and only these. */
   select(ids: readonly string[]): void;
-  openNote(id: string): void;
+  /** Opens a note in the open tab, or in one of its own; one that has a tab already opens there. */
+  openNote(id: string, isOwnTab?: boolean): void;
+  /** Opens an empty tab, which the next note takes. */
+  newTab(): void;
+  /** Closes the tab of a note, or the empty one. */
+  closeTab(id: string | null): void;
+  closeOtherTabs(id: string): void;
+  /** Goes to the tab after or before the open one. */
+  stepTab(by: 1 | -1): void;
   /** One step up: from the note to its folder, from the folder to the one above, from the vault to the vaults. */
   back(): void;
   newNote(folderId?: string | null): void;
@@ -77,6 +86,8 @@ export interface Actions {
   trash(ids: readonly string[], lossy?: boolean): void;
   /** Adds a field without `from`, deletes one without `to`, or gives it another name or value. It shows at once. */
   changeField(id: string, from: ExtraField | null, to: ExtraField | null): void;
+  /** Takes over what is typed in a field, a new one without `from`; Proton gets it once the typing rests or the note is left. */
+  writeField(id: string, from: ExtraField | null, to: ExtraField): void;
   /** Asks for a file to attach; null when nothing was chosen. */
   pickFile(): Promise<PickedFile | null>;
   /** Attaches a chosen file under this name; done when it is kept on this device. */
@@ -112,6 +123,10 @@ export interface Actions {
   redraw(): void;
   /** Shows the settings over the window; `onClose` runs when they are left. */
   openSettings(onClose?: () => void): void;
+  /** Opens the page about what the assistant may do. */
+  openAssistantRights(): void;
+  /** Works in the notes for the assistant. */
+  hands: Hands;
   /** Shows what waits to be saved and what reached Proton. */
   openSync(): void;
   /** Loads the window again in another language, unless something unsaved could be lost by it. */

@@ -6,23 +6,28 @@ export interface Last {
   vault: string | null;
   /** The vaults opened last, the newest first. */
   recentVaults: readonly string[];
+  /** The notes in tabs. */
+  tabs: readonly string[];
 }
 
 const FILE = "last";
 const MAX_RECENT_VAULTS = 20;
-const NOTHING: Last = { account: null, vault: null, recentVaults: [] };
+const NOTHING: Last = { account: null, vault: null, recentVaults: [], tabs: [] };
 
 let current = NOTHING;
 let writing: Promise<unknown> = Promise.resolve();
 
 export const last = (): Last => current;
 
+const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((id) => typeof id === "string") : []);
+
 export function parseLast(json: string | null): Last {
-  const { account, vault, recentVaults } = (JSON.parse(json ?? "{}") as Partial<Record<keyof Last, unknown>> | null) ?? {};
+  const { account, vault, recentVaults, tabs } = (JSON.parse(json ?? "{}") as Partial<Record<keyof Last, unknown>> | null) ?? {};
   return {
     account: typeof account === "string" ? account : null,
     vault: typeof vault === "string" ? vault : null,
-    recentVaults: Array.isArray(recentVaults) ? recentVaults.filter((id) => typeof id === "string") : [],
+    recentVaults: strings(recentVaults),
+    tabs: strings(tabs),
   };
 }
 

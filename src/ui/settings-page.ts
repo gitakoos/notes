@@ -4,7 +4,7 @@ import { findParts, flowing, type Licences, type Part } from "../licences";
 import { assistantError, hasKey, isKeyTaken, listModels, setKey } from "../assistant/ask";
 import { ICONS } from "../icons";
 import { isPhone } from "../phone";
-import { applyTheme, changeAssistant, changeSettings, languageCodes, LANGUAGES, LOCAL_URL, settings, type Service, type Theme } from "../settings";
+import { applyLook, changeAssistant, changeSettings, languageCodes, LANGUAGES, LOCAL_URL, settings, type Service, type Theme } from "../settings";
 import type { ItemKind } from "../pass/model";
 import { showKinds } from "../reading";
 import type { AppState } from "../state";
@@ -13,6 +13,7 @@ import { version } from "../../package.json";
 import { aboutRows, accessRows } from "./about-page";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, takeWordsAsTyped } from "./dom";
+import { rightsRows } from "./ask-rights";
 import { lockSettings } from "./lock-settings";
 import { logRows } from "./log-page";
 import { play } from "./motion";
@@ -38,7 +39,8 @@ function itemSettings(): HTMLElement {
 }
 
 /** Who the assistant is: nobody, Lumo with a key, or a model of the user's own. */
-function assistantSettings(menu: ContextMenu): HTMLElement {
+function assistantSettings(menu: ContextMenu, openRights: () => void): HTMLElement {
+  const rightsRow = (): HTMLElement => wayRow(TEXT.assistantRights, "", openRights);
   const rows = el("div", "setting-group");
   const problem = el("p", "hint is-error");
   let models: Model[] = [];
@@ -123,8 +125,8 @@ function assistantSettings(menu: ContextMenu): HTMLElement {
     problem.textContent = words;
     problem.hidden = !words;
     if (service === "off") rows.replaceChildren();
-    else if (service === "local") rows.replaceChildren(urlRow(), modelRow(), problem, el("p", "hint", [TEXT.localHint]));
-    else rows.replaceChildren(keyRow(), ...(hasKey() ? [modelRow()] : []), problem, el("p", "hint", [TEXT.keyHint]));
+    else if (service === "local") rows.replaceChildren(urlRow(), modelRow(), rightsRow(), problem, el("p", "hint", [TEXT.localHint]));
+    else rows.replaceChildren(keyRow(), ...(hasKey() ? [modelRow(), rightsRow()] : []), problem, el("p", "hint", [TEXT.keyHint]));
   };
   const services: [Service, string][] = [
     ["off", TEXT.off],
@@ -183,6 +185,14 @@ export class SettingsPage {
     this.redraw();
   }
 
+  /** Opens the page about what the assistant may do by itself. */
+  openRights(): void {
+    if (this.isOpen) return;
+    this.onClose = () => undefined;
+    this.show(TEXT.assistantRights, rightsRows());
+    this.redraw();
+  }
+
   /** Follows the state on the page that shows it. */
   render(state: AppState): void {
     if (this.sync?.node.isConnected) this.sync.render(state);
@@ -193,7 +203,7 @@ export class SettingsPage {
     if (this.pages.length <= 1) return this.close();
     this.menu.hide();
     this.pages.pop()!.remove();
-    this.reveal("is-backward");
+    this.reveal();
   }
 
   close(): void {
@@ -218,15 +228,15 @@ export class SettingsPage {
     const page = el("div", "picker settings-page", [el("div", "picker-head", [head]), ...rows]);
     this.pages.push(page);
     this.node.append(page);
-    this.reveal("is-forward");
+    this.reveal();
   }
 
-  private reveal(way: "is-forward" | "is-backward"): void {
+  private reveal(): void {
     this.node.hidden = false;
     this.pages.forEach((page, at) => (page.hidden = at < this.pages.length - 1));
     const page = this.pages.at(-1)!;
     this.node.scrollTop = Number(page.dataset.scroll ?? 0);
-    play(page, way);
+    play(page);
   }
 
   /** Goes a page deeper, and keeps the place on this one for the way back. */
@@ -245,7 +255,7 @@ export class SettingsPage {
   }
 
   private settingRows(): HTMLElement[] {
-    const { theme, language, onlyWithNotes, notePreviews } = settings();
+    const { theme, language, textWidth, onlyWithNotes, notePreviews } = settings();
     const themes: [Theme, string][] = [
       ["system", TEXT.themeSystem],
       ["dark", TEXT.themeDark],
@@ -256,7 +266,11 @@ export class SettingsPage {
       group(TEXT.look, [
         choiceRow(TEXT.theme, themes, theme, (value) => {
           changeSettings({ theme: value });
-          applyTheme();
+          applyLook();
+        }),
+        !isPhone && choiceRow(TEXT.textWidth, [["narrow", TEXT.widthNarrow], ["medium", TEXT.widthMedium], ["full", TEXT.widthFull]], textWidth, (value) => {
+          changeSettings({ textWidth: value });
+          applyLook();
         }),
         el("div", "setting", [el("span", "", [TEXT.language]), menuTool(this.menu, TEXT.language, "", languages, LANGUAGES[language])]),
       ]),
@@ -265,7 +279,7 @@ export class SettingsPage {
         choiceRow(TEXT.previews, [["off", TEXT.off], ["on", TEXT.on]], notePreviews ? "on" : "off", (value) => changeSettings({ notePreviews: value === "on" })),
       ]),
       itemSettings(),
-      group(null, [assistantSettings(this.menu)]),
+      group(null, [assistantSettings(this.menu, () => this.enter(TEXT.assistantRights, rightsRows()))]),
       lockSettings(this.menu),
       group(TEXT.account, [
         wayRow(TEXT.sync, "", () => this.enter(TEXT.sync, this.syncRows())),

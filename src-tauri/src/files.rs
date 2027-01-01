@@ -1,7 +1,7 @@
 //! Files of the user on this computer: what was chosen or pasted, a safe name to offer when one is saved, and the saving.
 
 use std::fs;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -66,6 +66,18 @@ impl Given {
             }
             Given::Memory(bytes) => out.write_all(bytes).map_err(|e| e.to_string()),
         }
+    }
+
+    /// Hands over as many bytes as were said before. One that changed since ends the call: the next file must not begin in its place.
+    pub fn copy_exactly(&self, size: u64, out: &mut dyn Write) -> Result<(), String> {
+        let copied = match self {
+            Given::File(path) => {
+                let file = fs::File::open(path).map_err(|e| format!("Cannot open file: {e}"))?;
+                std::io::copy(&mut file.take(size), out)
+            }
+            Given::Memory(bytes) => std::io::copy(&mut bytes.as_slice().take(size), out),
+        };
+        if copied.map_err(|e| e.to_string())? == size { Ok(()) } else { Err("the file has changed".into()) }
     }
 
     /// Writes the encrypted copy that waits until Proton has the file.

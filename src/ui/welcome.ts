@@ -27,7 +27,7 @@ export class WelcomePage {
     this.shown = key;
     this.mark.classList.toggle("is-waiting", WAITING.has(stage));
     this.words.replaceChildren(...this.wordsOf(stage, state.error));
-    play(this.words, "is-arriving");
+    play(this.words);
   }
 
   private wordsOf(stage: Stage, error: string): HTMLElement[] {

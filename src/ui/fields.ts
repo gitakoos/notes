@@ -127,6 +127,7 @@ export function fieldCard({ field, change }: ShownField, note: Note, actions: Ac
   ];
   const isLong = isPlain && (words.length > SHORT_CHARS || words.includes("\n"));
   if (menu) openOnPress(node, menu, items);
+  if (lead && isPlain && !isPhone) node.querySelector(".field-main")?.addEventListener("click", () => getSelection()?.isCollapsed !== false && lead.run());
   if (menu) onTap(node, () => (isLong ? menu.showUnder(el("div", "sheet-head", [el("p", "field-text", [words])]), items()) : copy()));
   return node;
 }
@@ -162,7 +163,7 @@ export function fileCard(note: Note, file: Attachment, actions: Actions, menu: C
     content: button("file-name", file.name, open),
     tools: change ? [] : [iconButton(TEXT.saveAs, ICONS.download, save)],
     change,
-    lead: { label: TEXT.more, icon: ICONS.more, run: (from) => menu.toggleUnder(from, items()) },
+    lead: items().length ? { label: TEXT.more, icon: ICONS.more, run: (from) => menu.toggleUnder(from, items()) } : null,
   });
   openOnPress(node, menu, () => [...(change ? [] : [{ label: TEXT.saveAs, icon: ICONS.download, run: save }]), ...items()]);
   onTap(node, open);

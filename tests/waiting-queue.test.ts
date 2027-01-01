@@ -8,12 +8,13 @@ const api = vi.hoisted(() => ({
   detachFile: vi.fn(),
   listAttachments: vi.fn(),
   readContent: vi.fn(),
-  readFile: vi.fn(),
+  readFiles: vi.fn(),
   readItem: vi.fn(),
   readNote: vi.fn(),
   trashNote: vi.fn(),
   updateNote: vi.fn(),
-  waitingStore: { keep: vi.fn(), read: vi.fn(), attach: vi.fn(), drop: vi.fn(), keepOnly: vi.fn() },
+  waitingStore: { keep: vi.fn(), read: vi.fn(), attach: vi.fn(), drop: vi.fn(), settle: vi.fn(), keepOnly: vi.fn() },
+  seenStore: { drop: vi.fn(), keepOnly: vi.fn() },
   localStore: {},
   OfflineError: class OfflineError extends Error {},
   SignedOutError: class SignedOutError extends Error {},
@@ -24,7 +25,7 @@ const { store } = await import("../src/app-store");
 const { saveAll, trashNotes } = await import("../src/saving");
 const { countUnsaved, INITIAL_STATE } = await import("../src/state");
 const { TEXT } = await import("../src/text");
-const { attach, changeField, detach, readAttached, waitingQueue } = await import("../src/waiting");
+const { attach, changeField, detach, readOne, waitingQueue, writeField } = await import("../src/waiting");
 
 const PIN: ExtraField = { name: "Pin", kind: "hidden", value: "12" };
 const file = (id: string, name: string): Attachment => ({ id, name, mime: "", size: 1 });
@@ -39,6 +40,8 @@ beforeEach(() => {
   waitingQueue.forget("n");
   api.waitingStore.keep.mockResolvedValue(undefined);
   api.waitingStore.drop.mockResolvedValue(undefined);
+  api.waitingStore.settle.mockResolvedValue(undefined);
+  api.seenStore.drop.mockResolvedValue(undefined);
   api.readItem.mockResolvedValue({ note: note(), files: [] });
   show();
 });
@@ -136,7 +139,7 @@ describe("a deleted field", () => {
 });
 
 describe("an attached file", () => {
-  it("is there when its copy is kept, and the copy goes once Proton has it", async () => {
+  it("is there when its copy is kept, and the copy is that of the file once Proton has it", async () => {
     api.readItem.mockResolvedValue({ note: note({ hasFiles: true }), files: [file("f1", "a.png")] });
     await attach("n", 3, "a.png", 9);
     const { id } = here().waiting![0]!;
@@ -145,7 +148,7 @@ describe("an attached file", () => {
     expect(api.waitingStore.attach).toHaveBeenCalledWith("a", id, "v", "real", "a.png");
     expect(here()).toMatchObject({ hasFiles: true, waiting: undefined });
     expect(store.current.files.n).toEqual([file("f1", "a.png")]);
-    expect(api.waitingStore.drop).toHaveBeenCalledWith("a", id);
+    expect(api.waitingStore.settle).toHaveBeenCalledWith("a", id, "f1");
   });
 
   it("keeps a new note that is left before the copy is made", async () => {
@@ -176,9 +179,10 @@ describe("an attached file", () => {
     store.set({ offline: true });
     await attach("n", 3, "a.png", 9);
     const { id } = here().waiting![0]!;
-    await readAttached(here(), id);
+    api.waitingStore.read.mockResolvedValue(new Uint8Array([1]));
+    expect(await readOne(here(), id)).toEqual(new Uint8Array([1]));
     expect(api.waitingStore.read).toHaveBeenCalledWith("a", id);
-    expect(api.readFile).not.toHaveBeenCalled();
+    expect(api.readFiles).not.toHaveBeenCalled();
   });
 
   it("goes with its copy when it is deleted before it was sent", async () => {
@@ -355,5 +359,34 @@ describe("a new note whose answer was lost", () => {
     await saveAll();
     expect(api.createNote).toHaveBeenCalledTimes(1);
     expect(store.current.contents.v!.notes.map(({ itemId }) => itemId)).toEqual(["mine", "theirs"]);
+  });
+});
+
+describe("what is typed in a field", () => {
+  const story: ExtraField = { name: "Story", kind: "text", value: "Once" };
+  const longer = { ...story, value: "Once upon" };
+  const whole = { ...story, value: "Once upon a time" };
+
+  it("shows at once and goes to Proton as one change when the note is left", async () => {
+    show({ fields: [story] });
+    writeField("n", story, longer);
+    writeField("n", longer, whole);
+    await settled();
+    expect(here().waiting).toMatchObject([{ from: story, to: whole }]);
+    expect(api.changeField).not.toHaveBeenCalled();
+    await waitingQueue.flush("n");
+    expect(api.changeField.mock.calls).toEqual([["v", "real", story, whole]]);
+    expect(here()).toMatchObject({ fields: [whole], waiting: undefined });
+  });
+
+  it("waits for its own rest when more is typed while it is sent", async () => {
+    show({ fields: [story] });
+    writeField("n", story, longer);
+    api.changeField.mockImplementationOnce(async () => writeField("n", longer, whole));
+    await waitingQueue.flush("n");
+    expect(api.changeField).toHaveBeenCalledTimes(1);
+    expect(here()).toMatchObject({ fields: [longer], waiting: [{ from: longer, to: whole }] });
+    await waitingQueue.flush("n");
+    expect(here()).toMatchObject({ fields: [whole], waiting: undefined });
   });
 });

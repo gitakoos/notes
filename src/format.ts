@@ -36,16 +36,10 @@ export function counted(count: number, one: string, more: string, plural = plura
 /** A word that goes on in a sentence; nouns keep their capital in German. */
 export const inSentence = (words: string): string => (LOCALE === "de-DE" ? words : words.toLocaleLowerCase(LOCALE));
 
-/** A date from the CLI, "2026-12-08 09:30:00" or ISO; null when it cannot be read. */
+/** A date from the CLI, "2026-12-08 09:30:00" or ISO, in UTC when it does not say where; null when it cannot be read. */
 export function readDate(value: string): Date | null {
-  const date = new Date(value.includes("T") ? value : value.replace(" ", "T"));
+  const date = new Date(value.replace(/^(\d{4}-\d\d-\d\d)[ T]([\d:.]+)$/, "$1T$2Z"));
   return Number.isNaN(date.getTime()) ? null : date;
-}
-
-/** A date from the CLI as "2026. dec. 8."; empty when it cannot be read. */
-export function formatDate(value: string): string {
-  const date = readDate(value);
-  return date ? dateFormat.format(date) : "";
 }
 
 const utcDayFormat = new Intl.DateTimeFormat(LOCALE, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -89,6 +83,13 @@ export function formatAge(value: string, now = new Date()): string {
   if (date.getFullYear() !== now.getFullYear()) return String(date.getFullYear());
   const month = monthFormat.format(date);
   return month.charAt(0).toLocaleUpperCase(LOCALE) + month.slice(1);
+}
+
+/** The day of a timestamp in milliseconds: "Today", "Yesterday", or its date. */
+export function formatDayOf(ms: number, now = new Date()): string {
+  const date = new Date(ms);
+  const days = daysBetween(date, now);
+  return days <= 0 ? TEXT.sinceToday : days === 1 ? TEXT.yesterday : inYearOf(date, now);
 }
 
 /** The same as short as it can be: the time for today, no year in this year. */

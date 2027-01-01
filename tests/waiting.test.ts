@@ -111,6 +111,11 @@ describe("a note that becomes a new one", () => {
     expect(waiting?.[1]?.tried).toBeUndefined();
   });
 
+  it("takes a section that has only a title", () => {
+    const section: ExtraField = { name: "Later", kind: "text", value: "", isEmpty: true };
+    expect(asNew(note({ fields: [section] })).waiting).toMatchObject([{ kind: "field", from: null, to: section }]);
+  });
+
   it("keeps the empty fields of an item, and names the ones of a section after it", () => {
     const empty: ExtraField = { name: "Host", kind: "text", value: "", isEmpty: true };
     const inSection: ExtraField = { ...PIN, place: "s0", section: "Live" };

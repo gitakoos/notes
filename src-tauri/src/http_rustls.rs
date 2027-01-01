@@ -7,6 +7,8 @@ use ureq::{Agent, Body, Proxy, http::Response};
 
 const CONNECT: Duration = Duration::from_secs(15);
 const ANSWER: Duration = Duration::from_secs(300);
+/// A model on a slow computer writes a long answer for minutes.
+const WHOLE_ANSWER: Duration = Duration::from_secs(30 * 60);
 const PIECE: usize = 16 * 1024;
 
 fn unreachable(error: ureq::Error) -> String {
@@ -24,6 +26,7 @@ pub fn send(to: &Address, path: &str, key: Option<&str>, body: Option<&[u8]>, mu
         .proxy(if to.is_secure { Proxy::try_from_env() } else { None })
         .timeout_connect(Some(CONNECT))
         .timeout_recv_response(Some(ANSWER))
+        .timeout_recv_body(Some(WHOLE_ANSWER))
         .build()
         .into();
     let scheme = if to.is_secure { "https" } else { "http" };

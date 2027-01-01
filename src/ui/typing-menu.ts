@@ -146,6 +146,8 @@ class TypingMenu {
   }
 }
 
+export const isTypingMenuOpen = (): boolean => document.querySelector(".typing-menu:not([hidden])") !== null;
+
 /** Offers the notes after `[[` and `@`, and what can be put into the text after `/`. */
 export function typingMenu(source: MenuSource): Extension {
   const plugin = ViewPlugin.define((view) => new TypingMenu(view, source));

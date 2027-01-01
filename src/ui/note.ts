@@ -1,29 +1,30 @@
-import { message, notify } from "../app-store";
+import { message, notify, store } from "../app-store";
 import { formatMoment, formatNumber, formatSize } from "../format";
 import { ICONS } from "../icons";
 import { askLabel, isReady, shortName, writeHereLabel } from "../assistant/ask";
 import { HERE } from "../assistant/question";
 import { pasteWith } from "../paste";
 import { fileIn, isPicture, stemLength } from "../pass/files";
-import { fitsNote, MAX_ITEM_BYTES, MAX_NAME, MAX_TEXT, weightOf } from "../pass/lengths";
+import { bytesOf, fitsNote, MAX_ITEM_BYTES, MAX_NAME, MAX_TEXT, weightOf } from "../pass/lengths";
 import { NoteIndex } from "../pass/links";
 import type { PickedFile } from "../pass/api";
-import type { Attachment, ExtraField, Note, VaultContent } from "../pass/model";
+import { freeName, isFreeName, isSection, type Attachment, type ExtraField, type Note, type VaultContent } from "../pass/model";
 import { findRanges, type Range } from "../pass/search";
 import { columnRight, dropColumn, dropRow, rowBelow } from "../pass/table";
 import { fieldsOf, shownFields, shownFiles, type ShownField } from "../pass/waiting";
 import { isPhone } from "../phone";
 import { openPictures, pictureOf, whenPictured } from "../pictures";
-import type { Files } from "../state";
+import { canWrite, type Files } from "../state";
 import { settings } from "../settings";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { AskPill, CALL } from "./ask-pill";
 import { Counter } from "./counter";
-import { button, el, icon, type Child } from "./dom";
-import { Editor, type Picked } from "./editor";
-import { addItems, changeForm, fieldForm, fileForm } from "./field-form";
+import { button, el, fitLines, icon, setChildren, type Child } from "./dom";
+import { Editor, type EditorEvents, type Picked } from "./editor";
+import { addItems, askDrop, changeForm, fieldForm, fileForm } from "./field-form";
 import { awayWords, fieldCard, fileCard, missingFiles } from "./fields";
+import { FieldText } from "./field-text";
 import { openFile } from "./viewer";
 import { ask } from "./dialog";
 import { takeFiles } from "./file-drop";
@@ -51,6 +52,12 @@ export class NoteView implements Searched {
   readonly node: HTMLElement;
   private readonly title = el("textarea", "note-title");
   private readonly editor: Editor;
+  /** The text that is written: the one of the note or of a long field. */
+  private active: Editor;
+  private readonly world: TextWorld;
+  /** The long text fields, which stand under the text as more of it. */
+  private texts: FieldText[] = [];
+  private readonly more = el("div", "note-parts");
   private readonly counter = new Counter();
   /** When the note was changed last, under the title. */
   private readonly moment = el("p", "note-moment");
@@ -89,8 +96,8 @@ export class NoteView implements Searched {
     this.files = files;
     this.index = new NoteIndex(content.notes, content.folders);
     openPictures(note.id);
-    whenPictured(() => this.editor.drawAgain());
-    const world: TextWorld = {
+    whenPictured(() => this.editors.forEach((editor) => editor.drawAgain()));
+    const world: TextWorld = (this.world = {
       hasNote: (target) => target.startsWith("#") || this.index.find(target, this.note.folderId) !== undefined,
       openNote: (target) => (target.startsWith("#") ? this.showHeading(target.slice(1)) : actions.openLink(target)),
       picture: (name) => pictureOf(this.note, this.files, name),
@@ -103,38 +110,121 @@ export class NoteView implements Searched {
         if (file) this.openFile(file);
       },
       copyAddress: (address) => actions.copy(address),
-    };
-    this.editor = new Editor(note.text, {
-      changed: () => this.takeOverSoon(),
-      edit: () => actions.setEditing(true),
-      done: () => actions.setEditing(false),
-      selected: (x, y) => this.showBar(x, y),
-      unselected: () => bar.hide(),
+    });
+    this.editor = this.active = new Editor(note.text, {
+      ...this.eventsOf(() => this.editor),
       call: (at) => this.openPill(at, CALL),
-      pasted: (pictures) => void actions.addPictures(this.note.id, pictures).then((names) => this.showInText(names)),
       room: () => this.room(),
       tooLong: () => this.tellRoom(),
-      titles: () => this.content.notes.filter(({ id, title }) => id !== this.note.id && title.trim()).map((note) => this.index.nameOf(note, this.note.folderId)),
-      commands: () => [...textCommands(this.editor, this.tableItems(), this.addItems()), ...this.callItems()],
+      commands: () => [...textCommands(this.editor, this.tableItems(this.editor), this.addItems()), ...this.callItems()],
       callable: () => this.callItems(),
     }, world);
     this.listenTitle();
     const body = el("div", "note-body", [this.editor.view.dom]);
-    body.addEventListener("contextmenu", (event) => {
-      if (isPhone || (event.target as Element).closest(".ask-pill")) return;
-      event.preventDefault();
-      const [first, ...others] = this.textItems();
-      const link = linkItem(event.target as Element, world);
-      this.menu.show(event.clientX, event.clientY, link ? [link, { ...first!, divider: true }, ...others] : [first!, ...others]);
-    });
+    body.addEventListener("contextmenu", (event) => this.openTextMenu(event, this.editor));
     const code = note.kind === "wifi" && button("add-button", [icon(ICONS.qrCode), TEXT.qrCode], () => actions.openWifiCode(this.note.id));
     const fields = [el("div", "note-fields", [this.extra, code, this.add]), this.form];
-    const parts: Child[] = isPhone || note.kind ? [...fields, body] : [body, ...fields];
+    const parts: Child[] = isPhone || note.kind ? [...fields, body, this.more] : [body, this.more, ...fields];
     this.node = el("article", `note-view${note.kind ? " is-item" : ""}`, [this.title, this.moment, ...parts, this.linked, this.counter.node]);
     takeFiles(this.node, (files) => void this.attachAll(files));
     this.listenEmptySpace(body);
     this.update(note, files, isEditing, content);
     this.drawLinked();
+  }
+
+  /** What every text of the note does, the one of a long field too. */
+  private eventsOf(of: () => Editor): Omit<EditorEvents, "call" | "room" | "tooLong" | "commands" | "callable"> {
+    return {
+      changed: () => this.takeOverSoon(),
+      edit: () => this.actions.setEditing(true),
+      done: () => this.actions.setEditing(false),
+      selected: (x, y) => {
+        this.active = of();
+        this.showBar(x, y);
+      },
+      unselected: () => this.bar.hide(),
+      pasted: (pictures) => void this.actions.addPictures(this.note.id, pictures).then((names) => this.showInText(names, of())),
+      isFixed: () => !this.isWritable,
+      titles: () => this.content.notes.filter(({ id, title }) => id !== this.note.id && title.trim()).map((note) => this.index.nameOf(note, this.note.folderId)),
+    };
+  }
+
+  private openTextMenu(event: MouseEvent, editor: Editor): void {
+    if (isPhone || (event.target as Element).closest(".ask-pill")) return;
+    event.preventDefault();
+    this.active = editor;
+    const [first, ...others] = this.textItems();
+    const link = linkItem(event.target as Element, this.world);
+    this.menu.show(event.clientX, event.clientY, link ? [link, { ...first!, divider: true }, ...others] : [first!, ...others]);
+  }
+
+  /** A long text field, written in its place. The assistant is not called in it: it never gets a field. */
+  private fieldText(shown: ShownField | null): FieldText {
+    const events: EditorEvents = {
+      ...this.eventsOf(() => text.editor),
+      call: null,
+      room: () => MAX_ITEM_BYTES - this.weight() + bytesOf(text.value),
+      tooLong: () => notify("error", `${TEXT.doesNotFit} ${TEXT.itemFull}`),
+      commands: () => textCommands(text.editor, this.tableItems(text.editor), []),
+      callable: () => [],
+    };
+    const text: FieldText = new FieldText(shown, events, this.world, {
+      write: (from, to) => this.actions.writeField(this.note.id, from, to),
+      isNameFree: (name, { name: own }) => isFreeName(name, fieldsOf(this.note).filter((field) => field.name !== own)),
+      isWritable: () => this.isWritable,
+      copy: (value) => this.actions.copy(value),
+      retry: () => this.actions.retryNote(this.note.id),
+      nameFor: (name) => freeName(name, fieldsOf(this.note)),
+      drop: (field) => (field ? askDrop(this.actions, this.note, field) : this.dropText(text)),
+    }, this.menu);
+    text.editor.view.dom.addEventListener("contextmenu", (event) => this.openTextMenu(event, text.editor));
+    return text;
+  }
+
+  /** Starts a new section under the others. It is a field of the note as soon as something is typed in it. */
+  private readonly addSection = (): void => {
+    const open = this.texts.find(({ isNew }) => isNew);
+    this.actions.setEditing(true);
+    const text = open ?? this.fieldText(null);
+    if (!open) {
+      this.texts.push(text);
+      text.setEditing(true);
+      this.more.append(text.node);
+    }
+    text.node.scrollIntoView({ block: "nearest" });
+    text.focus();
+  };
+
+  private dropText(text: FieldText): void {
+    if (this.active === text.editor) this.active = this.editor;
+    this.texts = this.texts.filter((one) => one !== text);
+    text.node.remove();
+    text.destroy();
+  }
+
+  /** The long text of a field that is shown; one that is written stays one when it gets short. */
+  private drawTexts(fields: readonly ShownField[]): Map<ShownField, FieldText> {
+    const shown = new Map<ShownField, FieldText>();
+    const left = new Set(this.texts);
+    for (const one of fields) {
+      const known = [...left].find((text) => text.isOf(one.field));
+      if (!known && !isSection(one.field, this.note)) continue;
+      const text = known ?? this.fieldText(one);
+      left.delete(text);
+      text.update(one, !this.title.readOnly);
+      shown.set(one, text);
+    }
+    if ([...left].some(({ editor }) => editor === this.active)) this.active = this.editor;
+    this.texts = [...shown.values()];
+    const started = [...left].filter(({ isNew }) => isNew);
+    for (const text of started) {
+      left.delete(text);
+      text.setEditing(!this.title.readOnly);
+      this.texts.push(text);
+    }
+    if (!this.note.kind) setChildren(this.more, this.texts.map(({ node }) => node));
+    for (const text of left) text.destroy();
+    return shown;
   }
 
   private openForm(content: HTMLFormElement): void {
@@ -146,7 +236,7 @@ export class NoteView implements Searched {
 
   private readonly closeForm = (): void => {
     this.form.replaceChildren();
-    this.add.hidden = false;
+    this.add.hidden = !this.isWritable;
   };
 
   selectAll(): void {
@@ -164,11 +254,13 @@ export class NoteView implements Searched {
     return addItems(
       (kind) => this.openForm(fieldForm(this.actions, this.note, kind, this.closeForm)),
       () => void askFile().catch((error) => notify("error", message(error))),
+      this.note.kind ? undefined : this.addSection,
     );
   }
 
   update(note: Note, files: Files | undefined, isEditing: boolean, content: VaultContent): void {
     this.note = note;
+    this.add.hidden = !this.isWritable || this.form.childElementCount > 0;
     this.title.readOnly = !isEditing;
     this.node.classList.toggle("is-editing", isEditing);
     this.editor.setEditing(isEditing);
@@ -188,8 +280,8 @@ export class NoteView implements Searched {
       this.drawLinked();
     }
     this.files = files;
-    if (isOther) this.editor.drawAgain();
-    this.moment.textContent = note.local === "draft" ? "" : `${TEXT.changed} ${formatMoment(note.modified)}`;
+    if (isOther) for (const editor of this.editors) editor.drawAgain();
+    this.moment.textContent = [!this.isWritable && TEXT.viewOnly, note.local !== "draft" && `${TEXT.changed} ${formatMoment(note.modified)}`].filter(Boolean).join(" · ");
     this.pill?.update();
     this.drawExtra(files);
     this.count();
@@ -232,17 +324,39 @@ export class NoteView implements Searched {
     this.title.select();
   }
 
-  /** Shows a part of the text, selected. */
+  /** Shows a part of the texts, selected; the places are counted as if they were one. */
   reveal(from: number, to: number): void {
-    this.editor.reveal(from, to);
+    let start = 0;
+    for (const editor of this.editors) {
+      if (from <= start + editor.length) return editor.reveal(from - start, to - start);
+      start += editor.length + 1;
+    }
   }
 
+  /** Every text of the note, as they stand under each other. */
+  private get editors(): Editor[] {
+    return [this.editor, ...this.texts.map(({ editor }) => editor)];
+  }
+
+  /** Where a phrase is in the texts, as if they were one. */
   placesOf(phrase: string): Range[] {
-    return findRanges(this.editor.text, phrase);
+    let start = 0;
+    return this.editors.flatMap(({ text }) => {
+      const places = findRanges(text, phrase).map(({ from, to }) => ({ from: from + start, to: to + start }));
+      start += text.length + 1;
+      return places;
+    });
   }
 
   showFound(places: readonly Range[], current: number): void {
-    this.editor.showFound(places, current);
+    let start = 0;
+    for (const editor of this.editors) {
+      const end = start + editor.length;
+      const first = places.findIndex(({ from }) => from >= start);
+      const own = places.filter(({ from, to }) => from >= start && to <= end).map(({ from, to }) => ({ from: from - start, to: to - start }));
+      editor.showFound(own, own.length ? current - first : -1);
+      start = end + 1;
+    }
   }
 
   /** The part of the text that is selected. */
@@ -263,6 +377,13 @@ export class NoteView implements Searched {
     else this.write(text, at, at + picked.raw.length);
   }
 
+  /** Closes what is open in the note as Escape does. False when there is nothing. */
+  stepBack(): boolean {
+    const open = this.pill?.node ?? this.form.firstElementChild ?? (this.active.isOffering ? this.active.view.contentDOM : null);
+    open?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true }));
+    return open !== null;
+  }
+
   /** The note is left: a question asked in it is given up. */
   leave(): void {
     this.bar.hide();
@@ -272,7 +393,7 @@ export class NoteView implements Searched {
 
   destroy(): void {
     clearTimeout(this.typing);
-    this.editor.view.destroy();
+    for (const { view } of this.editors) view.destroy();
   }
 
   showHeading(words: string): void {
@@ -289,9 +410,9 @@ export class NoteView implements Searched {
   }
 
   /** Shows pictures of the note in its text. */
-  private showInText(names: readonly string[]): void {
-    if (!names.length || !this.node.isConnected) return;
-    this.editor.insertLine(names.map((name) => `![[${name}]]`).join("\n"));
+  private showInText(names: readonly string[], editor = this.editor): void {
+    if (!names.length || !editor.view.dom.isConnected) return;
+    editor.insertLine(names.map((name) => `![[${name}]]`).join("\n"));
     this.takeOver();
   }
 
@@ -307,6 +428,11 @@ export class NoteView implements Searched {
     });
   }
 
+  /** False in a vault that is shared only to be looked at. */
+  get isWritable(): boolean {
+    return canWrite(store.current, this.note.shareId);
+  }
+
   /** What Proton does not have yet of a file. */
   private readonly changeOf = (file: Attachment) => this.note.waiting?.find(({ id }) => id === file.id);
 
@@ -315,8 +441,8 @@ export class NoteView implements Searched {
     const run = async (): Promise<void> => (this.actions.detach(this.note.id, file), close());
     return [
       ...(this.changeOf(file)?.mark === "failed" ? [{ label: TEXT.retry, icon: ICONS.refresh, run: () => this.actions.retryNote(this.note.id) }] : []),
-      ...(isPicture(file.name) ? [{ label: TEXT.showInText, icon: ICONS.picture, run: () => (close(), this.showInText([file.name])) }] : []),
-      { label: TEXT.trash, icon: ICONS.trash, divider: true, run: () => ask({ title: `${TEXT.trash}: ${file.name}`, text: TEXT.dropFileAsk, action: TEXT.trash, isDanger: true, run }) },
+      ...(!this.isWritable ? [] : isPicture(file.name) ? [{ label: TEXT.showInText, icon: ICONS.picture, run: () => (close(), this.showInText([file.name])) }] : []),
+      ...(this.isWritable ? [{ label: TEXT.trash, icon: ICONS.trash, divider: true, run: () => ask({ title: `${TEXT.trash}: ${file.name}`, text: TEXT.dropFileAsk, action: TEXT.trash, isDanger: true, run }) }] : []),
     ];
   }
 
@@ -327,8 +453,8 @@ export class NoteView implements Searched {
     this.linked.replaceChildren(...(from.length ? [el("h2", "field-name", [TEXT.linkedFrom]), ...from.map(row)] : []));
   }
 
-  /** Hands over what is typed but not taken over yet. */
-  takeOver(): void {
+  /** Hands over what is typed but not taken over yet; a new section without a title gets one, unless it is still being written. */
+  takeOver(isPause = false): void {
     clearTimeout(this.typing);
     const title = this.title.value;
     const { text } = this.editor;
@@ -339,6 +465,7 @@ export class NoteView implements Searched {
     if (change.title !== undefined) this.agreedTitle = title;
     if (change.text !== undefined) this.agreedText = text;
     if (Object.keys(change).length) this.actions.changeNote(this.note.id, change, before);
+    for (const text of this.texts) text.takeOver(isPause);
   }
 
   /** Where a part of the text is now; null when it changed or could be in more places. */
@@ -351,6 +478,10 @@ export class NoteView implements Searched {
 
   /** Puts a text of the assistant in this one; false when it is too long for it. */
   private write(text: string, from: number, to = from, isFromPill = false): boolean {
+    if (!this.isWritable) {
+      notify("error", TEXT.noPermission);
+      return false;
+    }
     const before = this.editor.text;
     if (!fitsNote(before.slice(0, from) + text + before.slice(to), before, this.room())) {
       if (!isFromPill) this.tellRoom();
@@ -398,7 +529,7 @@ export class NoteView implements Searched {
   private takeOverSoon(): void {
     this.count();
     clearTimeout(this.typing);
-    this.typing = setTimeout(() => this.takeOver(), TYPING_PAUSE_MS);
+    this.typing = setTimeout(() => this.takeOver(true), TYPING_PAUSE_MS);
   }
 
   /** A click beside or below the text puts the cursor at its end, a double click there starts writing. */
@@ -407,13 +538,18 @@ export class NoteView implements Searched {
     this.node.addEventListener("mousedown", (event) => {
       if (!isEmptySpace(event)) return;
       event.preventDefault();
-      if (!this.title.readOnly) this.editor.focusEnd();
+      if (!this.title.readOnly) this.textAt(event.clientY).focusEnd();
     });
     this.node.addEventListener("dblclick", (event) => {
       if (!isEmptySpace(event)) return;
       this.actions.setEditing(true);
-      this.editor.focusEnd();
+      this.textAt(event.clientY).focusEnd();
     });
+  }
+
+  /** The text beside or above this height of the window. */
+  private textAt(y: number): Editor {
+    return this.texts.filter(({ node }) => node.getBoundingClientRect().top <= y).at(-1)?.editor ?? this.editor;
   }
 
   private listenTitle(): void {
@@ -453,46 +589,42 @@ export class NoteView implements Searched {
     });
   }
 
-  /** A long title takes more lines, also where the page cannot do that by itself. */
-  private fitTitle(): void {
-    if (CSS.supports("field-sizing", "content")) return;
-    this.title.style.height = "auto";
-    this.title.style.height = `${this.title.scrollHeight}px`;
-  }
+  private readonly fitTitle = (): void => fitLines(this.title);
 
   private readonly format = (format: Tool): void => {
-    if (isPhone && format === "table" && this.editor.isInTable) return this.menu.show(0, 0, this.tableItems());
-    this.editor.format(format);
+    if (isPhone && format === "table" && this.active.isInTable) return this.menu.show(0, 0, this.tableItems());
+    this.active.format(format);
     this.takeOver();
   };
 
   private showBar(x: number, y: number): void {
+    const { active } = this;
     this.bar.show(x, y, this.node.getBoundingClientRect().left, {
       apply: this.format,
-      copy: () => this.actions.copy(this.editor.selected),
-      undo: this.editor.canUndo ? () => this.editor.undo() : null,
-      ask: settings().assistant.service === "off" ? null : { label: shortName(), run: this.askAbout },
+      copy: () => this.actions.copy(active.selected),
+      undo: active.canUndo ? () => active.undo() : null,
+      ask: active !== this.editor || settings().assistant.service === "off" ? null : { label: shortName(), run: this.askAbout },
     });
   }
 
   private textItems(): MenuItem[] {
-    const { editor, note, actions } = this;
+    const { active: editor, actions } = this;
     const isEditing = !this.title.readOnly;
     const picked = editor.selected;
     const items: MenuItem[] = [];
     if (picked && isEditing) items.push({ label: TEXT.cut, icon: ICONS.cut, keys: "Ctrl+X", run: () => void navigator.clipboard.writeText(picked).then(() => editor.insert(""), () => notify("error", TEXT.clipboardFailed)) });
     if (picked) items.push({ label: TEXT.copy, icon: ICONS.copy, keys: "Ctrl+C", run: () => actions.copy(picked) });
     if (isEditing) items.push({ label: TEXT.paste, icon: ICONS.paste, keys: "Ctrl+V", run: () => pasteWith((text) => editor.insert(text.replace(/\r\n?/g, "\n"))) });
-    if (!isEditing) items.push({ label: TEXT.editing, icon: ICONS.rename, keys: "Ctrl+E", run: () => actions.setEditing(true) });
+    if (!isEditing && this.isWritable) items.push({ label: TEXT.editing, icon: ICONS.rename, keys: "Ctrl+E", run: () => actions.setEditing(true) });
     items.push({ label: TEXT.selectAll, icon: ICONS.selectAll, keys: "Ctrl+A", run: () => editor.selectAll() });
-    if (settings().assistant.service !== "off") {
+    if (editor === this.editor && settings().assistant.service !== "off") {
       if (picked) items.push({ label: askLabel(), icon: ICONS.ask, keys: "Ctrl+J", run: this.askAbout, divider: true });
       else if (isEditing) items.push(...this.callItems().map((item) => ({ ...item, keys: CALL, divider: true })));
     }
     if (isEditing && editor.isInTable && !picked) items.push(...this.tableItems());
-    if (picked || isEditing) items.push(...formatItems(this.format, picked !== ""));
+    if (isEditing || (picked && this.isWritable)) items.push(...formatItems(this.format, picked !== ""));
     if (picked) return items;
-    items.push({ label: TEXT.copyAll, icon: ICONS.copy, run: () => actions.copy(note.text), divider: true });
+    items.push({ label: TEXT.copyAll, icon: ICONS.copy, run: () => actions.copy(editor.text), divider: true });
     return items;
   }
 
@@ -502,8 +634,7 @@ export class NoteView implements Searched {
     return [{ label: writeHereLabel(), icon: ICONS.ask, words: "lumo assistant ai", run: () => (isReady() ? this.openPill(this.editor.cursor) : notify("error", TEXT.noKey)) }];
   }
 
-  private tableItems(): MenuItem[] {
-    const { editor } = this;
+  private tableItems(editor = this.active): MenuItem[] {
     return [
       { label: TEXT.addRow, icon: ICONS.add, divider: !isPhone, run: () => editor.changeTable((_, place) => rowBelow(place)) },
       { label: TEXT.addColumn, icon: ICONS.add, run: () => editor.changeTable(columnRight) },
@@ -520,29 +651,35 @@ export class NoteView implements Searched {
       });
       card.replaceWith(form);
       const inputs = [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".field-input")];
-      inputs.at(shown.field.isEmpty ? -1 : 0)?.focus();
+      inputs.at(-1)?.focus();
     };
-    const card = fieldCard(shown, this.note, this.actions, { write, menu: this.menu });
+    const card = fieldCard(shown, this.note, this.actions, { write: this.isWritable ? write : undefined, menu: this.menu });
     return card;
   }
 
   /** The fields and files; drawn again only when they changed, so a revealed value stays. */
   private drawExtra(files: Files | undefined): void {
     this.files = files;
+    const fields = shownFields(this.note);
+    const texts = this.drawTexts(fields);
     if (this.extra.querySelector("form")) return; // (a value is being typed there)
     const attached = shownFiles(this.note, files);
     const drawFile = (file: Attachment): HTMLElement => fileCard(this.note, file, this.actions, this.menu, () => this.openFile(file), () => this.fileItems(file));
-    const fields = shownFields(this.note);
     const isFirstOf = ({ place, section }: ExtraField, at: number): boolean => section !== undefined && fields[at - 1]?.field.place !== place;
+    const drawField = (shown: ShownField, at: number): [string, () => HTMLElement][] => {
+      const text = texts.get(shown);
+      if (text) return this.note.kind ? [[text.key, () => text.node]] : [];
+      return [[JSON.stringify([at, this.isWritable, shown.field, shown.change?.mark ?? (shown.change ? "waits" : ""), shown.change?.problem, shown.field.value ? "" : awayWords()]), () => this.fieldCard(shown)]];
+    };
     const parts = fields.flatMap((shown, at): [string, () => HTMLElement][] => [
       ...(isFirstOf(shown.field, at) ? [[`section ${at} ${shown.field.section}`, () => el("h2", "field-section", [shown.field.section!])] as [string, () => HTMLElement]] : []),
-      [JSON.stringify([at, shown.field, shown.change?.mark ?? (shown.change ? "waits" : ""), shown.change?.problem, shown.field.value ? "" : awayWords()]), () => this.fieldCard(shown)],
+      ...drawField(shown, at),
     ]);
-    parts.push(...attached.list.map((file): [string, () => HTMLElement] => [JSON.stringify([file, this.changeOf(file)]), () => drawFile(file)]));
+    parts.push(...attached.list.map((file): [string, () => HTMLElement] => [JSON.stringify([file, this.isWritable, this.changeOf(file)]), () => drawFile(file)]));
     if (attached.rest) parts.push([`files ${attached.rest}`, () => missingFiles(attached.rest)]);
     const cards = new Map(parts.map(([key, draw]) => [key, this.cards.get(key) ?? draw()]));
     if (cards.size === this.cards.size && [...cards].every(([key, card]) => this.cards.get(key) === card)) return;
     this.cards = cards;
-    this.extra.replaceChildren(...cards.values());
+    setChildren(this.extra, [...cards.values()]);
   }
 }

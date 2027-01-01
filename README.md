@@ -26,16 +26,17 @@ To update, install the new version over the old one.
 
 - Markdown editor with checklists, tables, images and code.
 - Vaults and folders from Proton Pass, with search across all of them.
+- Several notes open in tabs on desktop.
 - `[[Links]]` between notes, backlinks and a graph.
 - Version history with restore.
 - Hidden fields, two-factor codes and attachments.
 - Share by secure link or email invitation, and show a Wi-Fi network as a QR code.
 - Optional: API credentials, servers, SSH keys and Wi-Fi networks from Proton Pass beside your notes.
 - Offline mode. Changes are encrypted on your device and sync when you are back online.
-- Import from Obsidian or any Markdown folder, and export to Markdown (desktop).
+- Import from Obsidian or any Markdown folder (beta), and export to Markdown (desktop).
 - Daily note, with a home screen widget on Android.
 - App lock with Windows Hello, your phone's screen lock, or a password on Linux.
-- Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server.
+- Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server. If you allow it, it can search, create and edit notes.
 - English, German, Spanish, French, Hungarian, Dutch and Polish.
 
 <p align="center">
@@ -44,7 +45,7 @@ To update, install the new version over the old one.
 
 ## Your data
 
-You sign in on Proton's page, so the app never sees your password. There is no server in between and no tracking. The local copy is encrypted and deleted when you sign out. See the [privacy page](https://www.notesforproton.eu/privacy/) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
+You sign in on Proton's page, so the app never sees your Proton password. The sign-in is for the whole Pass account, but the included `pass-cli` gives out no logins, cards, aliases or identities. There is no server in between and no tracking. The local copy is encrypted and deleted when you sign out. See the [privacy page](https://www.notesforproton.eu/privacy/) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
 
 ## Build
 

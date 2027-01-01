@@ -4,7 +4,7 @@ import { changeLast, last, readLast } from "./last";
 import { moment } from "./moment";
 import { listVaults, OfflineError, readAccount, readContent, SignedOutError } from "./pass/api";
 import { changedElsewhere, mergeFolders, mergeNotes, mergeVaults } from "./pass/merge";
-import type { ItemKind, Note, Vault } from "./pass/model";
+import type { ItemKind, Note, Vault, VaultContent } from "./pass/model";
 import { isPhone } from "./phone";
 import { goneFolders } from "./places";
 import { isResting } from "./refusals";
@@ -56,6 +56,18 @@ export async function readIfOld(shareId: string): Promise<void> {
   const readAt = store.current.readAt[shareId];
   if (readNow.has(shareId) && !store.current.offline && isWithin(readAt, FRESH_MS)) store.set({ refreshedAt: readAt! });
   else await readVault(shareId);
+}
+
+/** What is known of vaults, for the assistant. The ones not read for a while are read first; what Proton does not give is left out. */
+export async function readForAssistant(shareIds: readonly string[]): Promise<Record<string, VaultContent>> {
+  const isKnown = (id: string): boolean => store.current.contents[id] !== undefined && (store.current.offline || (readNow.has(id) && isWithin(store.current.readAt[id], KNOWN_MS)));
+  const waiting = shareIds.filter((id) => !isKnown(id));
+  const next = async (): Promise<void> => {
+    for (let id = waiting.shift(); id; id = waiting.shift()) if (!isResting()) await readVault(id);
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, next));
+  const { contents } = store.current;
+  return Object.fromEntries(shareIds.flatMap((id) => (contents[id] ? [[id, contents[id]]] : [])));
 }
 
 async function readOnce(shareId: string): Promise<boolean> {

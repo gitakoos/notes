@@ -6,12 +6,14 @@ import type { Range } from "../pass/search";
 import { folderPath } from "../pass/tree";
 import { markOf } from "../pass/waiting";
 import { isPhone } from "../phone";
+import { realId } from "../places";
 import { offlineWords } from "../save-status";
-import { findNote, isRead, openContent, openNote, openPath, openVault, selectedNotes, type AppState } from "../state";
+import { canShare, canWrite, findNote, isRead, openContent, openNote, openPath, openVault, selectedNotes, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { AskWindow } from "./ask-window";
-import { isDialogOpen } from "./dialog";
+import { DeskPage } from "./desk-page";
+import { cancelDialog, isDialogOpen } from "./dialog";
 import { button, el, emptyPlace, icon, iconButton, vaultTile } from "./dom";
 import { isDragging } from "./drag";
 import { watchFiles } from "./file-drop";
@@ -34,10 +36,12 @@ import { Pull } from "./pull";
 import { VersionsPage } from "./versions";
 import { SettingsPage } from "./settings-page";
 import { Sidebar } from "./sidebar";
+import { TabStrip } from "./tab-strip";
 import { titlebar } from "./titlebar";
 import { VaultPage } from "./vault-page";
 import { openFile, type FileToShow } from "./viewer";
 import { WelcomePage } from "./welcome";
+import { movesWindow, watchWindowDrag } from "./window-drag";
 
 /** The name of the open note or folder keeps at least this much of a narrow path. */
 const LAST_CRUMB_PX = 112;
@@ -58,9 +62,6 @@ function fitTrail(trail: Element): void {
   for (const crumb of above) if (isTight()) hide(crumb, true);
 }
 
-/** How deep the window is in the vaults: a page that is deeper than the one before comes from the right. */
-const depthOf = (state: AppState): number => (state.vaultId ? 1 : 0) + openPath(state).length + (state.noteId ? 1 : 0);
-
 /** On a phone a long press on text is Android's own: it selects, and has its own menu for copy and paste. */
 function keepOwnMenu(event: Event): void {
   if (!(event.target as Element).closest("input, textarea, .cm-editor")) event.preventDefault();
@@ -79,12 +80,17 @@ export class App {
   private readonly place: PlaceView;
   private readonly home: HomePage;
   private readonly vaultPage: VaultPage;
+  /** On a computer: the home page, beside the sidebar. */
+  private readonly desk: DeskPage;
   private readonly welcome: WelcomePage;
   private readonly ask: AskWindow;
   private readonly phoneBar: PhoneBar | null;
   private readonly settings: SettingsPage;
   private readonly versions: VersionsPage;
   private readonly lock: LockPage;
+  private readonly tabs: TabStrip;
+  /** How far each note in a tab was scrolled when it was left. */
+  private readonly scrolled = new Map<string, number>();
   private pull: Pull | null = null;
   private readonly offline = el("p", "offline");
   private readonly crumbs = el("header", "crumbs");
@@ -135,18 +141,23 @@ export class App {
     this.place = new PlaceView(actions, this.menu, redraw);
     this.home = new HomePage(actions, this.menu, redraw, () => this.search("all"), () => this.state && openAccount(this.menu, actions, this.state));
     this.vaultPage = new VaultPage(actions, this.menu, redraw);
-    this.workspace = el("div", "workspace", [!isPhone && this.sidebar.node, !isPhone && this.list.node, el("main", "panel", [this.crumbs, this.content])]);
+    this.desk = new DeskPage(actions, this.menu, redraw);
+    for (const part of [this.nothing, this.crumbs]) movesWindow(part);
+    watchWindowDrag();
+    this.workspace = el("div", "workspace", [!isPhone && this.sidebar.node, !isPhone && this.desk.node, !isPhone && this.list.node, el("main", "panel", [this.crumbs, this.content])]);
     this.welcome = new WelcomePage(actions);
     this.settings = new SettingsPage(actions, this.menu, redraw);
     this.versions = new VersionsPage(actions, this.menu, redraw);
+    if (!isPhone) this.workspace.append(this.versions.node);
     this.lock = new LockPage(actions);
+    this.tabs = new TabStrip(actions, this.menu);
     if (isPhone) for (const node of [this.back, this.here]) node.setAttribute("aria-haspopup", "menu");
     this.toast.setAttribute("role", "status");
     this.toast.popover = "manual";
     this.phoneBar = isPhone ? new PhoneBar(actions, () => this.askAbout(), { add: (from) => this.note && this.menu.toggleUnder(from, this.note.view.addItems()), find: () => this.search("note") }) : null;
     this.offline.setAttribute("role", "status");
     for (const node of [this.workspace, this.offline, this.phoneBar?.node]) if (node) node.hidden = true;
-    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.settings.node, this.versions.node, this.offline, this.phoneBar.node] : [titlebar(this.offline), this.workspace, this.full, this.settings.node, this.versions.node]), this.ask.node, this.toast);
+    root.replaceChildren(el("div", "app-shell", this.phoneBar ? [this.workspace, this.full, this.settings.node, this.versions.node, this.offline, this.phoneBar.node] : [titlebar(this.tabs.node, this.offline), this.workspace, this.full, this.settings.node]), this.ask.node, this.toast);
     document.body.append(this.lock.node);
     if (isPhone) {
       const canPull = (): boolean => this.state?.phase === "ready" && !this.state.noteId && !this.state.selected.size && !this.state.refreshing && !this.isCovered && !this.menu.isOpen && !isNaming();
@@ -160,7 +171,7 @@ export class App {
       event.preventDefault();
       const field = (event.target as HTMLElement).closest<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
       if (field) this.showFieldMenu(field, event.clientX, event.clientY);
-      else if (this.state?.vaultId && !isDialogOpen() && !this.isCovered) this.showPaneMenu(event);
+      else if (this.state?.vaultId && !isDialogOpen() && !this.isCovered && !this.versions.isOpen) this.showPaneMenu(event);
     });
     window.addEventListener("resize", () => {
       const trail = this.crumbs.querySelector(".trail");
@@ -218,7 +229,9 @@ export class App {
 
   /** Leaving a text field changes the state while the mouse is down: drawing then would replace the button being clicked. */
   render(state: AppState): void {
-    this.draw(state);
+    // (a vault can become one to look at only while a note of it is written)
+    const isWritten = state.editing && canWrite(state, state.vaultId);
+    this.draw(isWritten === state.editing ? state : { ...state, editing: false });
     this.menu.mark();
   }
 
@@ -228,11 +241,11 @@ export class App {
       this.held = state;
       return;
     }
-    const moved = !this.state || state.vaultId !== this.state.vaultId || state.folderId !== this.state.folderId || state.noteId !== this.state.noteId;
+    const isOtherVault = state.vaultId !== realId(this.state?.vaultId ?? null); // (one made here gets another id from Proton)
+    const isOtherFolder = state.folderId !== realId(this.state?.folderId ?? null);
+    const moved = !this.state || isOtherVault || isOtherFolder || state.noteId !== this.state.noteId;
     const isArriving = state.vaultId === null && this.state?.vaultId !== null;
-    const isOtherPlace = state.vaultId !== this.state?.vaultId || state.folderId !== this.state?.folderId;
-    const isDeeper = !this.state || depthOf(state) >= depthOf(this.state);
-    const way = isDeeper ? "is-forward" : "is-backward";
+    const isOtherPlace = isOtherVault || isOtherFolder;
     const hasOtherNote = state.noteId !== null && state.noteId !== this.state?.noteId;
     const wasReady = this.state?.phase === "ready";
     this.held = null;
@@ -248,17 +261,20 @@ export class App {
     if (this.settings.isOpen && (hasOtherNote || state.phase !== "ready")) this.settings.close();
     if (state.phase === "ready" && !wasReady) this.settings.resume();
     this.settings.render(state);
-    if (hasOtherNote || !inVault) this.versions.close();
+    if (moved || !inVault) this.versions.close();
     this.versions.render(state);
     const { isCovered } = this;
     if (this.finding && (!inVault || moved)) this.stopFinding();
-    this.workspace.hidden = !inVault || isCovered;
+    this.workspace.hidden = !(inVault || (!isPhone && state.phase === "ready")) || isCovered;
+    this.workspace.classList.toggle("is-home", !inVault);
+    this.workspace.classList.toggle("has-versions", this.versions.isOpen);
     if (this.phoneBar) {
       this.phoneBar.node.hidden = state.phase !== "ready" || (state.noteId !== null && state.editing) || state.selected.size > 0 || isCovered;
       this.phoneBar.render(state);
       this.pull?.sync(state.refreshing);
     }
-    this.full.hidden = inVault || isCovered;
+    this.full.hidden = !this.workspace.hidden || isCovered;
+    this.tabs.render(state, inVault && !isCovered);
     if (!inVault) {
       this.note?.view.leave();
       this.note = null;
@@ -269,12 +285,18 @@ export class App {
         if (this.welcome.node.parentNode !== this.full) this.full.replaceChildren(this.welcome.node);
         return;
       }
-      if (isArriving) this.vaultPage.reset();
-      const page = isPhone && !state.showsVaults ? this.home : this.vaultPage;
+      if (!isPhone) {
+        if (isArriving) this.desk.reset();
+        this.sidebar.render(state);
+        this.desk.render(state);
+        if (isArriving) play(this.desk.node);
+        return;
+      }
+      const page = state.showsVaults ? this.vaultPage : this.home;
       page.render(state);
       const isShown = page.node.parentNode === this.full;
       if (!isShown) this.full.replaceChildren(page.node);
-      if (!isShown || isArriving) play(page.node, isPhone && state.showsVaults && !isArriving ? "is-forward" : way);
+      if (!isShown || isArriving) play(page.node);
       return;
     }
     this.workspace.classList.toggle("has-note", state.noteId !== null);
@@ -284,10 +306,10 @@ export class App {
     }
     this.renderCrumbs(state);
     this.renderContent(state);
-    if (!isPhone && isOtherPlace) this.list.scrollToOpen();
-    if (!moved || (!isPhone && !hasOtherNote)) return;
-    this.content.scrollTop = 0;
-    if (this.content.firstElementChild) play(this.content.firstElementChild as HTMLElement, way);
+    if (!isPhone && isOtherPlace) this.list.arrive();
+    if (!moved || (!isPhone && !hasOtherNote && !isOtherVault)) return;
+    this.content.scrollTop = (state.noteId && state.tabs.includes(state.noteId) && this.scrolled.get(state.noteId)) || 0;
+    if (this.content.firstElementChild) play(this.content.firstElementChild as HTMLElement);
   }
 
   /** Takes over what is being typed in the open note. */
@@ -312,12 +334,13 @@ export class App {
     if (this.state?.locked) return false;
     const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1);
     if (this.menu.isOpen) this.menu.hide();
-    else if (dialog) dialog.close();
+    else if (dialog) cancelDialog(dialog);
     else if (isNaming()) (document.activeElement as HTMLElement | null)?.blur();
     else if (this.settings.isOpen) this.settings.back();
     else if (this.versions.isOpen) this.versions.close();
     else if (!this.ask.node.hidden) this.ask.close();
     else if (this.finding) this.stopFinding();
+    else if (this.note?.view.stepBack()) return true;
     else if (this.state?.selected.size) this.actions.select([]);
     else if (this.state?.phase === "ready" && this.state.vaultId) this.actions.back();
     else if (this.state?.phase === "ready" && this.state.showsVaults) this.actions.showHome(false);
@@ -338,7 +361,7 @@ export class App {
 
   /** Whether a page of its own is over the window. */
   private get isCovered(): boolean {
-    return this.settings.isOpen || this.versions.isOpen;
+    return this.settings.isOpen || (isPhone && this.versions.isOpen);
   }
 
   openVersions(note: Note): void {
@@ -353,15 +376,22 @@ export class App {
     this.settings.open(onClose);
   }
 
+  openAssistantRights(): void {
+    this.commit();
+    this.bar.hide();
+    this.settings.openRights();
+  }
+
   openSync(): void {
     this.commit();
     this.bar.hide();
     this.settings.openSync();
   }
 
-  /** Asks a question with a few choices in a sheet. */
+  /** Asks which vault: on a phone in a sheet, on a computer under the button of the vault. */
   choose(question: string, choices: MenuItem[]): void {
-    this.menu.ask(question, choices);
+    if (isPhone) this.menu.ask(question, choices);
+    else this.sidebar.askVault(question, choices);
   }
 
   /** Shows a file over the window. */
@@ -417,6 +447,7 @@ export class App {
     };
     if (event.key === "F5") return run(() => this.actions.reload());
     if (event.altKey && !event.ctrlKey && event.key === "ArrowLeft") return run(() => this.actions.back());
+    if (event.ctrlKey && !event.altKey && event.key === "Tab") return run(() => this.actions.stepTab(event.shiftKey ? -1 : 1));
     if (!event.ctrlKey || event.altKey || event.shiftKey) return;
     const key = event.key.toLowerCase();
     if (key === "a" && !isWriting(event.target)) run(() => this.note?.view.selectAll());
@@ -426,8 +457,10 @@ export class App {
     if (key === "j") run(() => this.askAbout());
     if (key === "o") run(() => this.actions.openOther());
     if (key === "k") run(() => this.search("all"));
-    if (key === "f") run(() => (this.state?.noteId ? this.search("note") : isPhone ? this.search("all") : this.state?.vaultId ? this.list.focusSearch() : this.vaultPage.focusSearch()));
+    if (key === "f") run(() => (this.state?.noteId ? this.search("note") : isPhone ? this.search("all") : this.state?.vaultId ? this.list.focusSearch() : this.desk.focusSearch() || this.search("all")));
     if (key === "r") run(() => this.actions.reload());
+    if (key === "t") run(() => this.state?.noteId && this.actions.newTab());
+    if (key === "w") run(() => this.actions.closeTab(this.state?.noteId ?? null));
   }
 
   /** The arrow of the path: a phone has its own way for one step back, so there it asks where to, when there is more than one place. */
@@ -482,7 +515,7 @@ export class App {
     const count = el("span", "crumb-name selection-count", [`${notes.length} ${TEXT.selectedCounted}`]);
     count.setAttribute("role", "status");
     this.crumbs.classList.add("is-head");
-    this.crumbs.replaceChildren(iconButton(TEXT.clearSelection, ICONS.close, () => this.actions.select([])), count, el("div", "note-tools", [content.folders.length > 0 && move, trash]));
+    this.crumbs.replaceChildren(iconButton(TEXT.clearSelection, ICONS.close, () => this.actions.select([])), count, el("div", "note-tools", canWrite(state, state.vaultId) ? [content.folders.length > 0 && move, trash] : []));
   }
 
   /** On a phone the bar is the head of the open vault or folder too. */
@@ -501,10 +534,10 @@ export class App {
     const { actions } = this;
     const mode = state.editing
       ? iconButton(`${TEXT.editing} (Ctrl+E: ${inSentence(TEXT.reading)})`, ICONS.rename, () => actions.setEditing(false))
-      : iconButton(`${TEXT.reading} (Ctrl+E: ${inSentence(TEXT.editing)})`, ICONS.read, () => actions.setEditing(true));
+      : canWrite(state, note.shareId) && iconButton(`${TEXT.reading} (Ctrl+E: ${inSentence(TEXT.editing)})`, ICONS.read, () => actions.setEditing(true));
     const finish = isPhone && state.editing && iconButton(TEXT.finish, ICONS.check, () => actions.setEditing(false));
     const versions = !isPhone && note.itemId !== null && iconButton(TEXT.versions, ICONS.versions, () => actions.openVersions(note.id));
-    const share = iconButton(TEXT.share, ICONS.share, () => actions.openShare(note.id));
+    const share = canShare(state, note.shareId) && iconButton(TEXT.share, ICONS.share, () => actions.openShare(note.id));
     const more: HTMLButtonElement = iconButton(TEXT.more, ICONS.more, () => this.menu.toggleUnder(more, this.itemsOf(note)));
     const dot = isPhone ? savingDot(markOf(note)) : null;
     if (dot) more.append(dot);
@@ -514,6 +547,7 @@ export class App {
   private renderContent(state: AppState): void {
     const note = openNote(state);
     const left = this.note && this.note.id !== note?.id ? this.note.view : null;
+    if (left && state.tabs.includes(this.note!.id)) this.scrolled.set(this.note!.id, this.content.scrollTop);
     left?.leave();
     if (!note) {
       this.note = null;
@@ -570,12 +604,16 @@ export class App {
   private showPaneMenu({ clientX, clientY, target }: MouseEvent): void {
     const note = openNote(this.state!);
     if (note && (target as Element).closest(".panel")) return this.menu.show(clientX, clientY, this.itemsOf(note));
-    this.menu.show(clientX, clientY, [
+    const isWritable = canWrite(this.state!, this.state!.vaultId);
+    const makeNew: MenuItem[] = [
       { label: TEXT.newNote, icon: ICONS.noteAdd, keys: "Ctrl+N", run: () => this.actions.newNote() },
       ...newItemRow(this.actions, this.menu),
       { label: TEXT.dailyNote, icon: ICONS.today, keys: "Ctrl+D", run: () => this.actions.dailyNote() },
       { label: TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.sidebar.newFolder(this.state?.folderId ?? null) },
-      { label: TEXT.refresh, icon: ICONS.refresh, keys: "F5", run: () => this.actions.reload(), divider: true },
+    ];
+    this.menu.show(clientX, clientY, [
+      ...(isWritable ? makeNew : []),
+      { label: TEXT.refresh, icon: ICONS.refresh, keys: "F5", run: () => this.actions.reload(), divider: isWritable },
     ]);
   }
 }

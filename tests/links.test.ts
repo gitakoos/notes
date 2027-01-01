@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkName, NoteIndex, reroutedNotes, titleIn, typedLink, withoutPicture } from "../src/pass/links";
+import { linkName, NoteIndex, picturesIn, reroutedNotes, titleIn, typedLink, withoutPicture } from "../src/pass/links";
 import type { Note } from "../src/pass/model";
 
 const note = (id: string, title: string, text = "", over: Partial<Note> = {}): Note => ({ id, itemId: id, shareId: "v", folderId: null, title, text, fields: [], hasFiles: false, created: "2026-01-01", modified: "2026-01-01", ...over });
@@ -176,4 +176,8 @@ describe("typedLink", () => {
     expect(typedLink("[[", 1)).toBeNull();
     expect(typedLink("abc", 3)).toBeNull();
   });
+});
+
+it("names the pictures of a text once, without the ones in code", () => {
+  expect(picturesIn("![[a.png]] [[Note]]\n![[sub/b.png]]\n![[a.png]]\n```\n![[c.png]]\n```")).toEqual(["a.png", "sub/b.png"]);
 });

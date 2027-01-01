@@ -5,7 +5,7 @@ import { TEXT } from "../text";
 import { button, el, icon, type Child } from "./dom";
 
 /** A few choices side by side, one of them chosen. */
-export function choiceRow<T extends string>(label: string, choices: readonly (readonly [T, string])[], chosen: T, choose: (value: T) => void): HTMLElement {
+export function segments<T extends string>(choices: readonly (readonly [T, string])[], chosen: T, choose: (value: T) => void): HTMLElement {
   const buttons = choices.map(([value, name]) => {
     const b = button("segment", name, () => {
       buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === b)));
@@ -14,8 +14,10 @@ export function choiceRow<T extends string>(label: string, choices: readonly (re
     b.setAttribute("aria-pressed", String(value === chosen));
     return b;
   });
-  return el("div", "setting", [el("span", "", [label]), el("div", "segments", buttons)]);
+  return el("div", "segments", buttons);
 }
+
+export const choiceRow = <T extends string>(label: string, choices: readonly (readonly [T, string])[], chosen: T, choose: (value: T) => void): HTMLElement => el("div", "setting", [el("span", "", [label]), segments(choices, chosen, choose)]);
 
 /** A row that leads to a page of its own. */
 export const wayRow = (label: string, hint: string, go: () => void): HTMLElement => button("setting setting-way", [el("span", "", [label]), el("span", "setting-value", [hint, icon(ICONS.chevronRight)])], go);

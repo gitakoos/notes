@@ -13,6 +13,9 @@ export function openDialog(className: string, children: HTMLElement[], onClose: 
   dialog.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && held()) event.preventDefault();
   });
+  dialog.addEventListener("cancel", (event) => {
+    if (held()) event.preventDefault();
+  });
   dialog.addEventListener("close", () => {
     void removeFaded(dialog);
     onClose();
@@ -20,6 +23,11 @@ export function openDialog(className: string, children: HTMLElement[], onClose: 
   document.body.append(dialog);
   whenUnlocked(() => dialog.isConnected && dialog.showModal());
   return dialog;
+}
+
+/** Closes a window as Escape does: not while it is held. */
+export function cancelDialog(dialog: HTMLDialogElement): void {
+  if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
 }
 
 export const isDialogOpen = (): boolean => document.querySelector("dialog[open]") !== null;
@@ -31,12 +39,14 @@ export interface Question {
   fields?: { label: string; value?: string; secret?: boolean; check?: (value: string) => string | null }[];
   action: string;
   isDanger?: boolean;
+  /** Stands in the place of the text while it is done, for what can take long. */
+  running?: string;
   /** Does it with the values; the dialog stays open with the message when it fails. */
   run: (...values: string[]) => Promise<void>;
 }
 
 /** Asks for the values of a few fields, or only for a yes. */
-export function ask({ title, text, fields = [], action, isDanger = false, run }: Question): void {
+export function ask({ title, text, fields = [], action, isDanger = false, running, run }: Question): void {
   const inputs = fields.map(({ label, value = "", secret }) => {
     const input = el("input", "field-input");
     input.type = secret ? "password" : "text";
@@ -46,6 +56,8 @@ export function ask({ title, text, fields = [], action, isDanger = false, run }:
     input.setAttribute("aria-label", label);
     return input;
   });
+  const words = text ? el("p", "hint", [text]) : null;
+  words?.setAttribute("aria-live", "polite");
   const problem = el("p", "hint is-error");
   problem.hidden = true;
   const confirm = el("button", `pill ${isDanger ? "pill-danger" : "pill-strong"}`, [action]);
@@ -55,6 +67,8 @@ export function ask({ title, text, fields = [], action, isDanger = false, run }:
   const setRunning = (on: boolean): void => {
     isRunning = cancel.disabled = confirm.disabled = on;
     confirm.classList.toggle("is-busy", on);
+    if (words && text && running) words.textContent = on ? running : text;
+    if (on) problem.hidden = true;
   };
   const complain = (words: string): void => {
     problem.textContent = words;
@@ -63,7 +77,7 @@ export function ask({ title, text, fields = [], action, isDanger = false, run }:
   const sync = (): void => void (confirm.disabled = inputs.some((input) => !input.value.trim()));
   const form = el("form", "dialog-form", [
     el("h2", "dialog-title", [title]),
-    text ? el("p", "hint", [text]) : null,
+    words,
     ...fields.map((field, index) => el("label", "field-label", [field.label, inputs[index]!])),
     problem,
     el("div", "dialog-actions", [cancel, confirm]),

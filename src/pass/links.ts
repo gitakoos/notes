@@ -39,6 +39,9 @@ export const marksIn = (text: string): PlacedMark[] =>
 /** The links and pictures in a text, outside of code. */
 export const linksIn = (text: string): PlacedMark[] => (text.includes("[[") ? marksIn(text).filter(({ kind }) => kind === "link" || kind === "image") : []);
 
+/** The names of the pictures a text shows, each once, in their order. */
+export const picturesIn = (text: string): string[] => [...new Set(linksIn(text).flatMap(({ kind, target }) => (kind === "image" && target ? [target] : [])))];
+
 /** A text without a picture of that name; a line that had nothing else goes too. */
 export function withoutPicture(text: string, name: string): string {
   let out = text;

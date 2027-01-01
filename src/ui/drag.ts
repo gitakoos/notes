@@ -111,6 +111,7 @@ function follow(dragged: Dragged): void {
 
 /** Lets a row be dragged; `what` tells what goes with it. */
 export function dragRow(row: HTMLElement, what: () => Dragged): void {
+  row.dataset.dragged = "";
   row.addEventListener("pointerdown", (down) => {
     if (down.button !== 0 || down.pointerType !== "mouse" || (down.target as Element).closest("input, .row-tools")) return;
     const stop = (): void => {

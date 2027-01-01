@@ -1,9 +1,10 @@
 import { assistantHost, readPicked, type PickedFile } from "../pass/api";
 import { settings } from "../settings";
 import { TEXT } from "../text";
-import { parseModels, readLine, withoutThoughts, type Model } from "./answer";
+import { Calls, parseModels, readLine, withoutThoughts, type Model } from "./answer";
 import { toAsked } from "./files";
-import type { AskedFile, ChatMessage } from "./question";
+import type { AskedFile, ChatMessage, ToolCall } from "./question";
+import type { Tool } from "./tools";
 
 let hasLumoKey = false;
 let count = 0;
@@ -27,7 +28,7 @@ export async function setKey(key: string): Promise<void> {
 /** Whether Proton takes the kept key. The list of models is open to anyone, so an empty question is sent, which only a wrong key gets a 401 for. */
 export async function isKeyTaken(): Promise<boolean> {
   try {
-    await assistantHost.ask(++count, "lumo", settings().assistant, [], () => undefined);
+    await assistantHost.ask(++count, "lumo", settings().assistant, [], [], () => undefined);
     return true;
   } catch (error) {
     return assistantError(error) !== TEXT.keyRefused;
@@ -41,22 +42,6 @@ export function isReady(): boolean {
 }
 
 export const assistantName = (): string => (settings().assistant.service === "local" ? TEXT.localModel : "Lumo");
-
-/** The server of a model that runs on another machine; empty for one on this device. */
-function otherHost(): string {
-  try {
-    const { hostname } = new URL(settings().assistant.localUrl);
-    return /^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(hostname) ? "" : hostname;
-  } catch {
-    return "";
-  }
-}
-
-export const whereItGoes = (): string => {
-  if (settings().assistant.service !== "local") return TEXT.goesToProton;
-  const host = otherHost();
-  return host ? TEXT.goesTo.replace("{}", host) : TEXT.staysHere;
-};
 
 /** "Lumo", or only that it is an assistant: a model of one's own has no name to call it by. */
 const isNamed = (): boolean => settings().assistant.service !== "local";
@@ -88,11 +73,11 @@ export function assistantError(error: unknown): string {
 }
 
 /** Reads the chosen files for a question, one after the other. */
-export async function readFiles(files: readonly PickedFile[]): Promise<AskedFile[]> {
+export async function readFiles(files: readonly { file: PickedFile; text?: string }[]): Promise<AskedFile[]> {
   const read: AskedFile[] = [];
-  for (const { id, name } of files) {
+  for (const { file: { id, name }, text } of files) {
     try {
-      read.push(await toAsked(name, await readPicked(id)));
+      read.push(text === undefined ? await toAsked(name, await readPicked(id)) : { name, text });
     } catch (error) {
       throw new Error(`${name}: ${assistantError(error)}`);
     }
@@ -110,18 +95,30 @@ export async function listModels(): Promise<Model[]> {
   }
 }
 
+/** The whole answer, or what there was of it when it was stopped, and what the model wants the app to do. */
+export interface Reply {
+  text: string;
+  calls: ToolCall[];
+}
+
+/** Models of the user's own that cannot use tools; known until the app stops. */
+const plain = new Set<string>();
+
+/** Whether the chosen model can work in the notes, as far as that is known. */
+export const canWork = (): boolean => !plain.has(settings().assistant.localModel) || settings().assistant.service !== "local";
+
 export interface Asked {
-  /** The whole answer, or what there was of it when it was stopped. */
-  answer: Promise<string>;
+  answer: Promise<Reply>;
   stop(): void;
 }
 
 /** Asks the chosen model. `onProgress` gets the answer as it grows; it is empty while the model only thinks. */
-export function ask(messages: readonly ChatMessage[], onProgress: (text: string) => void): Asked {
+export function ask(messages: readonly ChatMessage[], onProgress: (text: string) => void, tools: readonly Tool[] = []): Asked {
   const { assistant } = settings();
   const { service } = assistant;
   const id = ++count;
   let text = "";
+  const calls = new Calls();
   let failed: unknown;
   let isStopped = false;
   let end: () => void = () => undefined;
@@ -134,23 +131,33 @@ export function ask(messages: readonly ChatMessage[], onProgress: (text: string)
   const onLine = (line: string): void => {
     if (isStopped || failed) return;
     try {
-      text += readLine(line);
-      onProgress(withoutThoughts(text));
+      const { text: more, calls: pieces } = readLine(line);
+      pieces.forEach((piece) => calls.add({ ...piece, function: piece.function ?? {} }));
+      text += more;
+      if (more) onProgress(withoutThoughts(text));
     } catch (error) {
       failed = error;
     }
   };
-  const run = async (): Promise<string> => {
+  const send = async (offered: readonly Tool[]): Promise<void> => {
+    if (service === "off") throw new Error(TEXT.noKey);
+    await Promise.race([assistantHost.ask(id, service, assistant, messages, offered, onLine), stopped]);
+    if (failed) throw failed;
+  };
+  const run = async (): Promise<Reply> => {
     try {
-      if (service === "off") throw new Error(TEXT.noKey);
-      await Promise.race([assistantHost.ask(id, service, assistant, messages, onLine), stopped]);
-      if (failed) throw failed;
+      const offered = canWork() ? tools : [];
+      await send(offered).catch((error: unknown) => {
+        if (isStopped || !offered.length || service !== "local" || !/^assistant status 400: .*tool/is.test(String(error instanceof Error ? error.message : error))) throw error;
+        plain.add(assistant.localModel);
+        return send([]);
+      });
     } catch (error) {
       if (!isStopped) throw new Error(assistantError(error));
     }
     const answer = withoutThoughts(text).trim();
-    if (!answer && !isStopped) throw new Error(TEXT.askEmpty);
-    return answer;
+    if (!answer && !calls.all.length && !isStopped) throw new Error(TEXT.askEmpty);
+    return { text: answer, calls: calls.all };
   };
   return { answer: run(), stop };
 }

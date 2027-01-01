@@ -91,6 +91,7 @@
   --tile: 1.5rem;
   --tile-icon: 0.875rem;
   --row: 2.375rem;
+  --row-gap: 0.125rem;
   --tool: 2.25rem;
   --row-tall: 3rem;
   --row-two: 3.25rem;
@@ -98,6 +99,11 @@
   --account: 2.75rem;
   --button: 2.125rem;
   --menu-width: 16rem;
+  --card: 8.5rem;
+  --card-wide: 10rem;
+  --leading-card: 1.1875rem;
+  --vault-card: 11rem;
+  --find: 14rem;
   --popup-max: 32rem;
   --typing-rows: 8.5;
   --look-columns: 10;
@@ -105,7 +111,10 @@
   --look-dot: 1.125rem;
   --dialog: 28rem;
   --dialog-file: 60rem;
-  --dialog-transfer: 34rem;
+  --dialog-export: 34rem;
+  --dialog-import: 48rem;
+  --dialog-import-height: 37rem;
+  --transfer-bar: 0.375rem;
   --check-row: 1.875rem;
   --log: 30rem;
   --check-list: 16rem;
@@ -127,11 +136,14 @@
   --ask-large: 42rem;
   --ask-large-height: 38rem;
   --ask-input: 10rem;
+  --ask-deed: 12rem;
   --titlebar: 2.25rem;
+  /* A tab, and the narrowest it gets before the tabs scroll */
+  --tab: 12rem;
+  --tab-least: 7rem;
   --win-btn: 2.875rem;
   --sidebar: 14.5rem;
   --list: 20rem;
-  --versions: 19rem;
   /* A field or a file of a note */
   --chip: 3.25rem;
   --chip-loading: 10rem;
@@ -141,15 +153,22 @@
   --picture: 32rem;
   --picture-wait: 12rem;
   /* The widest a note gets, and the list of vaults */
-  --measure: 44rem;
+  --measure: 68rem;
+  --measure-window: 44rem;
+  --beside: 6%;
   --measure-list: 30rem;
+  --measure-home: 58rem;
 
   /* Motion */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-fade: ease-out;
+  --ease-leave: cubic-bezier(0, 0, 0.6, 1);
   --dur-fast: 140ms;
   --dur-move: 220ms;
+  --dur-roll: 320ms;
   --travel: 0.75rem;
   --press: 0.96;
+  --grow: 0.98;
 
   color-scheme: dark;
 }
@@ -157,6 +176,7 @@
 /* A phone: what is tapped is at least 48 px, and the page has its bar at the bottom */
 :root.is-phone {
   --row: 3rem;
+  --row-gap: 0rem;
   --row-tall: 3.5rem;
   --row-note: 4rem;
   --tool: 3rem;
@@ -171,16 +191,16 @@
   --dock-icon: 1.375rem;
   --account-icon: 1.5rem;
   --dock-edge: 1.125rem;
-  --card: 8.5rem;
-  --leading-card: 1.1875rem;
   --vault-card: 6.75rem;
   --chip-max: 16rem;
   --tile: 2.25rem;
   --tile-icon: 1.25rem;
   --text-title: 1.75rem;
   --pull: 4.5rem;
-  --mark-tool: 2.25rem;
-  --segment-gap: 0.625rem;
+  --mark-tool: 2.5rem;
+  --segment-gap: 0.5rem;
+  --check-row: var(--row);
+  --small-target: 2.5rem;
   --sheet-handle: 2rem;
 }
 

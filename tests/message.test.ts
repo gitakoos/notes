@@ -40,6 +40,12 @@ describe("message", () => {
     expect(message(new Error("unexpected answer"))).toBe(TEXT.oddAnswer);
   });
 
+  it("gives Proton's own reason for a refusal it has no words for", () => {
+    const refused = (reason: string): string => `2027-01-01T00:07:18Z  WARN pass/src/utils.rs:37: Proton says: The network is closed\nError: Error updating item\n\nCaused by:\n    Could not perform operation. Reason: ${reason}`;
+    expect(message(failure(refused("NotAllowed (400 Bad Request)")))).toBe(`${TEXT.refused} The network is closed`);
+    expect(message(failure(refused("PermissionDenied (422 Unprocessable Entity)")))).toBe(TEXT.noPermission);
+  });
+
   it("says that Proton got too many requests, however the CLI tells it", () => {
     expect(message(failure("Error: Error updating item\n\nCaused by:\n    Invalid status code: 429 Too Many Requests"))).toBe(TEXT.tooMany);
     expect(message(failure("Error: Error updating item\n\nCaused by:\n    Could not perform operation. Reason: Banned (422 Unprocessable Entity)"))).toBe(TEXT.tooMany);

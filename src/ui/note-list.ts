@@ -7,7 +7,7 @@ import { notesUnder } from "../pass/tree";
 import { markOf } from "../pass/waiting";
 import { realId } from "../places";
 import { changeSettings, settings } from "../settings";
-import { isRead, openContent, openPath, openVault, selectedNotes, type AppState } from "../state";
+import { canWrite, isRead, openContent, openPath, openVault, selectedNotes, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, takeWordsAsTyped } from "./dom";
@@ -15,13 +15,16 @@ import { dragRow } from "./drag";
 import { newItemRow, noteIcon } from "./kinds";
 import { Limits, Seen } from "./limits";
 import { savingDot } from "./marks";
+import { play } from "./motion";
 import { renameRow } from "./naming";
 import type { ContextMenu, MenuItem } from "./popover";
 import { previewWords } from "./preview";
 import { folderChanges, isLostByTrash, noteChoices, noteItems, trashNote, type NamingList } from "./prompts";
 import { withTools } from "./row-tools";
 import { skeletonRows } from "./sidebar";
+import { onMiddleClick } from "./tab-strip";
 import { noteSortTool } from "./sorting";
+import { movesWindow } from "./window-drag";
 
 const NOTES_STEP = 60;
 
@@ -67,7 +70,7 @@ export class NoteList {
     });
     const head = el("header", "notes-head", [this.name, noteSortTool(menu, redraw), this.add, more]);
     this.node = el("section", "notes", [head, el("label", "search-field", [icon(ICONS.search), this.search]), this.list, this.selection]);
-    for (const part of [this.node, head, this.name]) part.setAttribute("data-tauri-drag-region", "");
+    movesWindow(this.node);
   }
 
   render(state: AppState): void {
@@ -80,6 +83,7 @@ export class NoteList {
       this.isAsking = false;
     }
     this.add.disabled = !isRead(state);
+    this.add.hidden = !canWrite(state, state.vaultId);
     this.renderSelection(state);
     if (!this.seen.isNew([openContent(state), place, state.noteId, state.selected, state.error, isRead(state), settings().kinds, new Date().toDateString()])) return;
     const folder = openPath(state).at(-1);
@@ -92,8 +96,9 @@ export class NoteList {
     if (focused) this.rowOf(focused)?.querySelector("button")?.focus({ preventScroll: true });
   }
 
-  /** Another folder is listed from its top, unless the open note is further down. */
-  scrollToOpen(): void {
+  /** Another folder is listed: from its top, unless the open note is further down. */
+  arrive(): void {
+    play(this.list);
     this.list.scrollTop = 0;
     this.list.querySelector(".current")?.scrollIntoView({ block: "nearest" });
   }
@@ -123,9 +128,10 @@ export class NoteList {
       changeSettings({ notePreviews: !notePreviews });
       this.redraw();
     };
-    const [first, ...others] = folder ? folderChanges(actions, folder, openContent(state), menu, () => this.folders.rename(folder.id)) : this.folders.vaultMenu(state.vaultId ?? "");
+    const isWritable = canWrite(state, state.vaultId);
+    const [first, ...others] = !isWritable ? [] : folder ? folderChanges(actions, folder, openContent(state), menu, () => this.folders.rename(folder.id)) : this.folders.vaultMenu(state.vaultId ?? "");
     return [
-      ...(isRead(state) ? [...newItemRow(actions, menu), { label: folder ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.folders.newFolder(state.folderId) }] : []),
+      ...(isRead(state) && isWritable ? [...newItemRow(actions, menu), { label: folder ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.folders.newFolder(state.folderId) }] : []),
       { label: notePreviews ? TEXT.hidePreviews : TEXT.showPreviews, icon: ICONS.text, run: showPreviews },
       { label: TEXT.graph, icon: ICONS.graph, run: () => actions.openGraph() },
       { label: TEXT.importNotes, icon: ICONS.importNotes, divider: true, run: () => actions.importNotes() },
@@ -155,12 +161,14 @@ export class NoteList {
     const place = note.folderId === state.folderId ? undefined : openContent(state).folders.find(({ id }) => id === note.folderId);
     const name = button(
       "note-row-open",
-      [head, snippet ? el("span", "note-row-words", [snippet.before, el("mark", "", [snippet.hit]), snippet.after]) : words ? el("span", "note-row-words", [words]) : null, place ? el("span", "note-row-place", [icon(ICONS.folder), place.name]) : null],
+      [head, snippet ? el("span", "note-row-words", [snippet.before, el("mark", "", [snippet.hit]), snippet.after]) : words ? el("span", "note-row-words", [words]) : null, place ? el("span", "note-row-place", [icon(ICONS.folder), el("span", "", [place.name])]) : null],
       (event) => this.pick(event, note.id),
     );
     name.dataset.open = "";
     name.addEventListener("dblclick", () => this.actions.setEditing(true));
     const row = el("div", "note-row", [name]);
+    const openInTab = (): void => this.actions.openNote(note.id, true);
+    onMiddleClick(row, openInTab);
     row.dataset.id = note.id;
     const isSelected = state.selected.has(note.id);
     const isCurrent = note.id === state.noteId && !state.selected.size;
@@ -170,8 +178,9 @@ export class NoteList {
     if (isSelected) name.setAttribute("aria-pressed", "true");
     dragRow(row, () => ({ notes: isSelected ? selectedNotes(state).map((n) => n.id) : [note.id], name: note.title || TEXT.untitled }));
     const select = { label: TEXT.select, icon: ICONS.select, keys: "Ctrl", run: () => this.actions.select([...state.selected, note.id]) };
+    const inTab: MenuItem[] = state.noteId === null || isCurrent ? [] : [{ label: TEXT.openInTab, icon: ICONS.add, run: openInTab }];
     const items = (): MenuItem[] =>
-      isSelected && state.selected.size > 1 ? this.selectedItems(state) : noteItems(this.actions, note, openContent(state), this.menu, () => this.rename(note.id)).flatMap((item) => (item.divider ? [select, item] : [item]));
+      isSelected && state.selected.size > 1 ? this.selectedItems(state) : [...inTab, ...noteItems(this.actions, note, openContent(state), this.menu, () => this.rename(note.id)).flatMap((item) => (item.divider ? [select, item] : [item]))];
     return withTools(row, this.menu, [{ label: TEXT.trash, icon: ICONS.trash, run: () => trashNote(this.actions, note) }], items);
   }
 
@@ -192,7 +201,7 @@ export class NoteList {
       this.actions.openNote(id);
       return;
     }
-    const selected = new Set(state.selected.size || !state.noteId ? state.selected : [state.noteId]);
+    const selected = new Set(state.selected.size || !state.noteId || !this.rowOf(state.noteId) ? state.selected : [state.noteId]);
     if (event.shiftKey) {
       const order = [...this.list.querySelectorAll<HTMLElement>(".note-row")].map((row) => row.dataset.id!);
       const from = Math.max(0, order.indexOf(this.selectFrom ?? state.noteId ?? id));
@@ -220,12 +229,13 @@ export class NoteList {
       );
       return;
     }
+    const isWritable = canWrite(state, state.vaultId);
     const move: HTMLButtonElement = iconButton(TEXT.moveTo, ICONS.move, () => this.menu.toggleUnder(move, noteChoices(this.actions, ids, openContent(state))));
     this.selection.replaceChildren(
       el("div", "selection-row", [
         el("span", "selection-count", [`${notes.length} ${TEXT.selectedCounted}`]),
-        openContent(state).folders.length ? move : null,
-        iconButton(TEXT.trash, ICONS.trash, () => this.ask(true)),
+        isWritable && openContent(state).folders.length > 0 && move,
+        isWritable && iconButton(TEXT.trash, ICONS.trash, () => this.ask(true)),
         iconButton(TEXT.clearSelection, ICONS.close, () => this.actions.select([])),
       ]),
     );
@@ -238,7 +248,7 @@ export class NoteList {
 
   private trashSelected(): void {
     const { state } = this;
-    if (!state) return;
+    if (!state || !canWrite(state, state.vaultId)) return;
     if (state.selected.size) return this.ask(true);
     const id = document.activeElement?.closest<HTMLElement>(".note-row")?.dataset.id;
     const note = openContent(state).notes.find((n) => n.id === id);
@@ -248,9 +258,10 @@ export class NoteList {
   private selectedItems(state: AppState): MenuItem[] {
     const ids = selectedNotes(state).map((note) => note.id);
     const content = openContent(state);
+    const isWritable = canWrite(state, state.vaultId);
     return [
-      ...(content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => this.menu.again(noteChoices(this.actions, ids, content)) }] : []),
-      { label: `${TEXT.trash} (${ids.length})`, icon: ICONS.trash, run: () => this.ask(true) },
+      ...(isWritable && content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => this.menu.again(noteChoices(this.actions, ids, content)) }] : []),
+      ...(isWritable ? [{ label: `${TEXT.trash} (${ids.length})`, icon: ICONS.trash, run: () => this.ask(true) }] : []),
       { label: TEXT.clearSelection, icon: ICONS.close, run: () => this.actions.select([]), divider: true },
     ];
   }

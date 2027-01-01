@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isFreeName, parseAttachments, parseCreatedId, parseHistory, parseImported, parseReading, parseVaults, unopenedIn } from "../src/pass/model";
+import { isFreeName, freeName, isSection, type ExtraField, parseAttachments, parseCreatedId, parseHistory, parseImported, parseNote, parseReading, parseVaults, unopenedIn } from "../src/pass/model";
 
 const parseNotes = (json: string) => parseReading(json, "").notes;
 const parseFolders = (json: string) => parseReading(json, "").folders;
@@ -24,6 +24,11 @@ describe("parseVaults", () => {
     ]);
   });
 
+  it("tells what a vault shared by somebody else can be used for, and drops a word it does not know", () => {
+    const vaults = [{ name: "A", share_id: "a", access: "view" }, { name: "B", share_id: "b", access: "edit" }, { name: "C", share_id: "c", access: "all" }];
+    expect(parseVaults(JSON.stringify({ vaults }))).toEqual([{ name: "A", shareId: "a", access: "view" }, { name: "B", shareId: "b", access: "edit" }, { name: "C", shareId: "c" }]);
+  });
+
   it("takes the icon and colour chosen in Proton Pass, and nothing that is not a number from 1", () => {
     const vaults = [{ name: "A", share_id: "a", icon: 30, color: 10 }, { name: "B", share_id: "b", icon: 0, color: "red" }];
     expect(parseVaults(JSON.stringify({ vaults }))).toEqual([{ name: "A", shareId: "a", icon: 30, color: 10 }, { name: "B", shareId: "b" }]);
@@ -46,6 +51,12 @@ describe("the notes of a reading", () => {
 
   it("leaves out trashed notes", () => {
     expect(parseNotes(JSON.stringify({ items: [item({ state: "Trashed" })] }))).toEqual([]);
+  });
+
+  it("reads one from the trash only when that is wanted", () => {
+    const answer = JSON.stringify({ item: item({ state: "Trashed" }) });
+    expect(parseNote(answer)).toBeNull();
+    expect(parseNote(answer, true)).toMatchObject({ itemId: "i1", title: "Cím" });
   });
 
   it("puts the newest modified note first", () => {
@@ -202,6 +213,40 @@ describe("extra fields", () => {
     expect(isFreeName("PIN", [door])).toBe(true);
     expect(isFreeName(" door CODE ", [door])).toBe(false);
     expect(isFreeName("a=b", [])).toBe(true);
+  });
+});
+
+describe("a section of a note", () => {
+  const field = (value: string, over: Partial<ExtraField> = {}): ExtraField => ({ name: "Text", kind: "text", value, ...over });
+
+  it("is every text field of a note, a short and an empty one too", () => {
+    expect(isSection(field("12"), {})).toBe(true);
+    expect(isSection(field("", { isEmpty: true }), {})).toBe(true);
+  });
+
+  it("is never a hidden value, a date or a fixed field", () => {
+    expect(isSection(field("12", { kind: "hidden" }), {})).toBe(false);
+    expect(isSection(field("12", { kind: "timestamp" }), {})).toBe(false);
+    expect(isSection(field("a".repeat(200), { place: "public-key" }), { kind: "ssh-key" })).toBe(false);
+  });
+
+  it("is in another item only a text of more than eighty characters or with lines", () => {
+    expect(isSection(field("a".repeat(80)), { kind: "custom" })).toBe(false);
+    expect(isSection(field("one\n"), { kind: "custom" })).toBe(false);
+    expect(isSection(field("a".repeat(81)), { kind: "custom" })).toBe(true);
+    expect(isSection(field("one\ntwo"), { kind: "custom" })).toBe(true);
+  });
+});
+
+describe("a free name", () => {
+  const named = (name: string): ExtraField => ({ name, kind: "text", value: "" });
+
+  it("is the wanted one when nothing has it", () => {
+    expect(freeName("Section", [named("Other")])).toBe("Section");
+  });
+
+  it("gets the first free number otherwise", () => {
+    expect(freeName("Section", [named("section"), named("Section 2")])).toBe("Section 3");
   });
 });
 

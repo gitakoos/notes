@@ -1,5 +1,5 @@
 import { plainText } from "./markdown";
-import type { Note } from "./model";
+import { isSection, type Note } from "./model";
 import { fieldsOf } from "./waiting";
 
 /** Lower case without accents, so "arvizturo" finds "árvíztűrő". */
@@ -46,6 +46,42 @@ export function findInTexts(notes: readonly Note[], query: string): Note[] {
   return words.length ? notes.filter((note) => words.every((word) => folded(note).text.includes(word))) : [];
 }
 
+const shownTexts = new WeakMap<Note, Folded>();
+
+/** Where words stand in a text, whatever marks, capitals, accents and line breaks are between them; null when they are not there. */
+export function findPassage(text: string, words: string): Range | null {
+  const read = (from: string): { joined: string; at: number[] } => {
+    let last = " ";
+    const signs = [...from.matchAll(/[^]/gu)].flatMap(({ 0: sign, index }) => {
+      if (/[*_=~`|\\]/.test(sign)) return [];
+      const shown = /\s/.test(sign) ? " " : fold(sign);
+      if (shown === " " && last === " ") return [];
+      last = shown;
+      return [{ sign: shown, at: index }];
+    });
+    return { joined: signs.map(({ sign }) => sign).join(""), at: signs.flatMap(({ sign, at }) => Array<number>(sign.length).fill(at)) };
+  };
+  const own = read(text);
+  const wanted = read(words.trim());
+  const from = wanted.joined ? own.joined.indexOf(wanted.joined) : -1;
+  if (from < 0) return null;
+  const end = own.at[from + wanted.joined.length - 1]!;
+  return { from: own.at[from]!, to: end + String.fromCodePoint(text.codePointAt(end)!).length };
+}
+
+/** The notes that have any word of a query in their title or text, the ones with the most of them first. The fields are left out: this is for the assistant. */
+export function rankNotes(notes: readonly Note[], query: string): Note[] {
+  const words = [...new Set(wordsOf(query))];
+  const ranked = notes.flatMap((note) => {
+    const known = shownTexts.get(note) ?? { title: fold(note.title), text: fold(note.text) };
+    shownTexts.set(note, known);
+    const inTitle = words.filter((word) => known.title.includes(word)).length;
+    const inText = words.filter((word) => !known.title.includes(word) && known.text.includes(word)).length;
+    return inTitle + inText ? [{ note, rank: (inTitle + inText) * 10 + inTitle }] : [];
+  });
+  return ranked.sort((a, b) => b.rank - a.rank || (a.note.modified < b.note.modified ? 1 : -1)).map(({ note }) => note);
+}
+
 export interface Range {
   from: number;
   to: number;
@@ -85,9 +121,12 @@ function cut(line: string, { from, to }: Range): Snippet {
   return { before: `${start ? "…" : ""}${line.slice(start, from).trimStart()}`, hit: line.slice(from, to), after: line.slice(to, to + AFTER) };
 }
 
-/** The first line of a note's text that has a word of the query. */
+/** The text of a note and of its sections, as they stand under each other. */
+export const wholeText = (note: Note): string => [note.text, ...fieldsOf(note).filter((field) => isSection(field, note)).map(({ value }) => value)].join("\n");
+
+/** The first line of a note that has a word of the query. */
 export function snippetOf(note: Note, query: string): Snippet | null {
-  const lines = plainText(note.text).split("\n");
+  const lines = plainText(wholeText(note)).split("\n");
   for (const phrase of [fold(query.trim()), ...wordsOf(query)]) {
     const line = lines.find((l) => fold(l).includes(phrase));
     const range = line === undefined ? undefined : findRanges(line, phrase)[0];

@@ -5,6 +5,7 @@
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use sha2::{Digest, Sha256};
 
@@ -182,6 +183,41 @@ pub fn seal_file(mut from: impl Read, to: &Path) -> Result<(), String> {
     })
 }
 
+/// Keeps files that were read from Proton up to this much; the ones not looked at for the longest time go first.
+pub const MAX_SEEN_BYTES: u64 = 500_000_000;
+
+/// The folder beside an account's file with the files that were read from Proton to be shown.
+pub fn seen_folder(file: &Path) -> PathBuf {
+    file.with_extension("seen")
+}
+
+/// The bytes of a file that was read before, or `None`. One that is damaged goes, so that it is read again.
+pub fn read_seen(sealed: &Path) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    if open_file(sealed, &mut bytes).is_err() {
+        let _ = fs::remove_file(sealed);
+        return None;
+    }
+    let _ = fs::File::options().append(true).open(sealed).and_then(|file| file.set_modified(std::time::SystemTime::now()));
+    Some(bytes)
+}
+
+/// Deletes the files that were not looked at for the longest time until the rest is not more than `most`.
+pub fn trim_seen(folder: &Path, most: u64) -> Result<(), String> {
+    let entries = fs::read_dir(folder).map_err(|e| e.to_string())?.flatten();
+    let mut files: Vec<_> = entries.filter_map(|entry| entry.metadata().ok().and_then(|about| Some((about.modified().ok()?, about.len(), entry.path())))).collect();
+    files.sort();
+    let mut all: u64 = files.iter().map(|(_, size, _)| size).sum();
+    for (_, size, path) in files {
+        if all <= most {
+            break;
+        }
+        fs::remove_file(path).map_err(|e| e.to_string())?;
+        all -= size;
+    }
+    Ok(())
+}
+
 /// Writes out what `seal_file` encrypted.
 pub fn open_file(from: &Path, out: &mut (impl Write + ?Sized)) -> Result<(), String> {
     let mut from = fs::File::open(from).map_err(|_| "the waiting file is gone")?;
@@ -236,10 +272,25 @@ pub fn set_aside(file: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Deletes a file, its changes, its waiting files, the ones that were set aside, and one that a crash left half written.
+/// How many times a store was cleared. Held while a seen file is written, so that none can come after a sign-out.
+static CLEARS: Mutex<u64> = Mutex::new(0);
+
+pub fn clears() -> u64 {
+    *CLEARS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Keeps a file that was read from Proton, unless the user signed out since `clears` was asked for.
+pub fn keep_seen(bytes: &[u8], to: &Path, clears: u64) -> Result<(), String> {
+    let now = CLEARS.lock().unwrap_or_else(PoisonError::into_inner);
+    if *now == clears { seal_file(bytes, to) } else { Ok(()) }
+}
+
+/// Deletes a file, its changes, its waiting and its seen files, the ones that were set aside, and one that a crash left half written.
 pub fn clear(file: &Path) -> Result<(), String> {
+    let mut clears = CLEARS.lock().unwrap_or_else(PoisonError::into_inner);
+    *clears += 1;
     let set_aside = (1..).map(|n| aside(file, n)).take_while(|places| places.iter().any(|path| path.exists())).flatten();
-    let all = [file.to_path_buf(), changes(file), files_folder(file), file.with_extension("new")].into_iter().chain(set_aside);
+    let all = [file.to_path_buf(), changes(file), files_folder(file), seen_folder(file), file.with_extension("new")].into_iter().chain(set_aside);
     for path in all.filter(|path| path.exists()) {
         if path.is_dir() { fs::remove_dir_all(path) } else { fs::remove_file(path) }.map_err(|e| e.to_string())?;
     }
@@ -379,6 +430,44 @@ mod tests {
         keep_only(&folder, &[folder.join("b.bin")]).unwrap();
         assert_eq!(fs::read_dir(&folder).unwrap().map(|entry| entry.unwrap().file_name()).collect::<Vec<_>>(), ["b.bin"]);
         fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn the_files_looked_at_last_stay_when_there_are_too_many() {
+        let folder = seen_folder(&file("seen"));
+        let sealed = |name: &str| folder.join(name);
+        for (name, minutes) in [("old.bin", 3), ("older.bin", 5), ("new.bin", 0)] {
+            seal_file([7u8; 10].as_slice(), &sealed(name)).unwrap();
+            let at = std::time::SystemTime::now() - std::time::Duration::from_secs(minutes * 60);
+            fs::File::options().append(true).open(sealed(name)).unwrap().set_modified(at).unwrap();
+        }
+        let one = fs::metadata(sealed("new.bin")).unwrap().len();
+        assert_eq!(read_seen(&sealed("older.bin")).as_deref(), Some([7u8; 10].as_slice()));
+        trim_seen(&folder, one * 2).unwrap();
+        assert!(sealed("older.bin").exists() && sealed("new.bin").exists() && !sealed("old.bin").exists());
+        fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_comes_after_the_sign_out_is_not_kept() {
+        let file = file("seen-late");
+        let before = clears();
+        clear(&file).unwrap();
+        let sealed = seen_folder(&file).join("a.bin");
+        keep_seen(&[1; 10], &sealed, before).unwrap();
+        assert!(!sealed.exists());
+        fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_damaged_seen_file_goes() {
+        let sealed = seen_folder(&file("seen-damaged")).join("a.bin");
+        assert_eq!(read_seen(&sealed), None);
+        fs::create_dir_all(sealed.parent().unwrap()).unwrap();
+        fs::write(&sealed, b"garbage").unwrap();
+        assert_eq!(read_seen(&sealed), None);
+        assert!(!sealed.exists());
+        fs::remove_dir_all(sealed.parent().unwrap().parent().unwrap()).unwrap();
     }
 
     #[test]

@@ -112,11 +112,11 @@ function asExtra({ section, place, ...field }: ExtraField): ExtraField {
   return section ? { ...field, name: `${section}: ${field.name}`.slice(0, MAX_NAME) } : field;
 }
 
-/** What a note takes with it when Proton gets it as a new one: its fields go again, and the files that only wait here. A hidden field without its value cannot. An item that is not a note is made with its fields, so they stand there empty until then. */
+/** What a note takes with it when Proton gets it as a new one: its fields go again, a section with only a title too, and the files that only wait here. A hidden field without its value cannot. An item that is not a note is made with its fields, so they stand there empty until then. */
 export function asNew(note: Note): Pick<Note, "fields" | "hasFiles" | "waiting"> {
   const all = fieldsOf(note).map(asExtra);
   const added = all
-    .filter((field) => field.value && !field.isEmpty)
+    .filter((field) => (field.isEmpty ? !note.kind && field.kind === "text" : field.value))
     .map((to): NoteChange => ({ id: crypto.randomUUID(), kind: "field", from: note.kind ? emptied(to) : null, to }));
   const files = waitingOf(note).flatMap((change): NoteChange[] => (change.kind === "attach" ? [{ id: change.id, kind: "attach", name: change.name, size: change.size }] : []));
   const waiting = [...added, ...files];

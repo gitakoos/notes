@@ -6,7 +6,7 @@ import { markOf } from "../pass/waiting";
 import { settings } from "../settings";
 import { lastNotes, type AppState } from "../state";
 import { TEXT } from "../text";
-import { noteCount, readingProgress, shownVaults } from "../vaults";
+import { noteCount, readingProgress, shownVaults, vaultWords } from "../vaults";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, vaultTile } from "./dom";
 import { noteIcon } from "./kinds";
@@ -20,6 +20,16 @@ import { withMenu } from "./row-tools";
 
 const LAST_NOTES = 4;
 const MAX_VAULTS = 12;
+
+/** A note as a card: its title, the start of its text, where it is and its date. */
+export function noteCard(note: Note, state: AppState, actions: Actions): HTMLButtonElement {
+  const place = state.contents[note.shareId]?.folders.find(({ id }) => id === note.folderId)?.name ?? state.vaults.find(({ shareId }) => shareId === note.shareId)?.name;
+  const title = el("h3", "card-title", [note.kind ? icon(noteIcon(note)) : null, el("span", "row-title", [note.title || TEXT.untitled]), savingDot(markOf(note))]);
+  return button("card", [title, el("div", "card-words", previewLines(note)), el("p", "card-place", [el("span", "", [place ? `${place},` : ""]), el("span", "", [formatShortDate(note.modified)])])], () => actions.openNote(note.id));
+}
+
+/** Empty cards keep the place of the notes while they are read the first time. */
+export const waitingCards = (count: number): HTMLElement[] => Array.from({ length: count }, () => el("div", "card skeleton"));
 
 /** The first page of a phone: the search, the last notes as cards, and the vaults in a row that scrolls sideways. */
 export class HomePage {
@@ -56,7 +66,7 @@ export class HomePage {
     this.account.querySelector(".dot")?.remove();
     this.account.append(accountDot(state) ?? "");
     const isWaiting = progress !== null && !this.hasShownRecent;
-    const cards = isWaiting ? Array.from({ length: LAST_NOTES }, () => el("div", "card skeleton")) : lastNotes(state, LAST_NOTES).map((note) => this.card(note, state));
+    const cards = isWaiting ? waitingCards(LAST_NOTES) : lastNotes(state, LAST_NOTES).map((note) => noteCard(note, state, this.actions));
     this.hasShownRecent ||= !isWaiting && cards.length > 0;
     this.recentPart.hidden = !cards.length;
     this.recent.replaceChildren(...cards);
@@ -66,15 +76,9 @@ export class HomePage {
     this.vaults.scrollLeft = scrolled;
   }
 
-  private card(note: Note, state: AppState): HTMLElement {
-    const place = state.contents[note.shareId]?.folders.find(({ id }) => id === note.folderId)?.name ?? state.vaults.find(({ shareId }) => shareId === note.shareId)?.name;
-    const title = el("h3", "card-title", [note.kind ? icon(noteIcon(note)) : null, el("span", "row-title", [note.title || TEXT.untitled]), savingDot(markOf(note))]);
-    return button("card", [title, el("div", "card-words", previewLines(note)), el("p", "card-place", [[place, formatShortDate(note.modified)].filter(Boolean).join(", ")])], () => this.actions.openNote(note.id));
-  }
-
   private vaultCard(vault: Vault, state: AppState): HTMLElement {
     const count = noteCount(state, vault.shareId);
-    const card = button("vault-card", [el("span", "vault-card-head", [vaultTile(vault), savingDot(state.changing.has(vault.shareId) ? "pending" : vault.local)]), el("span", "row-title", [vault.name]), el("span", "row-place", [count === null ? " " : counted(count, TEXT.oneNote, TEXT.notesCounted)])], () => this.actions.openVault(vault.shareId));
+    const card = button("vault-card", [el("span", "vault-card-head", [vaultTile(vault), savingDot(state.changing.has(vault.shareId) ? "pending" : vault.local)]), el("span", "row-title", [vault.name]), el("span", "row-place", [vaultWords(vault, count) || " "])], () => this.actions.openVault(vault.shareId));
     card.dataset.open = "";
     card.dataset.id = card.dataset.vault = vault.shareId;
     const rename = (): void => renameRow(card, vault.name, TEXT.vaultName, (name) => this.actions.changeVault(vault.shareId, { name }), this.redraw);
@@ -82,6 +86,6 @@ export class HomePage {
   }
 
   private allCard(state: AppState): HTMLElement {
-    return button("vault-card", [el("span", "vault-card-head", [el("span", "tile", [icon(ICONS.vaults)])]), el("span", "row-title", [TEXT.allVaults]), el("span", "row-place", [counted(state.vaults.length, TEXT.oneVault, TEXT.vaultsCounted)])], () => this.actions.showHome(true));
+    return button("vault-card", [el("span", "vault-card-head", [el("span", "tile", [icon(ICONS.vaults)])]), el("span", "row-title", [TEXT.all]), el("span", "row-place", [counted(state.vaults.length, TEXT.oneVault, TEXT.vaultsCounted)])], () => this.actions.showHome(true));
   }
 }

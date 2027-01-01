@@ -6,7 +6,7 @@ import { childFolders, countNotes, notesIn } from "../pass/tree";
 import { fieldsOf, markOf, waitingFiles } from "../pass/waiting";
 import { realId } from "../places";
 import { changeSettings, settings } from "../settings";
-import { isRead, openContent, openPath, openVault, type AppState } from "../state";
+import { canWrite, isRead, openContent, openPath, openVault, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, emptyPlace, icon, rowGroup, vaultTile } from "./dom";
@@ -74,13 +74,13 @@ export class PlaceView implements NamingList {
       changeSettings({ notePreviews: !notePreviews });
       this.redraw();
     };
+    const isWritable = this.state !== null && canWrite(this.state, this.state.vaultId);
     return [
-      ...newItemRow(this.actions, this.menu),
-      { label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) },
+      ...(isWritable ? [...newItemRow(this.actions, this.menu), { label: folderId ? TEXT.newSubfolder : TEXT.newFolder, icon: ICONS.folderAdd, run: () => this.newFolder(folderId) }] : []),
       noteSortItem(this.menu, this.redraw),
       { label: notePreviews ? TEXT.hidePreviews : TEXT.showPreviews, icon: ICONS.text, run: showPreviews },
       { label: TEXT.graph, icon: ICONS.graph, run: () => this.actions.openGraph() },
-      ...this.folderTools(),
+      ...(isWritable ? this.folderTools() : []),
     ];
   }
 

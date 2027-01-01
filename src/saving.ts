@@ -2,13 +2,13 @@ import { dropNote, findFolder, message, notify, patchNote, setNotes, store, tell
 import { keepNow } from "./keeping";
 import { inBackground, track } from "./background";
 import { moment } from "./moment";
-import { createItem, createNote, moveNote, OfflineError, readContent, readNote, SignedOutError, trashNote, updateNote } from "./pass/api";
+import { createItem, createNote, moveNote, OfflineError, readContent, readNote, readTrashed, SignedOutError, trashNote, updateNote } from "./pass/api";
 import { MAX_ITEM_BYTES, weightOf } from "./pass/lengths";
 import { plainText } from "./pass/markdown";
 import { changedElsewhere, findSaved, versionOf } from "./pass/merge";
-import { isFixed, type ItemKind, type Note } from "./pass/model";
+import { isFixed, type ExtraField, type ItemKind, type Note } from "./pass/model";
 import { cleanTitle, titleFrom } from "./pass/title";
-import { asNew, madeWith } from "./pass/waiting";
+import { asNew, holdsNew, isBlank, isMeant, madeWith } from "./pass/waiting";
 import { placeReady, realId, retryPlaces } from "./places";
 import { FINAL, isResting, SAVE_IDLE_MS } from "./refusals";
 import { SaveQueue } from "./save-queue";
@@ -57,6 +57,13 @@ async function keepOther(id: string, shareId: string, itemId: string): Promise<b
   return true;
 }
 
+/** The fields of a note that is in the trash, with the hidden values this device does not keep, if Proton still has them. */
+async function withSecrets(note: Note, itemId: string): Promise<ExtraField[]> {
+  if (!note.fields.some(isBlank)) return note.fields;
+  const theirs = (await readTrashed(note.shareId, itemId).catch(() => null))?.fields ?? [];
+  return note.fields.map((field) => (isBlank(field) ? (theirs.find((other) => isMeant(other, field)) ?? field) : field));
+}
+
 /** The fields an item was made with are in Proton. */
 function settleFields(id: string, { fields, done }: ReturnType<typeof madeWith>): void {
   const note = findNote(store.current, id);
@@ -77,7 +84,7 @@ async function save(id: string): Promise<void> {
   if (!note?.local) return;
   if (store.current.offline) return; // (it goes when Proton can be reached again)
   if (isResting()) return saves.retry(id);
-  if (!note.itemId && !note.title.trim() && !note.text.trim()) {
+  if (!note.itemId && !note.title.trim() && !note.text.trim() && !holdsNew(note)) {
     if (store.current.noteId === id) patchNote(id, { local: "draft" });
     else dropNote(note);
     return;
@@ -96,7 +103,8 @@ async function save(id: string): Promise<void> {
     let itemId = note.itemId ?? (await findSent({ ...note, shareId }));
     if (itemId) {
       if (note.itemId && !(await keepOther(id, shareId, itemId))) {
-        patchNote(id, { itemId: null, sent: undefined, known: undefined, local: "dirty" });
+        const fields = await withSecrets(findNote(store.current, id) ?? note, itemId);
+        patchNote(id, { itemId: null, sent: undefined, known: undefined, local: "dirty", fields });
         notify("ok", `${TEXT.madeAgain} ${title}${note.hasFiles ? `. ${TEXT.withoutFiles}` : ""}`);
         return await save(id);
       }
@@ -124,7 +132,7 @@ async function save(id: string): Promise<void> {
       withoutCopies(notes, id, itemId).map((n) => (n.id === id ? { ...n, itemId, sent: itemId ? undefined : n.sent, savedAt: moment(), known: unchanged ? undefined : [{ title, text }], local: unchanged ? undefined : "dirty", problem: undefined } : n)),
     );
     uploadedNote(note.itemId ? "changed" : "made", { ...now, title });
-    if (!note.itemId && now.folderId !== place.folderId) putInFolder([id], now.folderId);
+    if (!note.itemId && now.folderId !== place.folderId) void putInFolder([id], now.folderId);
     if (!note.itemId && findNote(store.current, id)?.waiting) void flushWaiting(id);
   } catch (error) {
     if (tellAway(error)) return patchNote(id, { local: "dirty" });
@@ -204,7 +212,7 @@ async function trashEach(ids: readonly string[], lossy: boolean): Promise<void> 
 const movedFrom = new Map<string, string | null>();
 
 /** Shows notes in a folder at once and tells Proton in the background. */
-export function putInFolder(ids: readonly string[], target: string | null): void {
+export function putInFolder(ids: readonly string[], target: string | null): Promise<unknown> {
   const folderId = realId(target);
   const notes = ids.map((id) => findNote(store.current, id)).filter((note) => note !== undefined);
   store.batch(() => {
@@ -213,7 +221,7 @@ export function putInFolder(ids: readonly string[], target: string | null): void
       patchNote(id, itemId ? { folderId, moving: true } : { folderId });
     }
   });
-  for (const { id, itemId } of notes) if (itemId) void move(id);
+  return Promise.all(notes.map(({ id, itemId }) => itemId && move(id)));
 }
 
 /** Tells Proton the folder a note is in here. Without a connection, after too many requests, or while Proton refuses the folder, it waits; a refused move is undone. */

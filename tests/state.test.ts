@@ -1,8 +1,24 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../src/pass/model";
-import { folderBeside, homelessNotes, INITIAL_STATE, lastNotes, stageOf } from "../src/state";
+import { canShare, canWrite, folderBeside, homelessNotes, INITIAL_STATE, lastNotes, stageOf } from "../src/state";
 
 const account = { id: "a", name: "a@example.com" };
+
+describe("a vault shared by somebody else", () => {
+  const vaults = [{ name: "Own", shareId: "own" }, { name: "Edited", shareId: "edited", access: "edit" as const }, { name: "Seen", shareId: "seen", access: "view" as const }];
+
+  it("can be written unless it is shared only to be looked at", () => {
+    expect(["own", "edited", "seen"].map((id) => canWrite({ vaults }, id))).toEqual([true, true, false]);
+  });
+
+  it("cannot be shared on", () => {
+    expect(["own", "edited", "seen"].map((id) => canShare({ vaults }, id))).toEqual([true, false, false]);
+  });
+
+  it("does not hold back a note whose vault is not known", () => {
+    expect(canWrite({ vaults }, "gone")).toBe(true);
+  });
+});
 
 describe("lastNotes", () => {
   const note = (id: string, modified: string, over: Partial<Note> = {}): Note => ({ id, modified, ...over }) as Note;

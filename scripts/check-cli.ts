@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const SUMS = {
-  "notes-pass.exe": "87620436db9ce911edd745c90fa97512805b4491fb1f6433c6ce04ad0742a0d1",
+  "notes-pass.exe": "cf7a89a93aa0d5e383da579643a9c912bbc1401363b3605040bb5cfe911d6564",
   "libcrypto-3-x64.dll": "88b1760db84d724cf5bc40be5dcbcd0a835e42c3ed239e397a61f73acabbf4c8",
   "vcruntime140.dll": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
 };

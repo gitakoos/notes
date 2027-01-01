@@ -1,10 +1,10 @@
 import { message, notify, store } from "./app-store";
 import { last } from "./last";
-import { localStore, waitingStore } from "./pass/api";
-import type { Account } from "./pass/model";
+import { localStore, seenStore, waitingStore } from "./pass/api";
+import type { Account, Attachment } from "./pass/model";
 import { packChanges, packSnapshot, unpackSnapshot, type Snapshot, type Unpacked } from "./pass/snapshot";
 import { hasOldSecrets, waitingFiles } from "./pass/waiting";
-import type { AppState } from "./state";
+import type { AppState, Files } from "./state";
 import { TEXT } from "./text";
 
 /** What changed is written to the encrypted copy this soon, so a crash loses at most the last words. */
@@ -21,10 +21,18 @@ let whole: (NonNullable<Unpacked["whole"]> & { length: number }) | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let writing: Promise<unknown> = Promise.resolve();
 
-const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent || a.uploads !== b.uploads || a.readAt !== b.readAt;
+const changed = (a: AppState, b: AppState | null): boolean => !b || a.contents !== b.contents || a.vaults !== b.vaults || a.recent !== b.recent || a.uploads !== b.uploads || a.readAt !== b.readAt || a.files !== b.files || a.assistantVaults !== b.assistantVaults;
 
-async function write(account: Account, { vaults, contents, recent, uploads, readAt }: AppState): Promise<void> {
-  const now: Snapshot = { account, vaults, contents, recent: [...recent], uploads: [...uploads], readAt };
+/** The lists of files that are known, of the notes that still have some. */
+const knownFiles = (files: Readonly<Record<string, Files>>, contents: AppState["contents"]): Record<string, Attachment[]> =>
+  Object.fromEntries(
+    Object.values(contents)
+      .flatMap(({ notes }) => notes)
+      .flatMap(({ id, hasFiles }) => (hasFiles && Array.isArray(files[id]) ? [[id, files[id]]] : [])),
+  );
+
+async function write(account: Account, { vaults, contents, recent, uploads, readAt, files, assistantVaults }: AppState): Promise<void> {
+  const now: Snapshot = { account, vaults, contents, recent: [...recent], uploads: [...uploads], readAt, files: knownFiles(files, contents), assistantVaults: assistantVaults === "all" ? "all" : [...assistantVaults] };
   // (a hidden value Proton has now must not stay in the whole copy)
   if (whole && !hasOldSecrets(whole.contents, contents)) {
     const changes = packChanges(now, whole.contents, whole.stamp);
@@ -70,6 +78,7 @@ export async function openKept(account: Account): Promise<void> {
   keeping = null;
   let keepError = "";
   let kept: Snapshot | null = null;
+  let known: Snapshot["files"] = {};
   whole = null;
   try {
     const files = await localStore.read(account.id);
@@ -78,6 +87,8 @@ export async function openKept(account: Account): Promise<void> {
     whole = unpacked?.whole ? { ...unpacked.whole, length: files.whole!.length } : null;
     const waiting = Object.values(kept?.contents ?? {}).flatMap(({ notes }) => notes.flatMap(waitingFiles));
     await waitingStore.keepOnly(account.id, waiting.map(({ id }) => id)).catch(() => undefined);
+    known = knownFiles(kept?.files ?? {}, kept?.contents ?? {});
+    await seenStore.keepOnly(account.id, Object.values(known).flatMap((files) => files.map(({ id }) => id))).catch(() => undefined);
   } catch (unreadable) {
     if (message(unreadable) === TEXT.noKeyring || String(unreadable).startsWith(NOT_OPENED)) throw unreadable;
     try {
@@ -100,7 +111,9 @@ export async function openKept(account: Account): Promise<void> {
     vaultId: open,
     folderId: null,
     noteId: null,
-    files: {},
+    tabs: last().tabs,
+    files: known,
+    assistantVaults: kept?.assistantVaults ?? [],
     ...(vaults.length ? { phase: "ready" as const } : {}),
   });
   written = store.current;

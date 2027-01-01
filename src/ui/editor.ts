@@ -14,7 +14,7 @@ import { foundPlaces, showPlaces } from "./found";
 import { liveText } from "./live-text";
 import { changeTable, tableKeys } from "./table-keys";
 import { drawAgain, textWorld, type TextWorld } from "./text-world";
-import { typingMenu, type MenuSource } from "./typing-menu";
+import { isTypingMenuOpen, typingMenu, type MenuSource } from "./typing-menu";
 
 /** The part of a text that differs from another, so only that is replaced and the cursor stays. */
 function difference(old: string, next: string): { from: number; to: number; insert: string } {
@@ -27,6 +27,7 @@ function difference(old: string, next: string): { from: number; to: number; inse
 
 /** Enter in a list or a quote goes on with it, and on an empty item ends it. */
 function continueList(view: EditorView): boolean {
+  if (view.state.readOnly) return false;
   const { main } = view.state.selection;
   const line = view.state.doc.lineAt(main.head);
   const { sign, ends } = nextLineSign(line.text);
@@ -57,22 +58,27 @@ export interface EditorEvents extends MenuSource {
   selected(x: number, y: number): void;
   /** The text is not written any more; only told on a phone. */
   unselected(): void;
-  /** The assistant was called at this place of the text. */
-  call(at: number): void;
+  /** The assistant was called at this place of the text; null where it cannot be. */
+  call: ((at: number) => void) | null;
   /** Pictures were pasted. */
   pasted(files: readonly File[]): void;
   /** The bytes the text may take, beside the title and the fields. */
   room(): number;
   /** What was pasted is longer than the room that is left. */
   tooLong(): void;
+  /** Nothing can be changed in the text, a task cannot be ticked either. */
+  isFixed(): boolean;
 }
 
 const nothing = (): void => undefined;
 /** For a text that is only shown. */
-export const SILENT: EditorEvents = { changed: nothing, edit: nothing, done: nothing, selected: nothing, unselected: nothing, call: nothing, pasted: nothing, room: () => MAX_ITEM_BYTES, tooLong: nothing, titles: () => [], commands: () => [], callable: () => [] };
+export const SILENT: EditorEvents = { changed: nothing, edit: nothing, done: nothing, selected: nothing, unselected: nothing, call: nothing, pasted: nothing, room: () => MAX_ITEM_BYTES, tooLong: nothing, isFixed: () => true, titles: () => [], commands: () => [], callable: () => [] };
 
 /** On a phone the line that is written stays this far over the keyboard, so the bar of the tools does not cover it. */
 const BAR_PX = 64;
+
+/** Keeps every change out but the ones that bring a newer text. */
+const fixedText = (isFixed: () => boolean): Extension => EditorState.transactionFilter.of((change) => (change.docChanged && change.annotation(Transaction.addToHistory) !== false && isFixed() ? [] : change));
 
 /** Lets nothing in that would make the text longer than a note can be. */
 const lengthLimit = (room: () => number, tooLong: () => void): Extension =>
@@ -99,6 +105,7 @@ export class Editor {
         doc: text,
         extensions: [
           history(),
+          fixedText(events.isFixed),
           lengthLimit(events.room, () => events.tooLong()),
           typingMenu(events),
           world ? textWorld.of(world) : [],
@@ -124,10 +131,15 @@ export class Editor {
           this.mode.of(this.modeExtension(false)),
           liveText,
           foundPlaces,
-          callPill((at) => events.call(at)),
+          events.call ? callPill(events.call) : pillField,
         ],
       }),
     });
+  }
+
+  /** Whether the list of what can be typed is open. */
+  get isOffering(): boolean {
+    return isTypingMenuOpen();
   }
 
   get text(): string {
@@ -325,12 +337,17 @@ export class Editor {
     return true;
   }
 
-  private onDoubleClick(event: MouseEvent): boolean {
-    if (this.isEditing) return false;
-    const at = this.view.posAtCoords({ x: event.clientX, y: event.clientY }) ?? this.view.state.doc.length;
+  /** Starts writing at this place of the window. */
+  writeAt(x: number, y: number): void {
+    const at = this.view.posAtCoords({ x, y }) ?? this.view.state.doc.length;
     this.events.edit();
     this.view.focus();
     this.view.dispatch({ selection: { anchor: at } });
+  }
+
+  private onDoubleClick(event: MouseEvent): boolean {
+    if (this.isEditing) return false;
+    this.writeAt(event.clientX, event.clientY);
     event.preventDefault();
     return true;
   }

@@ -1,5 +1,6 @@
-import { fileIn, isPicture, shownAs } from "./pass/files";
-import type { Note } from "./pass/model";
+import { fileIn, isPicture, lastPart, shownAs } from "./pass/files";
+import { picturesIn } from "./pass/links";
+import type { Attachment, Note } from "./pass/model";
 import { shownFiles } from "./pass/waiting";
 import type { Files } from "./state";
 import type { Picture } from "./ui/text-world";
@@ -11,7 +12,8 @@ const MAX_BYTES = 30_000_000;
 const MAX_KEPT_BYTES = 80_000_000;
 const KEPT_MS = 5 * 60_000;
 const LOOK_EVERY_MS = 60_000;
-const AT_ONCE = 2;
+/** With the first picture of a text the next ones are read too, up to this many. */
+const AHEAD = 24;
 
 interface Kept {
   url: string;
@@ -26,8 +28,6 @@ const kept = new Map<string, Kept>();
 /** The files on their way, and the ones that could not be read since their note was opened. */
 const coming = new Set<string>();
 const failed = new Set<string>();
-const waiting: (() => Promise<void>)[] = [];
-let running = 0;
 let draw: () => void = () => undefined;
 
 /** Calls this when a picture arrived. */
@@ -57,30 +57,49 @@ export function dropPicture(noteId: string, name: string): void {
   draw();
 }
 
-function runNext(): void {
-  const next = running < AT_ONCE ? waiting.shift() : undefined;
-  if (!next) return;
-  running++;
-  void next().finally(() => {
-    running--;
-    runNext();
-    draw();
-  });
+/** Reads pictures of a note with one call and shows each as it comes. */
+async function fetchPictures(note: Note, files: readonly Attachment[]): Promise<void> {
+  const names = new Map(files.map(({ id, name }) => [id, name]));
+  for (const id of names.keys()) coming.add(id);
+  await readAttached(note, { ids: [...names.keys()] }, { read: (id, bytes) => take(note.id, id, names.get(id)!, bytes) }).catch(() => undefined);
+  for (const id of names.keys()) if (coming.delete(id)) failed.add(id);
+  draw();
 }
 
-function fetchPicture(note: Note, fileId: string, name: string): void {
-  if (coming.has(fileId)) return;
-  coming.add(fileId);
-  waiting.push(async () => {
-    try {
-      keep(fileId, note.id, name, await readAttached(note, fileId));
-    } catch {
-      failed.add(fileId);
-    } finally {
-      coming.delete(fileId);
-    }
-  });
-  runNext();
+function take(noteId: string, id: string, name: string, bytes: Uint8Array<ArrayBuffer> | Error): void {
+  coming.delete(id);
+  if (bytes instanceof Error) failed.add(id);
+  else keep(id, noteId, name, bytes);
+  draw();
+}
+
+/** Reads the list of a note's files and, with the same call, the pictures of its text that are not among the known files. */
+export async function readWithPictures(note: Note, known: readonly Attachment[], listed: (files: Attachment[]) => void): Promise<void> {
+  const names = picturesIn(note.text).filter((name) => isPicture(name) && !fileIn(known, name)).slice(0, AHEAD);
+  const asked = [...new Set(names.flatMap((name) => [name, lastPart(name)]))];
+  let expected = new Map<string, string>();
+  try {
+    await readAttached(note, { ids: [], names: asked }, {
+      listed(files, ids) {
+        expected = new Map(files.filter(({ id }) => ids.includes(id)).map(({ id, name }) => [id, name]));
+        for (const id of expected.keys()) coming.add(id);
+        listed(files);
+      },
+      read: (id, bytes) => take(note.id, id, expected.get(id) ?? "", bytes),
+    });
+  } finally {
+    for (const id of expected.keys()) if (coming.delete(id)) failed.add(id);
+  }
+}
+
+const isMissing = ({ id, size }: Attachment): boolean => !kept.has(id) && !coming.has(id) && !failed.has(id) && size <= MAX_BYTES;
+
+/** A picture that is needed now and the ones the text shows after it. */
+function nextPictures(note: Note, list: readonly Attachment[], first: Attachment): Attachment[] {
+  const names = picturesIn(note.text).filter(isPicture);
+  const files = names.flatMap((name) => fileIn(list, name) ?? []);
+  const after = files.slice(files.indexOf(first) + 1).filter(isMissing);
+  return [...new Set([first, ...after])].slice(0, AHEAD);
 }
 
 /** The picture a mark in the text of a note means; read when it is asked for the first time. Null when it is no picture. */
@@ -94,7 +113,7 @@ export function pictureOf(note: Note, files: Files | undefined, target: string):
   if (!file || failed.has(file.id) || file.size > MAX_BYTES) return "missing";
   const known = kept.get(file.id);
   if (known) return { url: known.url };
-  fetchPicture(note, file.id, file.name);
+  if (!coming.has(file.id)) void fetchPictures(note, nextPictures(note, list, file));
   return "loading";
 }
 

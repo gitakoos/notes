@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
@@ -6,6 +7,8 @@ export const inApp = (): boolean => "__TAURI_INTERNALS__" in window;
 export const windowControls = {
   minimize: (): void => void getCurrentWindow().minimize(),
   toggleMaximize: (): void => void getCurrentWindow().toggleMaximize(),
+  /** Moves the window with the mouse until its button is let go. */
+  move: (): void => void invoke("move_window"),
   close: (): void => void getCurrentWindow().close(),
   isMaximized: (): Promise<boolean> => getCurrentWindow().isMaximized(),
   isMinimized: (): Promise<boolean> => getCurrentWindow().isMinimized(),

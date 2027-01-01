@@ -2,7 +2,7 @@ import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, WidgetType } from "@codemirror/view";
 import { notify } from "../app-store";
 import { toNoteText } from "../assistant/answer";
-import { ask, assistantError, assistantName, isReady, readFiles, whereItGoes, type Asked } from "../assistant/ask";
+import { ask, assistantError, assistantName, isReady, readFiles, type Asked } from "../assistant/ask";
 import { askedAs } from "../assistant/files";
 import { materialText, rules, userMessage } from "../assistant/question";
 import { TEXT } from "../text";
@@ -54,7 +54,6 @@ export class AskPill {
   /** Shows who is asked now, after the settings may have changed. */
   update(): void {
     this.name.textContent = assistantName();
-    this.name.title = whereItGoes();
     this.box.update();
   }
 
@@ -76,13 +75,13 @@ export class AskPill {
     this.draft.textContent = TEXT.askWaiting;
     this.draft.hidden = false;
     try {
-      const read = await readFiles(files.map(({ file }) => file).filter(({ name }) => askedAs(name)));
+      const read = await readFiles(files.filter(({ file, text }) => text !== undefined || askedAs(file.name)));
       if (turn !== this.turn) return;
       this.asked = ask([rules("here"), userMessage(question, materialText({ note: this.host.note() }), read)], (text) => {
         this.draft.textContent = text || TEXT.askWaiting;
         this.draft.scrollTop = this.draft.scrollHeight;
       });
-      const answer = await this.asked.answer;
+      const { text: answer } = await this.asked.answer;
       if (turn !== this.turn) return;
       if (!this.host.write(toNoteText(answer))) {
         this.stop();

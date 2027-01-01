@@ -94,11 +94,23 @@ fn key_for(service: Service, key: Option<&str>) -> Result<Option<&str>, String> 
     }
 }
 
-fn question(model: &str, messages: Value) -> Result<Vec<u8>, String> {
+/// Whether all tools are functions of the app. The ones Proton runs itself, like a search in the web, are named another way and are never asked for.
+fn are_own(tools: &Value) -> bool {
+    tools.as_array().is_some_and(|tools| tools.iter().all(|tool| tool["type"] == "function" && tool["function"]["name"].is_string() && tool.as_object().is_some_and(|parts| parts.len() == 2)))
+}
+
+fn question(model: &str, messages: Value, tools: Value) -> Result<Vec<u8>, String> {
+    if !are_own(&tools) {
+        return Err("assistant question".into());
+    }
     if model.is_empty() || model.chars().count() > MAX_MODEL_CHARS || !messages.is_array() {
         return Err("assistant question".into());
     }
-    let body = json!({ "model": model, "messages": messages, "stream": true }).to_string().into_bytes();
+    let mut body = json!({ "model": model, "messages": messages, "stream": true });
+    if tools.as_array().is_some_and(|tools| !tools.is_empty()) {
+        body["tools"] = tools;
+    }
+    let body = body.to_string().into_bytes();
     if body.len() > MAX_QUESTION_BYTES { Err("assistant question too long".into()) } else { Ok(body) }
 }
 
@@ -152,6 +164,8 @@ pub struct Question<'a> {
     pub url: &'a str,
     pub model: &'a str,
     pub messages: Value,
+    /// The functions of the app the model may use.
+    pub tools: Value,
 }
 
 /// Asks, and hands over every `data:` line of the answer as it arrives, until `stop` is set.
@@ -159,7 +173,7 @@ pub fn ask(asked: Question, key: Option<&str>, stop: &AtomicBool, mut on_line: i
     if is_elsewhere(asked.service, asked.model) {
         return Err("assistant model elsewhere".into());
     }
-    let body = question(asked.model, asked.messages)?;
+    let body = question(asked.model, asked.messages, asked.tools)?;
     let mut lines = Lines::default();
     let mut refused = Vec::new();
     let mut size = 0;
@@ -241,10 +255,17 @@ mod tests {
     }
 
     #[test]
-    fn the_question_has_no_tools() {
-        let body: Value = serde_json::from_slice(&question("m", json!([{ "role": "user", "content": "x" }])).unwrap()).unwrap();
+    fn the_question_has_only_the_functions_of_the_app() {
+        let asked = |tools: Value| question("m", json!([{ "role": "user", "content": "x" }]), tools);
+        let body: Value = serde_json::from_slice(&asked(json!([])).unwrap()).unwrap();
         assert_eq!(body, json!({ "model": "m", "messages": [{ "role": "user", "content": "x" }], "stream": true }));
-        assert!(question("m", json!("x")).is_err());
+        assert!(question("m", json!("x"), json!([])).is_err());
+        let own = json!([{ "type": "function", "function": { "name": "read_note", "description": "", "parameters": {} } }]);
+        let body: Value = serde_json::from_slice(&asked(own.clone()).unwrap()).unwrap();
+        assert_eq!(body["tools"], own);
+        for foreign in [json!([{ "name": "web_search" }]), json!([{ "type": "function", "name": "web_search" }]), json!(["web_search"]), json!({})] {
+            assert!(asked(foreign).is_err());
+        }
     }
 }
 
@@ -281,7 +302,7 @@ mod wire_tests {
 
     fn ask_local(url: &str) -> (Result<(), String>, Vec<String>) {
         let mut lines = Vec::new();
-        let asked = Question { service: Service::Local, url, model: "m", messages: json!([]) };
+        let asked = Question { service: Service::Local, url, model: "m", messages: json!([]), tools: json!([]) };
         let result = ask(asked, Some("secret-key"), &AtomicBool::new(false), |line| lines.push(line));
         (result, lines)
     }

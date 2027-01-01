@@ -24,6 +24,8 @@ export interface Vault extends MadeHere {
   /** The numbers of the icon and the colour chosen in Proton Pass, from 1. */
   icon?: number;
   color?: number;
+  /** What somebody else who shares the vault lets this account do: only look, or change things but not share them. Without it everything can be done. */
+  access?: "view" | "edit";
 }
 
 /** What can be changed of a vault. */
@@ -51,8 +53,21 @@ export interface ExtraField {
 
 export const isFixed = ({ place }: ExtraField): boolean => FIXED_PLACES.includes(place as FixedPlace);
 
+/** What is longer than this, or has lines, is read as a text and not as a value. */
+const VALUE_CHARS = 80;
+
+/** Whether a field is a section of its note, with a title and a text: every text of a note, of other items only a long one. */
+export const isSection = (field: ExtraField, { kind }: Pick<Note, "kind">): boolean => field.kind === "text" && !isFixed(field) && (!kind || field.value.length > VALUE_CHARS || field.value.trim().includes("\n"));
+
 /** Whether a new field can have this name: two with the same one could not be told apart. */
 export const isFreeName = (name: string, fields: readonly ExtraField[]): boolean => !fields.some((field) => field.name.trim().toLowerCase() === name.trim().toLowerCase());
+
+/** This name, with a number after it when it is used already. */
+export function freeName(name: string, fields: readonly ExtraField[]): string {
+  let free = name;
+  for (let number = 2; !isFreeName(free, fields); number++) free = `${name} ${number}`;
+  return free;
+}
 
 /** What a date is without a value. */
 const NO_DATE = "0";
@@ -207,7 +222,7 @@ export function parseVaults(json: string): Vault[] {
   for (const item of list) {
     if (!isObject(item)) continue;
     const shareId = text(item.share_id);
-    if (shareId) vaults.push({ name: text(item.name) || shareId, shareId, ...(isChoice(item.icon) && { icon: item.icon }), ...(isChoice(item.color) && { color: item.color }) });
+    if (shareId) vaults.push({ name: text(item.name) || shareId, shareId, ...(isChoice(item.icon) && { icon: item.icon }), ...(isChoice(item.color) && { color: item.color }), ...((item.access === "view" || item.access === "edit") && { access: item.access }) });
   }
   return vaults.sort(byName);
 }
@@ -226,11 +241,11 @@ export function parseAttachments(json: string): Attachment[] {
   return files;
 }
 
-/** The note in the CLI's answer about one item; null when it is in the trash. */
-export function parseNote(json: string): Note | null {
+/** The note in the CLI's answer about one item; null when it is in the trash and not wanted from there. */
+export function parseNote(json: string, evenTrashed = false): Note | null {
   const data: unknown = JSON.parse(json);
   if (!isObject(data) || !isObject(data.item)) throw new Error("unexpected answer");
-  return notesOf([data.item])[0] ?? null;
+  return notesOf([data.item], evenTrashed)[0] ?? null;
 }
 
 /** The answer of `item list`, with what the CLI complained about beside it. */
@@ -275,11 +290,11 @@ function ownFields(content: unknown): [ItemKind | undefined, ExtraField[]] {
 /** The fields an SSH key or a network starts with. */
 export const newFixedFields = (kind: ItemKind): ExtraField[] => ownFields({ [Object.entries(KIND_NAMES).find(([, one]) => one === kind)![0]]: {} })[1];
 
-function notesOf(list: readonly unknown[]): Note[] {
+function notesOf(list: readonly unknown[], evenTrashed = false): Note[] {
   const notes: Note[] = [];
   for (const item of list) {
     if (!isObject(item) || !isObject(item.content)) continue;
-    if (text(item.state).toLowerCase() === "trashed") continue;
+    if (!evenTrashed && text(item.state).toLowerCase() === "trashed") continue;
     const [kind, own] = ownFields(item.content.content);
     const fields = [...own, ...fieldsIn(item.content.extra_fields)];
     notes.push({
@@ -338,6 +353,14 @@ export function parseImported(json: string, count: number): string[] {
   const ids = listIn(JSON.parse(json), "ids").map(text);
   if (ids.length !== count || !ids.every(Boolean)) throw new Error("unexpected answer");
   return ids;
+}
+
+/** How each of the files attached at once went: `true`, why it failed, or null when it was not reached. */
+export function parseOutcomes(json: string, count: number): (true | string | null)[] {
+  const outcomes: unknown = JSON.parse(json);
+  const isOutcome = (one: unknown): one is true | string | null => one === true || one === null || typeof one === "string";
+  if (!Array.isArray(outcomes) || outcomes.length !== count || !outcomes.every(isOutcome)) throw new Error("unexpected answer");
+  return outcomes;
 }
 
 /** The id `item create` prints, or null when the output is something else. */

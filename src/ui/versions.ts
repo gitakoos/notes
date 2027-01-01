@@ -1,26 +1,31 @@
-import { message } from "../app-store";
+import { message, store } from "../app-store";
 import { fieldLabel } from "../field-names";
-import { formatAge, formatWhen } from "../format";
+import { formatDayOf, formatNumber, formatTime } from "../format";
 import { ICONS } from "../icons";
+import { countChanges, diffLines } from "../pass/diff";
 import { fieldSteps, filled, isSame, newestOf, pastVersions, stepsBack, type Content } from "../pass/history";
-import type { History, Note, PastVersion } from "../pass/model";
+import { isSection, type ExtraField, type History, type Note, type PastVersion } from "../pass/model";
 import { fieldsOf, markOf } from "../pass/waiting";
 import { isPhone } from "../phone";
-import { findNote, type AppState } from "../state";
+import { canWrite, findNote, type AppState } from "../state";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
+import { comparison, pieceNode } from "./comparison";
 import { button, el, iconButton } from "./dom";
 import { Editor, SILENT } from "./editor";
 import { fieldCard } from "./fields";
 import { play } from "./motion";
 import type { ContextMenu } from "./popover";
+import { segments } from "./setting-rows";
+import { skeletonRows } from "./sidebar";
 import { menuTool } from "./tool";
 
 /** One line of the list: an older version, or the note as it is, which has no revision and has a time when Proton has it like that. */
 type Entry = Content & Partial<Pick<PastVersion, "revision" | "time">>;
 
-const timeOf = ({ time }: Entry): string => (time === undefined ? "" : formatWhen(time * 1000));
-const nameOf = (entry: Entry): string => (entry.revision === undefined ? TEXT.currentVersion : timeOf(entry));
+type View = "changes" | "whole";
+
+const nameOf = ({ revision, time }: Entry): string => (revision === undefined ? TEXT.currentVersion : `${formatDayOf(time! * 1000)}, ${formatTime(time! * 1000)}`);
 
 /** What is different in a version from the one before it. */
 function changesOf(version: Entry, before: Entry | undefined): string {
@@ -38,20 +43,24 @@ function changesOf(version: Entry, before: Entry | undefined): string {
     .join(" · ");
 }
 
-/** The earlier versions of a note, a page of its own: the version at the left, and the list with what changed when at the right. */
+/** The earlier versions of a note: on a computer the list stands where the notes stood, and the version where the note was. What changed in it is marked, or its whole text is shown. On a phone the time is a menu in the bar. */
 export class VersionsPage {
-  readonly node = el("main", "full versions");
+  readonly node = el("main", isPhone ? "full versions" : "versions");
   private readonly tools = el("div", "version-tools");
   private readonly page = el("div", "version-page");
   private readonly list = el("nav", "version-list");
-  /** On a phone: what changed in the version that is shown, and the way to the ones beside it. */
-  private readonly change = el("div", "hint version-change");
+  /** Which version it is, and what changed in it. */
+  private readonly about = el("div", "version-about");
+  private readonly switch = el("div", "version-switch");
   private text: Editor | null = null;
+  /** The long fields of the version that is shown. */
+  private readonly long: Editor[] = [];
   private note: Note | null = null;
   private history: History | null = null;
   private entries: Entry[] = [];
   /** The revision that is shown, or undefined for the note as it is. */
   private shown: number | undefined;
+  private view: View = "changes";
 
   constructor(
     private readonly actions: Actions,
@@ -69,22 +78,27 @@ export class VersionsPage {
   open(note: Note): void {
     if (this.isOpen) return;
     this.note = note;
+    this.shown = undefined;
     this.text = new Editor("", SILENT);
-    const head = el("header", "version-head", [iconButton(TEXT.back, ICONS.back, () => this.close()), el("h1", "version-name", [TEXT.versions]), this.tools]);
-    this.tools.replaceChildren();
-    this.list.replaceChildren();
+    for (const part of [this.tools, this.about, this.switch]) part.replaceChildren();
+    this.list.replaceChildren(...skeletonRows());
     this.page.replaceChildren(el("div", "skeleton viewer-loading"));
-    const view = el("div", "version-view", [this.page]);
+    const view = el("div", "version-view", isPhone ? [this.switch, this.page] : [this.page]);
     view.tabIndex = -1;
-    this.node.replaceChildren(el("div", "panel version-panel", [head, ...(isPhone ? [this.change] : []), view]), ...(isPhone ? [] : [this.list]));
-    this.change.replaceChildren();
+    const back = iconButton(TEXT.back, ICONS.back, () => this.close());
+    const name = el("h1", "version-name", [TEXT.versions]);
+    this.node.replaceChildren(
+      ...(isPhone
+        ? [el("div", "panel version-panel", [el("header", "version-head", [back, name, this.tools]), this.about, view])]
+        : [el("section", "version-side", [el("header", "version-top", [back, name]), this.list]), el("section", "panel version-panel", [el("header", "version-head", [this.about, this.switch, this.tools]), view])]),
+    );
     this.node.hidden = false;
     this.redraw();
-    play(view, "is-forward");
+    play(this.node);
     view.focus();
     this.actions.versions(note.id).then(
       (history) => this.note?.id === note.id && this.start(history),
-      (error) => this.note?.id === note.id && this.say(message(error), true),
+      (error) => this.note?.id === note.id && this.fail(message(error)),
     );
   }
 
@@ -94,8 +108,9 @@ export class VersionsPage {
     this.note = this.history = null;
     this.entries = [];
     this.text?.view.destroy();
+    for (const text of this.long.splice(0)) text.view.destroy();
     this.text = null;
-    for (const part of [this.tools, this.page, this.list, this.node]) part.replaceChildren();
+    for (const part of [this.tools, this.about, this.switch, this.page, this.list, this.node]) part.replaceChildren();
     this.node.hidden = true;
     this.redraw();
   }
@@ -133,16 +148,16 @@ export class VersionsPage {
     else this.step(step);
   }
 
-  private say(words: string, isError = false): void {
-    this.page.replaceChildren(el("p", `hint${isError ? " is-error" : ""}`, [words]));
+  private fail(words: string): void {
+    this.list.replaceChildren();
+    this.page.replaceChildren(el("p", "hint is-error", [words]));
   }
 
   private start(history: History): void {
     this.history = history;
     this.fill();
-    if (this.entries.length > 1) this.show(1);
-    else if (history.unopened) this.say(`${TEXT.versionsUnopened} ${history.unopened}`);
-    else this.say(TEXT.noVersions);
+    this.show(Math.min(1, this.entries.length - 1));
+    play(this.page);
   }
 
   /** Works out the list again, and keeps the version that is shown. */
@@ -168,56 +183,112 @@ export class VersionsPage {
 
   private show(at: number): void {
     const entry = this.entries[at]!;
-    const isOther = entry.revision !== this.shown || !this.page.contains(this.text!.view.dom);
+    const isOther = entry.revision !== this.shown;
     this.shown = entry.revision;
-    this.text!.setText(entry.text);
-    this.page.replaceChildren(el("h2", "note-title", [entry.title || TEXT.untitled]), el("div", "note-body", [this.text!.view.dom]), this.fieldsOf(entry));
-    if (isOther) this.page.parentElement!.scrollTop = 0;
+    this.drawPage(at);
+    if (isOther) this.settle();
     this.drawTools(at);
     this.drawList(at);
   }
 
-  private fieldsOf({ fields, revision }: Entry): HTMLElement {
+  /** Another version, or the other view of it: it fades in, at its first change. */
+  private settle(): void {
+    play(this.page);
+    this.page.parentElement!.scrollTop = 0;
+    const first = this.view === "changes" && this.page.querySelector(":is(ins, del)");
+    if (first) first.scrollIntoView({ block: "center" });
+  }
+
+  private drawPage(at: number): void {
+    const entry = this.entries[at]!;
+    const before = this.entries[at + 1];
+    const isWhole = this.view === "whole" || !before;
+    const hasSameText = isWhole || before.text.trimEnd() === entry.text.trimEnd();
+    if (hasSameText) this.text!.setText(entry.text);
+    const title = isWhole || before.title === entry.title ? [entry.title || TEXT.untitled] : diffLines(before.title, entry.title).flatMap(({ pieces }) => pieces.map(pieceNode));
+    const body = hasSameText ? this.text!.view.dom : comparison(diffLines(before.text, entry.text));
+    this.page.replaceChildren(el("h2", "note-title", title), el("div", "note-body", [body]), ...this.fieldsOf(entry));
+  }
+
+  private fieldsOf({ fields, revision }: Entry): HTMLElement[] {
     const steps = revision === undefined ? [] : stepsBack(this.entries[0]!.fields, fields);
+    for (const text of this.long.splice(0)) text.view.destroy();
     const cards = fields.flatMap((field, at) => {
       const step = steps.find(({ to }) => to === field);
-      const again = step && iconButton(TEXT.restoreField, ICONS.versions, () => this.actions.restoreField(this.note!.id, step));
+      const again = step && canWrite(store.current, this.note!.shareId) && iconButton(TEXT.restoreField, ICONS.versions, () => this.actions.restoreField(this.note!.id, step));
       const isFirst = field.section !== undefined && fields[at - 1]?.place !== field.place;
-      return [...(isFirst ? [el("h3", "field-section", [field.section!])] : []), fieldCard({ field }, this.note!, this.actions, { tools: again ? [again] : [] })];
+      return [...(isFirst ? [el("h3", "field-section", [field.section!])] : []), isSection(field, this.note!) ? this.longField(field, again || null) : fieldCard({ field }, this.note!, this.actions, { tools: again ? [again] : [] })];
     });
-    return el("div", "note-fields", cards);
+    const sections = cards.filter((card) => card.matches(".note-part"));
+    return this.note!.kind ? [el("div", "note-fields", cards)] : [...sections, el("div", "note-fields", cards.filter((card) => !sections.includes(card)))];
+  }
+
+  private longField({ name, value }: ExtraField, again: HTMLElement | null): HTMLElement {
+    const text = new Editor(value, SILENT);
+    this.long.push(text);
+    return el("section", "note-part", [el("header", "part-head", [el("h2", "part-name", [name]), again]), text.view.dom]);
   }
 
   private drawTools(at: number): void {
     const entry = this.entries[at]!;
-    const newer = iconButton(TEXT.newerVersion, ICONS.chevronUp, () => this.step(-1));
-    const older = iconButton(TEXT.olderVersion, ICONS.chevronDown, () => this.step(1));
+    const before = this.entries[at + 1];
     const copy = iconButton(TEXT.copyText, ICONS.copy, () => this.actions.copy(entry.text));
-    newer.disabled = at === 0;
-    older.disabled = at === this.entries.length - 1;
     const restore = button("pill pill-strong", TEXT.restore, () => {
       const { title, text } = entry;
       this.actions.restore(this.note!.id, { title, text }, stepsBack(this.entries[0]!.fields, entry.fields));
       this.close();
     });
-    restore.disabled = at === 0;
+    restore.hidden = at === 0 || !canWrite(store.current, this.note!.shareId);
+    const choose = (view: View): void => {
+      this.view = view;
+      this.drawPage(at);
+      this.settle();
+    };
+    const views: readonly [View, string][] = [["changes", TEXT.versionChanges], ["whole", TEXT.versionWhole]];
+    this.switch.replaceChildren(...(before ? [segments(views, this.view, choose)] : []));
+    if (!isPhone) {
+      this.about.replaceChildren(el("h2", "version-title", [nameOf(entry)]), el("p", "version-what", [changesOf(entry, before)]));
+      this.tools.replaceChildren(copy, restore);
+      return;
+    }
+    const newer = iconButton(TEXT.newerVersion, ICONS.chevronUp, () => this.step(-1));
+    const older = iconButton(TEXT.olderVersion, ICONS.chevronDown, () => this.step(1));
+    newer.disabled = at === 0;
+    older.disabled = !before;
     const choices = menuTool(this.menu, TEXT.versions, "", () => this.entries.map((one, index) => ({ label: nameOf(one), hint: changesOf(one, this.entries[index + 1]), checked: index === at, run: () => this.show(index) })), nameOf(entry));
-    if (isPhone) this.change.replaceChildren(el("span", "", [changesOf(entry, this.entries[at + 1])]), copy, newer, older);
-    this.tools.replaceChildren(...(isPhone ? [choices] : [newer, older, copy]), restore);
+    this.about.replaceChildren(el("span", "", [changesOf(entry, before) || this.missing()]), copy, newer, older);
+    this.tools.replaceChildren(choices, restore);
+  }
+
+  /** What is said when there is less in the list than one looks for. */
+  private missing(): string {
+    const { unopened } = this.history!;
+    return unopened ? `${TEXT.versionsUnopened} ${unopened}` : this.entries.length < 2 ? TEXT.noVersions : "";
   }
 
   private drawList(at: number): void {
-    const { unopened } = this.history!;
-    const ageOf = ({ revision, time }: Entry): string => (revision === undefined || time === undefined ? "" : formatAge(new Date(time * 1000).toISOString()));
+    if (isPhone) return;
+    let day = "";
     const rows = this.entries.flatMap((entry, index) => {
-      const age = ageOf(entry);
-      const changes = changesOf(entry, this.entries[index + 1]);
-      const row = button("version-row", [el("span", "version-when", [nameOf(entry), entry.revision === undefined ? el("span", "version-what", [timeOf(entry)]) : null]), changes ? el("span", "version-what", [changes]) : null], () => this.show(index));
+      const before = this.entries[index + 1];
+      const ms = entry.time === undefined ? null : entry.time * 1000;
+      const here = ms === null ? TEXT.sinceToday : formatDayOf(ms);
+      const head = here === day ? [] : [el("h2", "group-name", [here])];
+      day = here;
+      const time = ms === null ? "" : formatTime(ms);
+      const { added, gone } = before ? countChanges(diffLines(before.text, entry.text)) : { added: 0, gone: 0 };
+      const isNow = entry.revision === undefined;
+      const row = button("version-row", [
+        el("span", "version-when", [isNow ? TEXT.currentVersion : time]),
+        el("span", "version-count", [[added && `+${formatNumber(added)}`, gone && `−${formatNumber(gone)}`].filter(Boolean).join(" ")]),
+        el("span", "version-what", [[isNow && time, changesOf(entry, before)].filter(Boolean).join(" · ")]),
+      ], () => this.show(index));
       if (index === at) row.setAttribute("aria-current", "true");
-      return [...(age && age !== ageOf(this.entries[index - 1] ?? this.entries[0]!) ? [el("h2", "group-name", [age])] : []), row];
+      return [...head, row];
     });
     const hadFocus = this.list.contains(document.activeElement);
-    this.list.replaceChildren(...rows, ...(unopened ? [el("p", "hint", [`${TEXT.versionsUnopened} ${unopened}`])] : []));
+    const missing = this.missing();
+    this.list.replaceChildren(...rows, ...(missing ? [el("p", "hint", [missing])] : []));
     const current = this.list.querySelector<HTMLElement>("[aria-current]");
     if (hadFocus) current?.focus({ preventScroll: true });
     current?.scrollIntoView?.({ block: "nearest" });

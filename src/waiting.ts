@@ -3,7 +3,7 @@ import { inBackground } from "./background";
 import { fieldLabel } from "./field-names";
 import { keepNow } from "./keeping";
 import { moment } from "./moment";
-import { changeField as sendField, detachFile, listAttachments, readFile, readItem, waitingStore } from "./pass/api";
+import { changeField as sendField, detachFile, listAttachments, readFiles, readItem, seenStore, waitingStore, type FileReader, type WantedFiles } from "./pass/api";
 import type { FieldStep } from "./pass/history";
 import { MAX_ITEM_BYTES, weightOf } from "./pass/lengths";
 import type { Attachment, ExtraField, Note, NoteChange } from "./pass/model";
@@ -57,6 +57,15 @@ function add(id: string, change: (waiting: NoteChange[]) => NoteChange[]): void 
 /** Adds a field without `from`, deletes one without `to`, or gives it another name or value. */
 export const changeField = (id: string, from: ExtraField | null, to: ExtraField | null): void => add(id, (waiting) => withFieldChange(waiting, { id: crypto.randomUUID(), kind: "field", from, to }));
 
+/** Takes over what is typed in a field: it goes once the typing rests. */
+export function writeField(id: string, from: ExtraField | null, to: ExtraField): void {
+  store.batch(() => {
+    begin(id);
+    setWaiting(id, (waiting) => withFieldChange(waiting, { id: crypto.randomUUID(), kind: "field", from, to }));
+  });
+  waitingQueue.touch(id);
+}
+
 /** Takes the steps that make the fields those of an older version again. */
 export const restoreFields = (id: string, steps: readonly FieldStep[]): void =>
   add(id, (waiting) => steps.reduce((all, { from, to }) => withFieldChange(all, { id: crypto.randomUUID(), kind: "field", from, to, isQuiet: true }), waiting));
@@ -66,6 +75,14 @@ const dropCopy = (fileId: string): Promise<void> =>
   keepNow()
     .then(() => waitingStore.drop(accountId(), fileId))
     .catch(() => undefined);
+
+/** Once the note is kept with the file Proton has, the copy that waited is the one of that file. */
+async function settleCopy(changeId: string): Promise<void> {
+  const made = arrived.get(changeId);
+  if (!made) return dropCopy(changeId);
+  await keepNow();
+  await waitingStore.settle(accountId(), changeId, made.id).catch(() => dropCopy(changeId));
+}
 
 /** Attaches a chosen file: it is there as soon as its encrypted copy is on this device. */
 export async function attach(id: string, pickedId: number, name: string, size: number): Promise<void> {
@@ -89,26 +106,39 @@ export function detach(id: string, file: Attachment): void {
   } else add(id, (waiting) => [...waiting, { id: crypto.randomUUID(), kind: "detach", file: arrived.get(file.id) ?? file }]);
 }
 
-/** The bytes of a file of a note, from Proton or from the copy that waits here. */
-export function readAttached({ shareId, itemId, waiting }: Note, fileId: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (waiting?.some((change) => change.kind === "attach" && change.id === fileId)) return waitingStore.read(accountId(), fileId);
-  return itemId ? readFile(shareId, itemId, arrived.get(fileId)?.id ?? fileId) : Promise.reject(new Error(TEXT.saveFailed));
+/** Reads files of a note, from the copies that wait here, the ones of an earlier reading, or Proton. It fails when Proton does not answer at all. */
+export async function readAttached({ shareId, itemId, waiting }: Note, { ids, names }: WantedFiles, { listed, read }: FileReader): Promise<void> {
+  const waits = (id: string): boolean => waiting?.some((change) => change.kind === "attach" && change.id === id) ?? false;
+  const own = ids.filter(waits).map((id) => waitingStore.read(accountId(), id).then((bytes) => read(id, bytes), (error: Error) => read(id, error)));
+  const others = new Map(ids.filter((id) => !waits(id)).map((id) => [arrived.get(id)?.id ?? id, id]));
+  await Promise.all(own);
+  if (!others.size && (ids.length || !names)) return;
+  if (!itemId) throw new Error(TEXT.saveFailed);
+  await readFiles(accountId(), shareId, itemId, { ids: [...others.keys()], names }, { listed, read: (id, bytes) => read(others.get(id) ?? id, bytes) });
 }
+
+/** The bytes of one file of a note. */
+export const readOne = (note: Note, id: string): Promise<Uint8Array<ArrayBuffer>> =>
+  new Promise((resolve, reject) => {
+    const read = (_: string, bytes: Uint8Array<ArrayBuffer> | Error): void => (bytes instanceof Error ? reject(bytes) : resolve(bytes));
+    readAttached(note, { ids: [id] }, { read }).then(() => reject(new Error(TEXT.notShown)), reject); // (after the file came this changes nothing)
+  });
 
 async function sendWaiting(id: string): Promise<void> {
   if (store.current.signingIn === "browser") return waitingQueue.touch(id);
   if (isResting()) return waitingQueue.retry(id);
   await saves.flush(id);
-  const done = new Set<string>();
+  // (what is typed meanwhile goes after its own rest)
+  const meant = new Set(findNote(store.current, id)?.waiting?.map((change) => change.id));
   const next = (): NoteChange | undefined => {
     const note = findNote(store.current, id);
     const { offline, phase } = store.current;
-    return note?.itemId && !offline && !isResting() && phase !== "login" && !isHomeless(store.current, note) ? note.waiting?.find((change) => !done.has(change.id)) : undefined;
+    return note?.itemId && !offline && !isResting() && phase !== "login" && !isHomeless(store.current, note) ? note.waiting?.find((change) => meant.has(change.id)) : undefined;
   };
   let isRefused = false;
   for (let change = next(); change; change = next()) {
     const { id: changeId } = change;
-    done.add(changeId);
+    meant.delete(changeId);
     if (!(await saves.after(id, () => inBackground(() => send(id, changeId))))) isRefused = true;
   }
   if (isRefused) waitingQueue.retry(id);
@@ -195,7 +225,7 @@ function settle(id: string, change: NoteChange, files: Attachment[] | null): voi
     }
     uploadedNote(deedOf(change), note);
   });
-  if (change.kind === "attach") void dropCopy(changeId);
+  if (change.kind === "attach") void settleCopy(changeId);
   if (isDrop(change) && !(change.kind === "field" && change.isQuiet)) notify("ok", change.kind === "detach" ? TEXT.fileDropped : TEXT.fieldDropped);
 }
 
@@ -203,6 +233,7 @@ function settle(id: string, change: NoteChange, files: Attachment[] | null): voi
 function taken(note: Note, change: NoteChange): Partial<Note> {
   if (change.kind === "field") return { fields: withField(note.fields, change) };
   if (change.kind === "attach") return { hasFiles: true };
+  void seenStore.drop(accountId(), change.file.id).catch(() => undefined);
   const { [note.id]: known } = store.current.files;
   if (!Array.isArray(known)) return {};
   const left = known.filter(({ id }) => id !== change.file.id);

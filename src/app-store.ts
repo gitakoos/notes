@@ -1,4 +1,4 @@
-import { OfflineError, SignedOutError } from "./pass/api";
+import { OfflineError, RefusedError, SignedOutError } from "./pass/api";
 import { byName, type Folder, type Note, type Vault } from "./pass/model";
 import { withUpload, type Deed, type Thing } from "./pass/uploads";
 import { TOO_MANY } from "./refusals";
@@ -57,7 +57,8 @@ export function message(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
   const cause = error instanceof Error && typeof error.cause === "string" ? error.cause : null;
   const all = cause === null ? text : `${text}\n${cause}`;
-  return KNOWN.find(([words]) => words.test(all))?.[1] ?? (cause === null ? text : TEXT.oddAnswer);
+  const known = KNOWN.find(([words]) => words.test(all))?.[1] ?? (cause === null ? text : TEXT.oddAnswer);
+  return known === TEXT.oddAnswer && error instanceof RefusedError ? `${TEXT.refused} ${error.said}` : known;
 }
 
 /** Shows in the window what an error says of the connection and the session; whether it was only that. */

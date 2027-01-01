@@ -23,6 +23,8 @@ export interface AppState {
   vaultId: string | null;
   folderId: string | null;
   noteId: string | null;
+  /** On a computer: the notes in tabs, also from other vaults. Without an open note an empty tab stands after them. */
+  tabs: readonly string[];
   /** On a phone: the page with all vaults is open, not the first page. */
   showsVaults: boolean;
   /** Whether the open note is written or only read. */
@@ -35,6 +37,8 @@ export interface AppState {
   uploads: readonly Upload[];
   /** When each vault was last read, by the computer's clock. */
   readAt: Readonly<Record<string, number>>;
+  /** The vaults the assistant may work in, chosen for this account; "all" has later ones too. */
+  assistantVaults: "all" | readonly string[];
   /** The notes selected in the list to move or trash together. */
   selected: ReadonlySet<string>;
   /** The vaults made since the app started: they are listed although they have no notes yet. */
@@ -70,12 +74,14 @@ export const INITIAL_STATE: AppState = {
   vaultId: null,
   folderId: null,
   noteId: null,
+  tabs: [],
   showsVaults: false,
   editing: false,
   contents: {},
   recent: [],
   uploads: [],
   readAt: {},
+  assistantVaults: [],
   selected: new Set(),
   madeHere: new Set(),
   changing: new Set(),
@@ -120,6 +126,12 @@ export function folderBeside({ vaultId, folderId, contents }: Pick<AppState, "va
   const isListed = folderId === null || folderPath(contents[shareId]?.folders ?? [], noteFolder).some(({ id }) => id === folderId);
   return vaultId === shareId && isListed ? folderId : noteFolder;
 }
+
+/** Whether things can be made and changed in a vault: one shared to be looked at stays as it is. */
+export const canWrite = ({ vaults }: Pick<AppState, "vaults">, id: string | null): boolean => vaults.find(({ shareId }) => shareId === id)?.access !== "view";
+
+/** Whether the items of a vault can be shared on: only its owner and its managers may. */
+export const canShare = ({ vaults }: Pick<AppState, "vaults">, id: string): boolean => vaults.find(({ shareId }) => shareId === id)?.access === undefined;
 
 /** A note is only written once its vault is read: before that today's note could be made twice. */
 export const isRead = (state: AppState): boolean => state.contents[state.vaultId ?? ""] !== undefined;

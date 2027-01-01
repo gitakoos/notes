@@ -81,13 +81,10 @@ export class SyncPage {
     const place = placeOf(state, note) || TEXT.deletedVault;
     const title = note.title || TEXT.untitled;
     const words = isLost ? lines(title, note.problem ?? TEXT.vaultGone, true) : lines(title, `${place}, ${why}`, isFailed);
-    const move = button("pill", TEXT.moveTo, () =>
-      this.menu.toggleUnder(
-        move,
-        state.vaults.filter(({ shareId, local }) => shareId !== note.shareId && local !== "failed").map((vault) => ({ label: vault.name, lead: vaultTile(vault), run: () => this.actions.rehome(note.id, vault.shareId) })),
-        "end",
-      ),
-    );
+    const others = state.vaults.filter(({ shareId, local, access }) => shareId !== note.shareId && local !== "failed" && access !== "view");
+    const choices = others.map((vault) => ({ label: vault.name, lead: vaultTile(vault), run: () => this.actions.rehome(note.id, vault.shareId) }));
+    const move = button("pill", TEXT.moveTo, () => this.menu.toggleUnder(move, choices, "end"));
+    move.hidden = !choices.length;
     const tools = isLost
       ? [move, iconButton(TEXT.trash, ICONS.trash, () => deleteHomeless(this.actions, note))]
       : [isFailed && (problemOf(note) === TEXT.noPermission || isRefused) && move, isFailed && this.again(() => this.actions.retryNote(note.id))];

@@ -1,11 +1,12 @@
 import { ICONS } from "../icons";
 import { last } from "../last";
 import type { Note } from "../pass/model";
-import { findInNote, findInTexts, findNotes, findRanges, snippetOf, type Range, type Snippet } from "../pass/search";
+import { findInNote, findInTexts, findNotes, findRanges, snippetOf, wholeText, type Range, type Snippet } from "../pass/search";
 import { isPhone } from "../phone";
 import { allNotes, findNote, isRead, lastNotes, openNote, placeOf, type AppState } from "../state";
 import { TEXT } from "../text";
-import { findVaults, likelyVaults } from "../vaults";
+import { settings } from "../settings";
+import { findVaults, switchVaults } from "../vaults";
 import type { Actions } from "./actions";
 import { openDialog } from "./dialog";
 import { button, el, emptyPlace, icon, iconButton, takeWordsAsTyped, vaultTile } from "./dom";
@@ -78,7 +79,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
       isPhone ? "" : placeOf(state, note),
       run(() => {
         actions.openNote(note.id);
-        const range = snippet && findRanges(note.text, snippet.hit)[0];
+        const range = snippet && findRanges(wholeText(note), snippet.hit)[0];
         if (range) reveal(range);
       }),
     );
@@ -108,12 +109,12 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
     return [
       ...write,
       ...group(TEXT.recent, recent.slice(0, MAX_RECENT), noteRow),
-      ...group(TEXT.vaults, likelyVaults(state, last().recentVaults, MAX_VAULTS), vaultRow),
+      ...group(TEXT.vaults, switchVaults(state, settings(), last().recentVaults, MAX_VAULTS), vaultRow),
       ...(state.vaults.length > MAX_VAULTS ? [row(icon(ICONS.vaults), TEXT.allVaults, String(state.vaults.length), run(() => actions.chooseVault()))] : []),
     ];
   };
   const found = (query: string): HTMLElement[] => {
-    if (scope === "note" && open) return findInNote(open.text, query, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
+    if (scope === "note" && open) return findInNote(wholeText(open), query, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
     const notes = allNotes(state).sort((a, b) => Number(b.shareId === state.vaultId) - Number(a.shareId === state.vaultId));
     if (scope === "text") return group(TEXT.inText, findInTexts(notes, query), textRow);
     const { inTitle, inText } = findNotes(notes, query);

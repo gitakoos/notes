@@ -190,6 +190,10 @@ describe("mergeFolders", () => {
 });
 
 describe("mergeVaults", () => {
+  it("follows a vault that may only be looked at from now on", () => {
+    expect(mergeVaults([{ name: "A", shareId: "a", access: "view" }], [{ name: "A", shareId: "a", access: "edit" }], 100)).toEqual([{ name: "A", shareId: "a", access: "view" }]);
+  });
+
   it("takes a new icon and colour of a vault it has already", () => {
     expect(mergeVaults([{ name: "A", shareId: "a", icon: 2, color: 5 }], [{ name: "A", shareId: "a" }], 100)).toEqual([{ name: "A", shareId: "a", icon: 2, color: 5 }]);
   });

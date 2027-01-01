@@ -2,11 +2,27 @@ import { ITEM_KINDS, type ItemKind } from "./pass/model";
 import { naturalSort, NOTE_ORDERS, VAULT_ORDERS, type NoteOrder, type Sort, type VaultOrder } from "./pass/sort";
 
 export type Theme = "system" | "dark" | "light";
+/** How wide the text of a note gets on a computer. */
+export const TEXT_WIDTHS = ["narrow", "medium", "full"] as const;
+export type TextWidth = (typeof TEXT_WIDTHS)[number];
 /** The languages of the window, each under its own name. */
 export const LANGUAGES = { en: "English", de: "Deutsch", es: "Español", fr: "Français", hu: "Magyar", nl: "Nederlands", pl: "Polski" } as const;
 export type Language = keyof typeof LANGUAGES;
 /** Who answers the questions: nobody, Proton's Lumo, or a model of the user's own. */
 export type Service = "off" | "lumo" | "local";
+
+/** What the assistant may do with the notes of the vaults chosen for it. */
+export interface Rights {
+  /** Search and read them. */
+  search: boolean;
+  /** Make notes and folders. */
+  make: boolean;
+  /** Change and move notes. */
+  change: boolean;
+}
+
+/** Before what the assistant asks: everything, only changes of what is there already, or nothing. */
+export type Asks = "always" | "changes" | "never";
 
 export interface AssistantSettings {
   service: Service;
@@ -14,6 +30,8 @@ export interface AssistantSettings {
   localUrl: string;
   /** Empty until one was chosen. */
   localModel: string;
+  rights: Rights;
+  asks: Asks;
 }
 
 /** After how many minutes the app locks itself; 0 is as soon as it is left. */
@@ -23,6 +41,7 @@ export type LockAfter = (typeof LOCK_AFTER)[number];
 export interface Settings {
   theme: Theme;
   language: Language;
+  textWidth: TextWidth;
   /** Whether the list of vaults has only the ones with notes. */
   onlyWithNotes: boolean;
   /** Whether the lists show the start of each note. */
@@ -40,8 +59,8 @@ export interface Settings {
 const KEY = "notes.settings";
 /** Where Ollama listens on the computer it runs on. */
 export const LOCAL_URL = "http://localhost:11434/v1";
-const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: LOCAL_URL, localModel: "" };
-const DEFAULTS: Omit<Settings, "language"> = { theme: "system", onlyWithNotes: true, notePreviews: true, kinds: [], noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, lock: false, lockAfter: 5 };
+const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: LOCAL_URL, localModel: "", rights: { search: false, make: false, change: false }, asks: "changes" };
+const DEFAULTS: Omit<Settings, "language"> = { theme: "system", textWidth: "medium", onlyWithNotes: true, notePreviews: true, kinds: [], noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, lock: false, lockAfter: 5 };
 
 export const languageCodes = Object.keys(LANGUAGES) as Language[];
 
@@ -55,13 +74,20 @@ function sortFrom<By extends string>(value: unknown, orders: readonly By[], othe
 
 const words = (value: unknown, otherwise: string): string => (typeof value === "string" ? value : otherwise);
 
+function rightsFrom(value: unknown): Rights {
+  const { search, make, change } = (value ?? {}) as Partial<Record<keyof Rights, unknown>>;
+  return { search: search === true, make: make === true, change: change === true };
+}
+
 function assistantFrom(value: unknown): AssistantSettings {
-  const { service, lumoModel, localUrl, localModel } = (value ?? {}) as Partial<Record<keyof AssistantSettings, unknown>>;
+  const { service, lumoModel, localUrl, localModel, rights, asks } = (value ?? {}) as Partial<Record<keyof AssistantSettings, unknown>>;
   return {
     service: oneOf(service, ["off", "lumo", "local"], ASSISTANT.service),
     lumoModel: words(lumoModel, ASSISTANT.lumoModel),
     localUrl: words(localUrl, ASSISTANT.localUrl),
     localModel: words(localModel, ASSISTANT.localModel),
+    rights: rightsFrom(rights),
+    asks: oneOf(asks, ["always", "changes", "never"], ASSISTANT.asks),
   };
 }
 
@@ -79,6 +105,7 @@ export function parseSettings(json: string | null, language: Language): Settings
   return {
     theme: oneOf(data.theme, ["system", "dark", "light"], DEFAULTS.theme),
     language: oneOf(data.language, languageCodes, language),
+    textWidth: oneOf(data.textWidth, TEXT_WIDTHS, DEFAULTS.textWidth),
     onlyWithNotes: flag(data.onlyWithNotes, DEFAULTS.onlyWithNotes),
     notePreviews: flag(data.notePreviews, DEFAULTS.notePreviews),
     kinds: Array.isArray(data.kinds) ? ITEM_KINDS.filter((kind) => (data.kinds as unknown[]).includes(kind)) : DEFAULTS.kinds,
@@ -113,8 +140,9 @@ export function changeSettings(change: Partial<Settings>): void {
 
 export const changeAssistant = (change: Partial<AssistantSettings>): void => changeSettings({ assistant: { ...current.assistant, ...change } });
 
-/** Puts the chosen theme on the page; "system" leaves it to Windows. */
-export function applyTheme(): void {
+/** Puts the chosen look on the page; the theme "system" leaves it to Windows. */
+export function applyLook(): void {
+  document.documentElement.dataset.width = current.textWidth;
   if (current.theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = current.theme;
 }

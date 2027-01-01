@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Folder, Note } from "../src/pass/model";
+import type { ExtraField, Folder, Note } from "../src/pass/model";
 
 const api = vi.hoisted(() => ({
   changeField: vi.fn(),
@@ -13,11 +13,13 @@ const api = vi.hoisted(() => ({
   moveNote: vi.fn(),
   readContent: vi.fn(),
   readNote: vi.fn(),
+  readTrashed: vi.fn(),
   renameFolder: vi.fn(),
   trashNote: vi.fn(),
   updateNote: vi.fn(),
   localStore: {},
   OfflineError: class OfflineError extends Error {},
+  RefusedError: class RefusedError extends Error {},
   SignedOutError: class SignedOutError extends Error {},
 }));
 vi.mock("../src/pass/api", () => api);
@@ -696,6 +698,26 @@ describe("a note deleted somewhere else while it was written here", () => {
     await saveNotes();
     expect(theNote("n")?.itemId).toBe("m");
     expect(store.current.toast?.text).toBe(`${TEXT.madeAgain} n. ${TEXT.withoutFiles}`);
+  });
+
+  it("gets its hidden values back from the trash", async () => {
+    const secret: ExtraField = { name: "Pin", kind: "hidden", value: "" };
+    show([], [note("n", { local: "dirty", text: "mine", fields: [secret] })]);
+    api.readNote.mockResolvedValue(null);
+    api.readTrashed.mockResolvedValue(note("n", { fields: [{ ...secret, value: "1234" }] }));
+    api.createNote.mockResolvedValue("m");
+    await saveNotes();
+    await settled();
+    expect(api.changeField.mock.calls[0]).toContainEqual({ ...secret, value: "1234" });
+  });
+});
+
+describe("a new note with only a file", () => {
+  it("is made in Proton without a title too", async () => {
+    show([], [note("n", { itemId: null, title: "", local: "dirty", waiting: [{ id: "c", kind: "attach", name: "a.png", size: 1 }] })]);
+    api.createNote.mockResolvedValue("m");
+    await saveNotes();
+    expect(api.createNote).toHaveBeenCalledWith("v", null, TEXT.untitled, "");
   });
 });
 

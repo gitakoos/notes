@@ -70,15 +70,24 @@ export class LockPage {
 
   /** The only way in without the password: everything on this device goes, and Proton asks who it is. */
   private askSignOut(): void {
+    const words = el("p", "hint", [TEXT.signOutAsk]);
+    words.setAttribute("aria-live", "polite");
     const problem = el("p", "hint is-error");
+    const cancel = button("pill", TEXT.cancel, () => this.draw());
+    const setRunning = (on: boolean): void => {
+      signOut.disabled = cancel.disabled = on;
+      signOut.classList.toggle("is-busy", on);
+      words.textContent = on ? TEXT.signingOut : TEXT.signOutAsk;
+    };
     const leave = signingOut(this.actions);
     const signOut = button("pill pill-danger", TEXT.signOut, () => {
-      signOut.disabled = true;
+      problem.textContent = "";
+      setRunning(true);
       void leave().catch((error) => {
-        signOut.disabled = false;
+        setRunning(false);
         problem.textContent = message(error);
       });
     });
-    this.show([el("h1", "place-title", [TEXT.signOut]), el("p", "hint", [TEXT.signOutAsk]), problem, el("div", "dialog-actions", [button("pill", TEXT.cancel, () => this.draw()), signOut])]);
+    this.show([el("h1", "place-title", [TEXT.signOut]), words, problem, el("div", "dialog-actions", [cancel, signOut])]);
   }
 }

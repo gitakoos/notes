@@ -1,8 +1,59 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 456c30e..418a300 100644
+index 456c30e..7e3816b 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -1100,16 +1100,6 @@ dependencies = [
+@@ -741,12 +741,6 @@ dependencies = [
+  "cipher 0.5.2",
+ ]
+ 
+-[[package]]
+-name = "borrow-or-share"
+-version = "0.2.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "dc0b364ead1874514c8c2855ab558056ebfeb775653e7ae45ff72f28f8f3166c"
+-
+ [[package]]
+ name = "bs58"
+ version = "0.5.1"
+@@ -872,8 +866,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e2c83b047f9bcb5587644e37662f4d130495e397921920a78a9f7508bb9f9fc9"
+ dependencies = [
+  "find-msvc-tools",
+- "jobserver",
+- "libc",
+  "shlex 2.0.1",
+ ]
+ 
+@@ -901,12 +893,6 @@ version = "1.0.5"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
+ 
+-[[package]]
+-name = "cfg_aliases"
+-version = "0.2.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
+-
+ [[package]]
+ name = "chacha20"
+ version = "0.10.2"
+@@ -1014,15 +1000,6 @@ dependencies = [
+  "strsim",
+ ]
+ 
+-[[package]]
+-name = "clap_complete"
+-version = "4.6.12"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
+-dependencies = [
+- "clap",
+-]
+-
+ [[package]]
+ name = "clap_derive"
+ version = "4.6.9"
+@@ -1100,16 +1077,6 @@ dependencies = [
   "crossbeam-utils",
  ]
  
@@ -19,7 +70,269 @@ index 456c30e..418a300 100644
  [[package]]
  name = "const-oid"
  version = "0.9.6"
-@@ -4257,61 +4247,6 @@ dependencies = [
+@@ -1128,15 +1095,6 @@ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "7c74b8349d32d297c9134b8c88677813a227df8f779daa29bfc29c183fe3dca6"
+ 
+-[[package]]
+-name = "constant_time_eq"
+-version = "0.6.2"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "144e7f1de087984240b7816d47f698b414979faa6f40839c5b86d6bd47db57b7"
+-dependencies = [
+- "rustversion",
+-]
+-
+ [[package]]
+ name = "convert_case"
+ version = "0.6.0"
+@@ -1227,15 +1185,6 @@ version = "0.1.6"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "fd121741cf3eb82c08dd3023eb55bf2665e5f60ec20f89760cf836ae4562e6a0"
+ 
+-[[package]]
+-name = "crc32fast"
+-version = "1.5.6"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
+-dependencies = [
+- "cfg-if",
+-]
+-
+ [[package]]
+ name = "critical-section"
+ version = "1.2.0"
+@@ -1504,12 +1453,6 @@ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2657f61fb1dd8bf37a8d51093cc7cee4e77125b22f7753f49b289f831bec2bae"
+ 
+-[[package]]
+-name = "deflate64"
+-version = "0.1.12"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ac6b926516df9c60bfa16e107b21086399f8285a44ca9711344b9e553c5146e2"
+-
+ [[package]]
+ name = "der"
+ version = "0.7.10"
+@@ -1712,12 +1655,6 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
+-[[package]]
+-name = "doctest-file"
+-version = "1.1.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "c2db04e74f0a9a93103b50e90b96024c9b2bdca8bce6a632ec71b88736d3d359"
+-
+ [[package]]
+ name = "dsa"
+ version = "0.6.3"
+@@ -2043,17 +1980,6 @@ dependencies = [
+  "zlib-rs",
+ ]
+ 
+-[[package]]
+-name = "fluent-uri"
+-version = "0.4.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "bc74ac4d8359ae70623506d512209619e5cf8f347124910440dbc221714b328e"
+-dependencies = [
+- "borrow-or-share",
+- "ref-cast",
+- "serde",
+-]
+-
+ [[package]]
+ name = "fnv"
+ version = "1.0.7"
+@@ -2632,7 +2558,6 @@ dependencies = [
+  "hyper",
+  "hyper-util",
+  "rustls",
+- "rustls-native-certs",
+  "tokio",
+  "tokio-rustls",
+  "tower-service",
+@@ -2878,44 +2803,12 @@ dependencies = [
+  "hybrid-array 0.4.16",
+ ]
+ 
+-[[package]]
+-name = "interprocess"
+-version = "2.4.11"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3224ab05fe77e9d2dc7bb73963d0f6fdcac2df6cbc2f40d4fae55920193a7e3b"
+-dependencies = [
+- "doctest-file",
+- "libc",
+- "recvmsg",
+- "widestring",
+- "windows-sys 0.61.2",
+-]
+-
+ [[package]]
+ name = "ipnet"
+ version = "2.12.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433"
+ 
+-[[package]]
+-name = "is-docker"
+-version = "0.2.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "928bae27f42bc99b60d9ac7334e3a21d10ad8f1835a4e12ec3ec0464765ed1b3"
+-dependencies = [
+- "once_cell",
+-]
+-
+-[[package]]
+-name = "is-wsl"
+-version = "0.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "173609498df190136aa7dea1a91db051746d339e18476eed5ca40521f02d7aa5"
+-dependencies = [
+- "is-docker",
+- "once_cell",
+-]
+-
+ [[package]]
+ name = "is_terminal_polyfill"
+ version = "1.70.2"
+@@ -3098,16 +2991,6 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
+-[[package]]
+-name = "jobserver"
+-version = "0.1.36"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
+-dependencies = [
+- "getrandom 0.4.4",
+- "libc",
+-]
+-
+ [[package]]
+ name = "js-sys"
+ version = "0.3.107"
+@@ -3359,12 +3242,6 @@ version = "0.4.35"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+ 
+-[[package]]
+-name = "lru-slab"
+-version = "0.1.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
+-
+ [[package]]
+ name = "luhn"
+ version = "1.0.2"
+@@ -3374,15 +3251,6 @@ dependencies = [
+  "digits_iterator",
+ ]
+ 
+-[[package]]
+-name = "lzma-rust2"
+-version = "0.25.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
+-dependencies = [
+- "sha2 0.11.3",
+-]
+-
+ [[package]]
+ name = "matchit"
+ version = "0.8.4"
+@@ -3684,18 +3552,6 @@ dependencies = [
+  "tempfile",
+ ]
+ 
+-[[package]]
+-name = "nix"
+-version = "0.32.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "77730ed34f01f4990cb2ea67fec715ecebc6fab9a6396cf83c5529b13f581bdc"
+-dependencies = [
+- "bitflags",
+- "cfg-if",
+- "cfg_aliases",
+- "libc",
+-]
+-
+ [[package]]
+ name = "nom"
+ version = "7.1.3"
+@@ -3912,16 +3768,6 @@ version = "0.3.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
+ 
+-[[package]]
+-name = "open"
+-version = "5.4.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "8d8c8b8e725ad26404d6896eb2f064294a0a7b4f1d9120210d85544684c4ca95"
+-dependencies = [
+- "is-wsl",
+- "libc",
+-]
+-
+ [[package]]
+ name = "openssl"
+ version = "0.10.82"
+@@ -4177,50 +4023,28 @@ dependencies = [
+  "async-trait",
+  "base64 0.23.1",
+  "clap",
+- "clap_complete",
+  "dirs",
+- "ed25519-dalek 3.0.0",
+- "fluent-uri",
+- "futures",
+- "futures-util",
+- "hex",
+  "jiff 0.2.46",
+  "keyring-core",
+  "libc",
+  "linux-keyutils-keyring-store",
+  "muon",
+- "nix",
+- "open",
+  "parking_lot 0.13.0",
+  "pass",
+  "pass-db",
+  "pass-fs",
+- "proton-pass-common",
+- "rand 0.10.5",
+- "regex",
+- "reqwest",
+  "rpassword",
+- "rsa 0.10.0",
+- "semver",
+  "serde",
+  "serde_json",
+- "sha1 0.11.0",
+  "sha2 0.11.3",
+- "ssh-agent-client-rs",
+- "ssh-agent-lib",
+- "ssh-key",
+  "tempfile",
+  "tokio",
+  "tracing",
+  "tracing-subscriber",
+- "urlencoding",
+- "uuid",
+  "windows-native-keyring-store",
+- "windows-sys 0.101.0",
+  "zbus-secret-service-keyring-store",
+  "zeroize",
+  "zeroizing-alloc",
+- "zip",
+ ]
+ 
+ [[package]]
+@@ -4257,61 +4081,6 @@ dependencies = [
   "tokio",
  ]
  
@@ -81,7 +394,237 @@ index 456c30e..418a300 100644
  [[package]]
  name = "passkey"
  version = "0.6.0"
-@@ -5886,15 +5821,6 @@ dependencies = [
+@@ -4420,7 +4189,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+ dependencies = [
+  "digest 0.11.3",
+- "hmac 0.13.0",
+ ]
+ 
+ [[package]]
+@@ -4517,7 +4285,7 @@ dependencies = [
+  "replace_with",
+  "ripemd",
+  "rsa 0.9.10",
+- "sha1 0.10.7",
++ "sha1",
+  "sha1-checked",
+  "sha2 0.10.9",
+  "sha3",
+@@ -4590,16 +4358,6 @@ dependencies = [
+  "spki 0.7.3",
+ ]
+ 
+-[[package]]
+-name = "pkcs1"
+-version = "0.8.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "6250dd7321adbe93d12b750aee0ced159fd13e77f625edcdf1cb6f83cd99f650"
+-dependencies = [
+- "der 0.8.3",
+- "spki 0.8.1",
+-]
+-
+ [[package]]
+ name = "pkcs8"
+ version = "0.10.2"
+@@ -4711,12 +4469,6 @@ version = "0.2.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
+ 
+-[[package]]
+-name = "ppmd-rust"
+-version = "1.6.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4edb17caef3dff99bf51ec861740f49c9f101414b977badc7799eaa8e3f5784c"
+-
+ [[package]]
+ name = "ppv-lite86"
+ version = "0.2.21"
+@@ -5140,62 +4892,6 @@ dependencies = [
+  "image",
+ ]
+ 
+-[[package]]
+-name = "quinn"
+-version = "0.11.12"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11"
+-dependencies = [
+- "bytes",
+- "cfg_aliases",
+- "pin-project-lite",
+- "quinn-proto",
+- "quinn-udp",
+- "rustc-hash",
+- "rustls",
+- "socket2",
+- "thiserror 2.0.21",
+- "tokio",
+- "tracing",
+- "web-time",
+-]
+-
+-[[package]]
+-name = "quinn-proto"
+-version = "0.11.19"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
+-dependencies = [
+- "bytes",
+- "getrandom 0.4.4",
+- "lru-slab",
+- "rand 0.10.5",
+- "rand_pcg",
+- "ring",
+- "rustc-hash",
+- "rustls",
+- "rustls-pki-types",
+- "slab",
+- "thiserror 2.0.21",
+- "tinyvec",
+- "tracing",
+- "web-time",
+-]
+-
+-[[package]]
+-name = "quinn-udp"
+-version = "0.5.16"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016"
+-dependencies = [
+- "cfg_aliases",
+- "libc",
+- "once_cell",
+- "socket2",
+- "tracing",
+- "windows-sys 0.52.0",
+-]
+-
+ [[package]]
+ name = "quote"
+ version = "1.0.47"
+@@ -5309,24 +5005,6 @@ version = "0.10.1"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+ 
+-[[package]]
+-name = "rand_pcg"
+-version = "0.10.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
+-dependencies = [
+- "rand_core 0.10.1",
+-]
+-
+-[[package]]
+-name = "raunch"
+-version = "1.0.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "1a67226789ccd419c55f5c826e04f7d58690b0593364f61bc8ed6e7dbbab49c5"
+-dependencies = [
+- "libc",
+-]
+-
+ [[package]]
+ name = "rcgen"
+ version = "0.14.12"
+@@ -5341,12 +5019,6 @@ dependencies = [
+  "yasna",
+ ]
+ 
+-[[package]]
+-name = "recvmsg"
+-version = "1.0.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "d3edd4d5d42c92f0a659926464d4cce56b562761267ecf0f469d85b7de384175"
+-
+ [[package]]
+ name = "redox_syscall"
+ version = "0.5.18"
+@@ -5461,9 +5133,6 @@ dependencies = [
+  "native-tls",
+  "percent-encoding",
+  "pin-project-lite",
+- "quinn",
+- "rustls",
+- "rustls-native-certs",
+  "rustls-pki-types",
+  "serde",
+  "serde_json",
+@@ -5471,7 +5140,6 @@ dependencies = [
+  "sync_wrapper",
+  "tokio",
+  "tokio-native-tls",
+- "tokio-rustls",
+  "tokio-util",
+  "tower",
+  "tower-http",
+@@ -5567,7 +5235,7 @@ dependencies = [
+  "num-bigint-dig",
+  "num-integer",
+  "num-traits",
+- "pkcs1 0.7.5",
++ "pkcs1",
+  "pkcs8 0.10.2",
+  "rand_core 0.6.4",
+  "signature 2.2.0",
+@@ -5588,12 +5256,9 @@ dependencies = [
+  "crypto-primes",
+  "digest 0.11.3",
+  "hmac 0.13.0",
+- "pkcs1 0.8.0",
+- "pkcs8 0.11.0",
+  "rand_core 0.10.1",
+  "sha2 0.11.3",
+  "signature 3.0.0",
+- "spki 0.8.1",
+  "zeroize",
+ ]
+ 
+@@ -5695,25 +5360,12 @@ dependencies = [
+  "zeroize",
+ ]
+ 
+-[[package]]
+-name = "rustls-native-certs"
+-version = "0.8.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4a073f5dc7469f984c52ad2752b63b0807745133b6de880b7b64c1ac4c48aec4"
+-dependencies = [
+- "openssl-probe",
+- "rustls-pki-types",
+- "schannel",
+- "security-framework",
+-]
+-
+ [[package]]
+ name = "rustls-pki-types"
+ version = "1.16.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "102f35f7de7b06d8c61f1cff6592f5253e0dea431c74867aad5dfd70f44663fb"
+ dependencies = [
+- "web-time",
+  "zeroize",
+ ]
+ 
+@@ -5825,15 +5477,6 @@ dependencies = [
+  "zeroize",
+ ]
+ 
+-[[package]]
+-name = "secrecy"
+-version = "0.10.3"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "e891af845473308773346dc847b2c23ee78fe442e0472ac50e22a18a93d3ae5a"
+-dependencies = [
+- "zeroize",
+-]
+-
+ [[package]]
+ name = "secret-service"
+ version = "5.2.0"
+@@ -5886,15 +5529,6 @@ dependencies = [
   "serde_core",
  ]
  
@@ -97,7 +640,137 @@ index 456c30e..418a300 100644
  [[package]]
  name = "serde"
  version = "1.0.230"
-@@ -7117,9 +7043,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -6090,15 +5724,6 @@ dependencies = [
+  "serde",
+ ]
+ 
+-[[package]]
+-name = "service-binding"
+-version = "3.0.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "ca7589fb29bd43a2eccdc7331723ecf898243ca95a94aa8855bc0e117c3c867f"
+-dependencies = [
+- "raunch",
+-]
+-
+ [[package]]
+ name = "sha1"
+ version = "0.10.7"
+@@ -6110,17 +5735,6 @@ dependencies = [
+  "digest 0.10.7",
+ ]
+ 
+-[[package]]
+-name = "sha1"
+-version = "0.11.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+-dependencies = [
+- "cfg-if",
+- "cpufeatures 0.3.2",
+- "digest 0.11.3",
+-]
+-
+ [[package]]
+ name = "sha1-checked"
+ version = "0.10.0"
+@@ -6128,7 +5742,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "89f599ac0c323ebb1c6082821a54962b839832b03984598375bff3975b804423"
+ dependencies = [
+  "digest 0.10.7",
+- "sha1 0.10.7",
++ "sha1",
+  "zeroize",
+ ]
+ 
+@@ -6226,12 +5840,6 @@ dependencies = [
+  "rand_core 0.10.1",
+ ]
+ 
+-[[package]]
+-name = "simd-adler32"
+-version = "0.3.10"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "3a219298ac11a56ea9a6d2120044824d6f01aeb034955e7af7bc16858527deea"
+-
+ [[package]]
+ name = "simd_cesu8"
+ version = "1.2.1"
+@@ -6391,40 +5999,6 @@ dependencies = [
+  "sqlcipher-src 422.0.0+sqlcipher-4.22.0-sqlite-3.55.0-libtomcrypt-1.18.2",
+ ]
+ 
+-[[package]]
+-name = "ssh-agent-client-rs"
+-version = "1.1.6"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "4bb80d6e462046b70034a632fbf6047498c98c7a76a72f14029619628aa5ed98"
+-dependencies = [
+- "bytes",
+- "interprocess",
+- "signature 3.0.0",
+- "ssh-encoding",
+- "ssh-key",
+- "thiserror 2.0.21",
+-]
+-
+-[[package]]
+-name = "ssh-agent-lib"
+-version = "0.6.0"
+-source = "git+https://github.com/wiktor-k/ssh-agent-lib.git?rev=5553eaa37e4a801fddd5ad629a833326407066fd#5553eaa37e4a801fddd5ad629a833326407066fd"
+-dependencies = [
+- "async-trait",
+- "byteorder",
+- "futures",
+- "log",
+- "secrecy",
+- "service-binding",
+- "signature 3.0.0",
+- "ssh-encoding",
+- "ssh-key",
+- "subtle",
+- "thiserror 2.0.21",
+- "tokio",
+- "tokio-util",
+-]
+-
+ [[package]]
+ name = "ssh-cipher"
+ version = "0.4.0"
+@@ -6747,7 +6321,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
+ dependencies = [
+  "deranged",
+- "js-sys",
+  "num-conv",
+  "powerfmt",
+  "serde_core",
+@@ -6907,9 +6480,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "50e69a15e21b2ff22c415446983978bded3244195f17d59cb113551c1e806f91"
+ dependencies = [
+  "base32",
+- "constant_time_eq 0.3.1",
++ "constant_time_eq",
+  "hmac 0.12.1",
+- "sha1 0.10.7",
++ "sha1",
+  "sha2 0.10.9",
+ ]
+ 
+@@ -7057,12 +6630,6 @@ dependencies = [
+  "cipher 0.4.4",
+ ]
+ 
+-[[package]]
+-name = "typed-path"
+-version = "0.13.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+-
+ [[package]]
+ name = "typenum"
+ version = "1.20.1"
+@@ -7117,9 +6684,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "555ca4a960ec148b0448352af0e06b41c11c553c544cf729d6309ce5fc31841b"
  dependencies = [
   "anyhow",
@@ -107,6 +780,103 @@ index 456c30e..418a300 100644
   "uniffi_bindgen",
   "uniffi_core",
   "uniffi_macros",
+@@ -7491,12 +7056,6 @@ dependencies = [
+  "rustix 0.38.44",
+ ]
+ 
+-[[package]]
+-name = "widestring"
+-version = "1.2.1"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
+-
+ [[package]]
+ name = "winapi"
+ version = "0.3.9"
+@@ -8099,36 +7658,6 @@ dependencies = [
+  "syn 3.0.10",
+ ]
+ 
+-[[package]]
+-name = "zip"
+-version = "9.9.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
+-dependencies = [
+- "aes 0.9.4",
+- "bzip2",
+- "constant_time_eq 0.6.2",
+- "crc32fast",
+- "deflate64",
+- "flate2",
+- "getrandom 0.4.4",
+- "hmac 0.13.0",
+- "indexmap 2.15.0",
+- "libc",
+- "lzma-rust2",
+- "memchr",
+- "nix",
+- "pbkdf2",
+- "ppmd-rust",
+- "sha1 0.11.0",
+- "time",
+- "typed-path",
+- "windows-sys 0.61.2",
+- "zeroize",
+- "zopfli",
+- "zstd",
+-]
+-
+ [[package]]
+ name = "zlib-rs"
+ version = "0.6.10"
+@@ -8141,46 +7670,6 @@ version = "1.0.23"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
+ 
+-[[package]]
+-name = "zopfli"
+-version = "0.8.4"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
+-dependencies = [
+- "bumpalo",
+- "crc32fast",
+- "log",
+- "simd-adler32",
+-]
+-
+-[[package]]
+-name = "zstd"
+-version = "0.14.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
+-dependencies = [
+- "zstd-safe",
+-]
+-
+-[[package]]
+-name = "zstd-safe"
+-version = "8.4.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
+-dependencies = [
+- "zstd-sys",
+-]
+-
+-[[package]]
+-name = "zstd-sys"
+-version = "2.2.0+zstd.1.6.0"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "c3f4089cda6dda4dc43c43dd9f8964140064fd2f752f3da46c3a483c3c175160"
+-dependencies = [
+- "cc",
+- "pkg-config",
+-]
+-
+ [[package]]
+ name = "zvariant"
+ version = "5.15.1"
 diff --git a/Cargo.toml b/Cargo.toml
 index db2dc26..f4358dd 100644
 --- a/Cargo.toml
@@ -120,6 +890,69 @@ index db2dc26..f4358dd 100644
  ]
  resolver = "2"
  
+diff --git a/pass-cli/Cargo.toml b/pass-cli/Cargo.toml
+index 34d4f65..35026b7 100644
+--- a/pass-cli/Cargo.toml
++++ b/pass-cli/Cargo.toml
+@@ -9,26 +9,11 @@ pass-db = { path = "../pass-db" }
+ pass-fs = { path = "../pass-fs" }
+ 
+ clap = { version = "4.5", features = ["derive"] }
+-clap_complete = "4.6"
+ dirs = "7.0"
+-ed25519-dalek = "3"
+-fluent-uri = "0.4"
+-futures-util = "0.3"
+-hex = "0.4"
+ keyring-core = "1.0.0"
+-open = "5.3.2"
+-regex = "1.10"
+-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "stream"] }
+ rpassword = "7.3.1"
+-rsa = "0.10"
+-semver = "1.0"
+-sha1 = "0.11"
+ sha2 = "0.11"
+-ssh-agent-client-rs = "1.1.5"
+-ssh-agent-lib = { git = "https://github.com/wiktor-k/ssh-agent-lib.git", rev = "5553eaa37e4a801fddd5ad629a833326407066fd" }
+-ssh-key = { version = "0.7.0", features = ["crypto", "ed25519", "rsa", "p256", "p384", "p521", "encryption", "mldsa44-ed25519"] }
+ tracing-subscriber = { version = "0.3", features = ["default"] }
+-urlencoding = "2.1"
+ zeroize.workspace = true
+ zeroizing-alloc = "0.1.1"
+ 
+@@ -36,21 +21,16 @@ anyhow.workspace = true
+ base64.workspace = true
+ async-trait.workspace = true
+ jiff.workspace = true
+-futures.workspace = true
+ muon = { workspace = true, features = ["transport-hyper"] }
+ parking_lot.workspace = true
+-proton-pass-common.workspace = true
+-rand.workspace = true
+ serde.workspace = true
+ serde_json.workspace = true
+ tokio.workspace = true
+ tempfile = { workspace = true, optional = true}
+ tracing.workspace = true
+-uuid.workspace = true
+ 
+ [target.'cfg(unix)'.dependencies]
+ libc = "0.2"
+-nix = { version = "0.32.0", features = ["signal", "process"] }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ apple-native-keyring-store = { version = "=1.0.0", features = ["keychain"] }
+@@ -60,9 +40,7 @@ linux-keyutils-keyring-store = "1.0.0"
+ zbus-secret-service-keyring-store = { version = "1.0.0", features = ["crypto-rust"] }
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+-zip = "9.1.2"
+ windows-native-keyring-store = "1.0.0"
+-windows-sys = { version = "0.101", features = ["Win32_System_SystemInformation"] }
+ 
+ [dev-dependencies]
+ tempfile.workspace = true
 diff --git a/pass-cli/src/auth/auth_helpers.rs b/pass-cli/src/auth/auth_helpers.rs
 index e43e609..cee430f 100644
 --- a/pass-cli/src/auth/auth_helpers.rs
@@ -185,11 +1018,347 @@ index 61d97f6..f726363 100644
      config.environment = std::env::var(ENVIRONMENT_ENV_VAR).ok();
      config.proxy_config = proxy_config_from_env();
      config.debug_config = debug_config_from_env();
+diff --git a/pass-cli/src/commands/info.rs b/pass-cli/src/commands/info.rs
+index aad8130..042a0f2 100644
+--- a/pass-cli/src/commands/info.rs
++++ b/pass-cli/src/commands/info.rs
+@@ -17,170 +17,41 @@
+  *
+  */
+ 
+-use crate::commands::update::InstallSource;
+-use crate::commands::{OutputFormat, settings_helper, update};
++use crate::commands::{OutputFormat, settings_helper};
+ use crate::helpers::CliPassClient as PassClient;
+-use crate::telemetry::event::CommandEvent;
+ use anyhow::{Context, Result};
+-use parking_lot::RwLock;
+-use pass::auth::store::{PassSessionStore, SerializedEnv};
+-use pass::domain::AccountType;
+-use std::path::PathBuf;
+-use std::sync::Arc;
+ 
+ #[derive(serde::Serialize)]
+ struct InfoOutput {
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub env: Option<String>,
+-    pub release_track: String,
+-    pub id: String,
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub username: Option<String>,
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub email: Option<String>,
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub personal_access_token_name: Option<String>,
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub install_source: Option<String>,
+-    pub session_has_lock: bool,
+-    #[serde(skip_serializing_if = "Option::is_none")]
+-    pub session_lock_after_seconds: Option<u32>,
++    id: String,
++    username: String,
++    email: String,
+ }
+ 
+-pub async fn run(
+-    client: PassClient,
+-    base_dir: PathBuf,
+-    output: Option<OutputFormat>,
+-    store: Arc<RwLock<PassSessionStore>>,
+-) -> Result<()> {
+-    client.emit_telemetry(&CommandEvent::new("info")).await;
+-
+-    let session_lock = crate::commands::session::session_lock_status(&client, &store).await;
+-
+-    // Resolve output format from settings if not provided
++pub async fn run(client: PassClient, output: Option<OutputFormat>) -> Result<()> {
+     let output = match output {
+         Some(fmt) => fmt,
+         None => settings_helper::get_default_format(&client)
+             .await?
+             .unwrap_or(OutputFormat::Human),
+     };
+-
+-    let account_type = client.account_type();
+-    let info_output = match account_type {
+-        AccountType::User => {
+-            let info = client.get_info().await.context("Error getting user info")?;
+-
+-            // Only show ENV if it's not "prod"
+-            let serialized_env = SerializedEnv::from(info.env);
+-            let env = match serialized_env {
+-                SerializedEnv::Prod => None,
+-                SerializedEnv::Atlas(atlas) => Some(format!("Atlas: {atlas:?}")),
+-                SerializedEnv::Custom(custom) => Some(format!("Custom: {custom:?}")),
+-            };
+-            // Show release track
+-            let release_track = update::get_release_track(&base_dir)
+-                .await
+-                .unwrap_or_else(|_| "stable".to_string());
+-
+-            let install_source = update::get_install_source()?;
+-            let install_source_str = if install_source != InstallSource::Standard {
+-                Some(format!("{:?}", install_source))
+-            } else {
+-                None
+-            };
+-
+-            InfoOutput {
+-                env,
+-                release_track,
+-                id: info.user.id,
+-                username: Some(info.user.name),
+-                email: Some(info.user.email),
+-                personal_access_token_name: None,
+-                install_source: install_source_str,
+-                session_has_lock: session_lock.has_lock,
+-                session_lock_after_seconds: session_lock.lock_after_seconds,
+-            }
+-        }
+-        AccountType::PersonalAccessToken | AccountType::AgentSession => {
+-            let personal_access_token_name = client
+-                .get_personal_access_token_name()
+-                .await
+-                .context("Error getting personal access token name")?;
+-
+-            let env = None; // Personal access tokens might not have env info
+-
+-            // Show release track
+-            let release_track = update::get_release_track(&base_dir)
+-                .await
+-                .unwrap_or_else(|_| "stable".to_string());
+-
+-            let install_source = update::get_install_source()?;
+-            let install_source_str = if install_source != InstallSource::Standard {
+-                Some(format!("{:?}", install_source))
+-            } else {
+-                None
+-            };
+-
+-            let name_prefix = match account_type {
+-                AccountType::AgentSession => "[Agent] ".to_string(),
+-                _ => "".to_string(),
+-            };
+-
+-            InfoOutput {
+-                env,
+-                release_track,
+-                id: "N/A".to_string(), // Personal access tokens don't have user IDs
+-                username: None,
+-                email: None,
+-                personal_access_token_name: Some(format!(
+-                    "{name_prefix}{personal_access_token_name}"
+-                )),
+-                install_source: install_source_str,
+-                session_has_lock: session_lock.has_lock,
+-                session_lock_after_seconds: session_lock.lock_after_seconds,
+-            }
+-        }
++    let user = client
++        .get_info()
++        .await
++        .context("Error getting user info")?
++        .user;
++    let info = InfoOutput {
++        id: user.id,
++        username: user.name,
++        email: user.email,
+     };
+-
+-    print(info_output, output).context("Error printing info")?;
+-
+-    Ok(())
+-}
+-
+-fn print(info: InfoOutput, output: OutputFormat) -> Result<()> {
+     match output {
+         OutputFormat::Human => {
+-            if let Some(env) = &info.env {
+-                println!("- ENV: {}", env);
+-            }
+-            println!("- Release track: {}", info.release_track);
+-            if let Some(personal_access_token_name) = &info.personal_access_token_name {
+-                println!("- Personal Access Token: {}", personal_access_token_name);
+-            } else {
+-                println!("- ID: {}", info.id);
+-                if let Some(username) = &info.username {
+-                    println!("- Username: {}", username);
+-                }
+-                if let Some(email) = &info.email {
+-                    println!("- Email: {}", email);
+-                }
+-            }
+-            if let Some(install_source) = &info.install_source {
+-                println!("- Install source: {}", install_source);
+-            }
+-            match (info.session_has_lock, info.session_lock_after_seconds) {
+-                (true, Some(lock_seconds)) => println!(
+-                    "- Session has lock: yes (locks after {lock_seconds} seconds of inactivity)"
+-                ),
+-                (true, None) => println!("- Session has lock: yes"),
+-                (false, _) => println!("- Session has lock: no"),
+-            }
+-        }
+-        OutputFormat::Json => {
+-            let as_json = serde_json::to_string_pretty(&info).context("Error serializing info")?;
+-            println!("{as_json}");
++            println!("- ID: {}", info.id);
++            println!("- Username: {}", info.username);
++            println!("- Email: {}", info.email);
+         }
++        OutputFormat::Json => println!("{}", serde_json::to_string_pretty(&info)?),
+     }
+-
+     Ok(())
+ }
+diff --git a/pass-cli/src/commands/item/create/mod.rs b/pass-cli/src/commands/item/create/mod.rs
+index edaa6be..754d7ab 100644
+--- a/pass-cli/src/commands/item/create/mod.rs
++++ b/pass-cli/src/commands/item/create/mod.rs
+@@ -17,14 +17,8 @@
+  *
+  */
+ 
+-mod credit_card;
+-mod custom;
+ mod extra_fields;
+-mod identity;
+-mod login;
+ mod note;
+-mod ssh_key;
+-mod wifi;
+ 
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::Result;
+@@ -32,53 +26,14 @@ use clap::Subcommand;
+ 
+ #[derive(Subcommand)]
+ pub enum CreateCommands {
+-    /// Create a new login item
+-    Login {
+-        #[command(flatten)]
+-        args: login::LoginArgs,
+-    },
+     /// Create a new note item
+     Note {
+         #[command(flatten)]
+         args: note::NoteArgs,
+     },
+-    /// Create a new credit card item
+-    #[command(name = "credit-card")]
+-    CreditCard {
+-        #[command(flatten)]
+-        args: credit_card::CreditCardArgs,
+-    },
+-    /// Create a new WiFi item
+-    Wifi {
+-        #[command(flatten)]
+-        args: wifi::WifiArgs,
+-    },
+-    /// Create a new custom item
+-    Custom {
+-        #[command(flatten)]
+-        args: custom::CustomArgs,
+-    },
+-    /// Create a new identity item
+-    Identity {
+-        #[command(flatten)]
+-        args: identity::IdentityArgs,
+-    },
+-    /// Create a new SSH key item
+-    #[command(name = "ssh-key")]
+-    SshKey {
+-        #[command(flatten)]
+-        args: ssh_key::SshKeyArgs,
+-    },
+ }
+ 
+ pub async fn run(command: CreateCommands, client: PassClient) -> Result<()> {
+-    match command {
+-        CreateCommands::Login { args } => login::run(args, client).await,
+-        CreateCommands::Note { args } => note::run(args, client).await,
+-        CreateCommands::CreditCard { args } => credit_card::run(args, client).await,
+-        CreateCommands::Wifi { args } => wifi::run(args, client).await,
+-        CreateCommands::Custom { args } => custom::run(args, client).await,
+-        CreateCommands::Identity { args } => identity::run(args, client).await,
+-        CreateCommands::SshKey { args } => ssh_key::run(args, client).await,
+-    }
++    let CreateCommands::Note { args } = command;
++    note::run(args, client).await
+ }
 diff --git a/pass-cli/src/commands/item/list.rs b/pass-cli/src/commands/item/list.rs
-index 9233643..4191548 100644
+index 9233643..ff31df6 100644
 --- a/pass-cli/src/commands/item/list.rs
 +++ b/pass-cli/src/commands/item/list.rs
-@@ -257,7 +257,7 @@ impl ListItemsQuery {
+@@ -24,6 +24,7 @@ use anyhow::{Context, Result, anyhow};
+ use pass::domain::{
+     Folder, FolderId, Item, ItemContent, ItemFlag, ItemId, ItemState, ShareId, VaultId,
+ };
++use pass::is_note_like;
+ use std::collections::HashMap;
+ use std::str::FromStr;
+ 
+@@ -63,6 +64,7 @@ impl From<&ItemContent> for ItemType {
+ }
+ 
+ // Fields here must never carry user-provided secret material (no content, note, extra_fields).
++// Of a login or another item Notes does not show, not even its title.
+ #[derive(serde::Serialize)]
+ struct ItemSummary {
+     id: ItemId,
+@@ -91,7 +93,11 @@ impl From<&Item> for ItemSummary {
+             modify_time: item.modify_time,
+             last_use_time: item.last_use_time,
+             folder_id: item.folder_id.clone(),
+-            title: item.content.title.clone(),
++            title: if is_note_like(&item.content.content) {
++                item.content.title.clone()
++            } else {
++                String::new()
++            },
+             item_type: ItemType::from(&item.content.content),
+         }
+     }
+@@ -107,10 +113,6 @@ struct FolderInfo {
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum FilterType {
+     Note,
+-    Login,
+-    Alias,
+-    CreditCard,
+-    Identity,
+     SshKey,
+     Wifi,
+     Custom,
+@@ -135,10 +137,6 @@ impl FilterType {
+     pub fn matches(&self, content: &ItemContent) -> bool {
+         match (self, content) {
+             (FilterType::Note, ItemContent::Note(_)) => true,
+-            (FilterType::Login, ItemContent::Login(_)) => true,
+-            (FilterType::Alias, ItemContent::Alias(_)) => true,
+-            (FilterType::CreditCard, ItemContent::CreditCard(_)) => true,
+-            (FilterType::Identity, ItemContent::Identity(_)) => true,
+             (FilterType::SshKey, ItemContent::SshKey(_)) => true,
+             (FilterType::Wifi, ItemContent::Wifi(_)) => true,
+             (FilterType::Custom, ItemContent::Custom(_)) => true,
+@@ -153,15 +151,11 @@ impl FromStr for FilterType {
+     fn from_str(s: &str) -> Result<Self> {
+         match s.to_lowercase().as_str() {
+             "note" => Ok(FilterType::Note),
+-            "login" => Ok(FilterType::Login),
+-            "alias" => Ok(FilterType::Alias),
+-            "credit-card" => Ok(FilterType::CreditCard),
+-            "identity" => Ok(FilterType::Identity),
+             "ssh-key" => Ok(FilterType::SshKey),
+             "wifi" => Ok(FilterType::Wifi),
+             "custom" => Ok(FilterType::Custom),
+             _ => Err(anyhow!(
+-                "Invalid filter type '{}'. Valid types are: note, login, alias, credit-card, identity, ssh-key, wifi, custom",
++                "Invalid filter type '{}'. Valid types are: note, ssh-key, wifi, custom",
+                 s
+             )),
+         }
+@@ -257,7 +251,7 @@ impl ListItemsQuery {
  pub async fn run(
      client: PassClient,
      query: ListItemsQuery,
@@ -198,12 +1367,17 @@ index 9233643..4191548 100644
      filter_state: Option<FilterState>,
      sort_by: Option<SortBy>,
      output: Option<OutputFormat>,
-@@ -296,8 +296,12 @@ pub async fn run(
+@@ -296,8 +290,17 @@ pub async fn run(
          .await
          .context("Error listing items")?;
  
 -    if let Some(filter) = filter_type {
 -        items.retain(|item| filter.matches(&item.content.content));
++    // (without the contents the others are told of too: a folder is empty only when they are not in it)
++    if show_secrets || !matches!(output, OutputFormat::Json) {
++        items.retain(|item| is_note_like(&item.content.content));
++    }
++
 +    if !filter_type.is_empty() {
 +        items.retain(|item| {
 +            filter_type
@@ -213,23 +1387,690 @@ index 9233643..4191548 100644
      }
  
      if let Some(filter) = filter_state {
+@@ -493,6 +496,14 @@ mod tests {
+         }));
+         let summary = ItemSummary::from(&item);
+         assert!(matches!(summary.item_type, ItemType::Login));
++        assert_eq!(summary.title, "");
++    }
++
++    #[test]
++    fn logins_and_the_like_cannot_be_asked_for() {
++        for kind in ["login", "alias", "credit-card", "identity"] {
++            assert!(kind.parse::<FilterType>().is_err());
++        }
+     }
+ 
+     #[test]
+diff --git a/pass-cli/src/commands/item/member/mod.rs b/pass-cli/src/commands/item/member/mod.rs
+index 56249a0..cc93007 100644
+--- a/pass-cli/src/commands/item/member/mod.rs
++++ b/pass-cli/src/commands/item/member/mod.rs
+@@ -17,36 +17,15 @@
+  *
+  */
+ 
+-use crate::commands::{OutputFormat, Role};
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::Result;
+ use clap::Subcommand;
+-use pass::domain::{ItemId, ShareId};
++use pass::domain::ShareId;
+ 
+-pub mod list;
+ pub mod remove;
+-pub mod update;
+ 
+ #[derive(Subcommand)]
+ pub enum MemberCommands {
+-    #[command(about = "List item members")]
+-    List {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: String,
+-        #[arg(long, help = "ID of the item")]
+-        item_id: String,
+-        #[arg(long, default_value = "human")]
+-        output: OutputFormat,
+-    },
+-    #[command(about = "Update an item member's role")]
+-    Update {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: String,
+-        #[arg(long, help = "Member share ID")]
+-        member_share_id: String,
+-        #[arg(long, help = "New role for the member")]
+-        role: Role,
+-    },
+     #[command(about = "Remove an item member")]
+     Remove {
+         #[arg(long, help = "Share ID of the vault containing the item")]
+@@ -57,35 +36,14 @@ pub enum MemberCommands {
+ }
+ 
+ pub async fn run(client: PassClient, subcommand: MemberCommands) -> Result<()> {
+-    match subcommand {
+-        MemberCommands::List {
+-            share_id,
+-            item_id,
+-            output,
+-        } => list::run(client, ShareId::new(share_id), ItemId::new(item_id), output).await,
+-        MemberCommands::Update {
+-            share_id,
+-            member_share_id,
+-            role,
+-        } => {
+-            update::run(
+-                client,
+-                ShareId::new(share_id),
+-                ShareId::new(member_share_id),
+-                role,
+-            )
+-            .await
+-        }
+-        MemberCommands::Remove {
+-            share_id,
+-            member_share_id,
+-        } => {
+-            remove::run(
+-                client,
+-                ShareId::new(share_id),
+-                ShareId::new(member_share_id),
+-            )
+-            .await
+-        }
+-    }
++    let MemberCommands::Remove {
++        share_id,
++        member_share_id,
++    } = subcommand;
++    remove::run(
++        client,
++        ShareId::new(share_id),
++        ShareId::new(member_share_id),
++    )
++    .await
+ }
 diff --git a/pass-cli/src/commands/item/mod.rs b/pass-cli/src/commands/item/mod.rs
-index ac99f5b..f346aab 100644
+index ac99f5b..07dec9b 100644
 --- a/pass-cli/src/commands/item/mod.rs
 +++ b/pass-cli/src/commands/item/mod.rs
-@@ -67,9 +67,10 @@ pub enum ItemCommands {
+@@ -18,32 +18,21 @@
+  */
+ 
+ use crate::commands::item::list::{FilterState, FilterType, ListItemsQuery, SortBy};
+-use crate::commands::share_target::ShareTarget;
+-use crate::commands::{OutputFormat, Role, settings_helper};
++use crate::commands::{OutputFormat, settings_helper};
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::{Result, anyhow};
+ use clap::Subcommand;
+-use pass::domain::{ItemId, ShareId};
+ 
+ pub mod agent_monitor;
+-pub mod alias;
+-pub mod attachment;
+ mod common;
+ pub mod create;
+-pub mod delete;
+ pub mod list;
+ pub mod member;
+ pub mod r#move;
+-pub mod share;
+-pub mod totp;
+ pub mod trash;
+-pub mod untrash;
+-pub mod update;
+ pub mod view;
+ 
+-// Re-export common types for use by other modules (used by internal folder commands)
+-#[allow(unused_imports)]
+-pub use common::{ItemQuery, ShareQuery};
++pub use common::ShareQuery;
+ 
+ #[derive(Subcommand)]
+ pub enum ItemCommands {
+@@ -67,9 +56,10 @@ pub enum ItemCommands {
          vault_name_pos: Option<String>,
          #[arg(
              long,
 -            help = "Filter items by type (note, login, alias, credit-card, identity, ssh-key, wifi, custom)"
 +            value_delimiter = ',',
-+            help = "Filter items by type (note, login, alias, credit-card, identity, ssh-key, wifi, custom); several with commas between them"
++            help = "Filter items by type (note, ssh-key, wifi, custom); several with commas between them"
          )]
 -        filter_type: Option<FilterType>,
 +        filter_type: Vec<FilterType>,
          #[arg(long, help = "Filter items by state (active, trashed)")]
          filter_state: Option<FilterState>,
          #[arg(
+@@ -90,28 +80,6 @@ pub enum ItemCommands {
+         #[command(subcommand)]
+         create_command: create::CreateCommands,
+     },
+-    #[command(about = "Delete an item")]
+-    Delete {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: String,
+-        #[arg(long, help = "ID of the item to delete")]
+-        item_id: String,
+-    },
+-    #[command(about = "Share an item")]
+-    Share {
+-        #[arg(long, help = "Share ID that contains the item")]
+-        share_id: String,
+-        #[arg(long, help = "ID of the item to share")]
+-        item_id: String,
+-        #[arg(help = "Email address to share with")]
+-        email: Option<String>,
+-        #[arg(long, help = "ID of the group to share with")]
+-        group_id: Option<String>,
+-        #[arg(long, help = "Name of the group to share with")]
+-        group_name: Option<String>,
+-        #[arg(long, default_value = "viewer")]
+-        role: Role,
+-    },
+     #[command(about = "View an item", alias = "get", alias = "show")]
+     View {
+         #[arg(long, help = "Share ID of the vault containing the item")]
+@@ -122,10 +90,6 @@ pub enum ItemCommands {
+         item_id: Option<String>,
+         #[arg(long, help = "Title of the item to view")]
+         item_title: Option<String>,
+-        #[arg(help = "Pass URI in format pass://SHARE_ID/ITEM_ID[/FIELD]")]
+-        uri: Option<String>,
+-        #[arg(long, help = "Specific field to view")]
+-        field: Option<String>,
+         #[arg(long)]
+         output: Option<OutputFormat>,
+     },
+@@ -157,35 +121,8 @@ pub enum ItemCommands {
+         )]
+         to_share_root: bool,
+     },
+-    #[command(about = "Attachment operations")]
+-    Attachment {
+-        #[command(subcommand)]
+-        attachment_command: attachment::AttachmentCommands,
+-    },
+-    #[command(about = "Alias operations")]
+-    Alias {
+-        #[command(subcommand)]
+-        alias_command: alias::AliasCommands,
+-    },
+     #[command(about = "Manage item members", subcommand)]
+     Member(member::MemberCommands),
+-    #[command(about = "Generate TOTP code(s) for an item")]
+-    Totp {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault containing the item")]
+-        vault_name: Option<String>,
+-        #[arg(long, help = "ID of the item")]
+-        item_id: Option<String>,
+-        #[arg(long, help = "Title of the item")]
+-        item_title: Option<String>,
+-        #[arg(help = "Pass URI in format pass://SHARE_ID/ITEM_ID[/FIELD]")]
+-        uri: Option<String>,
+-        #[arg(long, help = "Specific TOTP field to generate code for")]
+-        field: Option<String>,
+-        #[arg(long)]
+-        output: Option<OutputFormat>,
+-    },
+     #[command(about = "Move an item to trash")]
+     Trash {
+         #[arg(long, help = "Share ID of the vault containing the item")]
+@@ -197,39 +134,6 @@ pub enum ItemCommands {
+         #[arg(long, help = "Title of the item to trash")]
+         item_title: Option<String>,
+     },
+-    #[command(about = "Restore an item from trash")]
+-    Untrash {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault containing the item")]
+-        vault_name: Option<String>,
+-        #[arg(long, help = "ID of the item to restore")]
+-        item_id: Option<String>,
+-        #[arg(long, help = "Title of the item to restore")]
+-        item_title: Option<String>,
+-    },
+-    #[command(about = "Update an item's fields")]
+-    Update {
+-        #[arg(long, help = "Share ID of the vault containing the item")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault containing the item")]
+-        vault_name: Option<String>,
+-        #[arg(long, help = "ID of the item to update")]
+-        item_id: Option<String>,
+-        #[arg(long, help = "Title of the item to update")]
+-        item_title: Option<String>,
+-        #[arg(
+-            long = "field",
+-            help = "Field to update in format field_name=field_value (can be specified multiple times)"
+-        )]
+-        fields: Vec<String>,
+-        #[arg(
+-            long,
+-            value_parser = ["text", "hidden", "totp"],
+-            help = "Type of the custom fields created by --field when no field with that name exists (default: text). Existing fields keep their type"
+-        )]
+-        field_type: Option<String>,
+-    },
+ }
+ 
+ pub async fn run(subcommand: ItemCommands, client: PassClient) -> Result<()> {
+@@ -279,53 +183,16 @@ pub async fn run(subcommand: ItemCommands, client: PassClient) -> Result<()> {
+             .await
+         }
+         ItemCommands::Create { create_command } => create::run(create_command, client).await,
+-        ItemCommands::Delete { share_id, item_id } => {
+-            delete::run(client, ShareId::new(share_id), ItemId::new(item_id)).await
+-        }
+-        ItemCommands::Share {
+-            share_id,
+-            item_id,
+-            email,
+-            group_id,
+-            group_name,
+-            role,
+-        } => {
+-            let target = ShareTarget::new(email, group_id, group_name)?;
+-            share::run(
+-                client,
+-                ShareId::new(share_id),
+-                ItemId::new(item_id),
+-                target,
+-                role,
+-            )
+-            .await
+-        }
+         ItemCommands::View {
+             share_id,
+             vault_name,
+             item_id,
+             item_title,
+-            uri,
+-            field,
+             output,
+         } => {
+-            // Apply default vault if both are None and URI is not provided
+-            let (share_id, vault_name) =
+-                if share_id.is_none() && vault_name.is_none() && uri.is_none() {
+-                    if let Some(default_share_id) =
+-                        settings_helper::get_default_share_id(&client).await?
+-                    {
+-                        (Some(default_share_id.to_string()), None)
+-                    } else {
+-                        (None, None)
+-                    }
+-                } else {
+-                    (share_id, vault_name)
+-                };
+-
+-            let query =
+-                view::ViewItemQuery::new(share_id, vault_name, item_id, item_title, field, uri)?;
+-            view::run(client, query, output).await
++            let share = common::ShareQuery::new(share_id, vault_name)?;
++            let item = common::ItemQuery::new(item_id, item_title)?;
++            view::run(client, share, item, output).await
+         }
+         ItemCommands::Move {
+             from_share_id,
+@@ -366,38 +233,7 @@ pub async fn run(subcommand: ItemCommands, client: PassClient) -> Result<()> {
+             )?;
+             r#move::run(client, query).await
+         }
+-        ItemCommands::Attachment { attachment_command } => {
+-            attachment::run(attachment_command, client).await
+-        }
+-        ItemCommands::Alias { alias_command } => alias::run(alias_command, client).await,
+         ItemCommands::Member(member_cmd) => member::run(client, member_cmd).await,
+-        ItemCommands::Totp {
+-            share_id,
+-            vault_name,
+-            item_id,
+-            item_title,
+-            uri,
+-            field,
+-            output,
+-        } => {
+-            // Apply default vault if both are None and URI is not provided
+-            let (share_id, vault_name) =
+-                if share_id.is_none() && vault_name.is_none() && uri.is_none() {
+-                    if let Some(default_share_id) =
+-                        settings_helper::get_default_share_id(&client).await?
+-                    {
+-                        (Some(default_share_id.to_string()), None)
+-                    } else {
+-                        (None, None)
+-                    }
+-                } else {
+-                    (share_id, vault_name)
+-                };
+-
+-            let query =
+-                totp::ViewTotpQuery::new(share_id, vault_name, item_id, item_title, field, uri)?;
+-            totp::run(client, query, output).await
+-        }
+         ItemCommands::Trash {
+             share_id,
+             vault_name,
+@@ -422,59 +258,5 @@ pub async fn run(subcommand: ItemCommands, client: PassClient) -> Result<()> {
+             let query = trash::TrashItemQuery::new(share_id, vault_name, item_id, item_title)?;
+             trash::run(client, query).await
+         }
+-        ItemCommands::Untrash {
+-            share_id,
+-            vault_name,
+-            item_id,
+-            item_title,
+-        } => {
+-            // Apply default vault if both are None
+-            let (share_id, vault_name) = if share_id.is_none() && vault_name.is_none() {
+-                if let Some(default_share_id) =
+-                    settings_helper::get_default_share_id(&client).await?
+-                {
+-                    (Some(default_share_id.to_string()), None)
+-                } else {
+-                    return Err(anyhow!(
+-                        "Please provide either --share-id, --vault-name, or set a default vault with 'pass-cli settings set default-vault'"
+-                    ));
+-                }
+-            } else {
+-                (share_id, vault_name)
+-            };
+-
+-            let query = untrash::UntrashItemQuery::new(share_id, vault_name, item_id, item_title)?;
+-            untrash::run(client, query).await
+-        }
+-        ItemCommands::Update {
+-            share_id,
+-            vault_name,
+-            item_id,
+-            item_title,
+-            fields,
+-            field_type,
+-        } => {
+-            // Apply default vault if both are None
+-            let share_query = match (&share_id, &vault_name) {
+-                (None, None) => {
+-                    if let Some(default_share_id) =
+-                        settings_helper::get_default_share_id(&client).await?
+-                    {
+-                        common::ShareQuery::ShareId(default_share_id)
+-                    } else {
+-                        return Err(anyhow!(
+-                            "Please provide either --share-id, --vault-name, or set a default vault with 'pass-cli settings set default-vault'"
+-                        ));
+-                    }
+-                }
+-                _ => common::ShareQuery::new(share_id, vault_name)?,
+-            };
+-            let item_query = common::ItemQuery::new(item_id, item_title)?;
+-            let field_type = field_type
+-                .map(|t| t.parse::<pass::domain::ExtraFieldKind>())
+-                .transpose()?
+-                .unwrap_or_default();
+-            update::run(client, share_query, item_query, fields, field_type).await
+-        }
+     }
+ }
+diff --git a/pass-cli/src/commands/item/move.rs b/pass-cli/src/commands/item/move.rs
+index 6cd4d45..15808b1 100644
+--- a/pass-cli/src/commands/item/move.rs
++++ b/pass-cli/src/commands/item/move.rs
+@@ -128,6 +128,11 @@ pub async fn run(client: PassClient, query: MoveItemQuery) -> Result<()> {
+     let from_share_id = query.from_share_query.share_id(&client).await?;
+     let item_id = query.item_query.item_id(&from_share_id, &client).await?;
+ 
++    // (a login in the trash of a folder may go to the top of its vault, or the folder could not be deleted without it)
++    if !matches!(query.target, MoveTarget::ShareRoot { .. }) {
++        client.ensure_note(&from_share_id, &item_id).await?;
++    }
++
+     let (folder_id, share) = match query.target {
+         MoveTarget::Share(to_share_query) => {
+             let to_share_id = to_share_query.share_id(&client).await?;
+diff --git a/pass-cli/src/commands/item/trash.rs b/pass-cli/src/commands/item/trash.rs
+index da1fd85..16cb815 100644
+--- a/pass-cli/src/commands/item/trash.rs
++++ b/pass-cli/src/commands/item/trash.rs
+@@ -51,6 +51,7 @@ pub async fn run(client: PassClient, query: TrashItemQuery) -> Result<()> {
+     let share_id = query.share_query.share_id(&client).await?;
+     let item_id = query.item_query.item_id(&share_id, &client).await?;
+ 
++    client.ensure_note(&share_id, &item_id).await?;
+     client
+         .trash_item(&share_id, &item_id)
+         .await
+diff --git a/pass-cli/src/commands/item/view.rs b/pass-cli/src/commands/item/view.rs
+index 2e8eb12..7963a4f 100644
+--- a/pass-cli/src/commands/item/view.rs
++++ b/pass-cli/src/commands/item/view.rs
+@@ -19,61 +19,15 @@
+ 
+ use crate::commands::item::agent_monitor::send_reason_if_agent_with_name;
+ use crate::commands::item::common::{self, ItemQuery, ShareQuery};
+-use crate::commands::item::totp::generate_totp_token;
+-use crate::commands::secret_resolver::{ItemReference, TotpOutput};
+ use crate::commands::{OutputFormat, settings_helper};
+ use crate::helpers::CliPassClient as PassClient;
+-use crate::telemetry::event::CommandEvent;
+-use anyhow::{Context, Result, anyhow, bail};
+-use pass::FindItemQuery;
+-use pass::domain::{EventAction, Field, Item};
+-
+-pub enum ViewItemQuery {
+-    Ids {
+-        share_query: ShareQuery,
+-        item_query: ItemQuery,
+-        field: Option<String>,
+-    },
+-    Uri(String),
+-}
+-
+-impl ViewItemQuery {
+-    pub fn new(
+-        share_id: Option<String>,
+-        vault_name: Option<String>,
+-        item_id: Option<String>,
+-        item_title: Option<String>,
+-        field: Option<String>,
+-        uri: Option<String>,
+-    ) -> Result<Self> {
+-        // If URI is provided, that's the only valid combination
+-        if let Some(uri_value) = uri {
+-            if share_id.is_some()
+-                || vault_name.is_some()
+-                || item_id.is_some()
+-                || item_title.is_some()
+-            {
+-                return Err(anyhow!(
+-                    "When using URI, do not provide share-id, vault-name, item-id, or item-title"
+-                ));
+-            }
+-            return Ok(Self::Uri(uri_value));
+-        }
+-
+-        let share_query = ShareQuery::new(share_id, vault_name)?;
+-        let item_query = ItemQuery::new(item_id, item_title)?;
+-
+-        Ok(Self::Ids {
+-            share_query,
+-            item_query,
+-            field,
+-        })
+-    }
+-}
++use anyhow::{Context, Result};
++use pass::domain::{EventAction, Item};
+ 
+ pub async fn run(
+     client: PassClient,
+-    query: ViewItemQuery,
++    share_query: ShareQuery,
++    item_query: ItemQuery,
+     output: Option<OutputFormat>,
+ ) -> Result<()> {
+     // Resolve output format from settings if not provided
+@@ -84,112 +38,58 @@ pub async fn run(
+             .unwrap_or(OutputFormat::Human),
+     };
+ 
+-    let (item, effective_field, totp) = match query {
+-        ViewItemQuery::Ids {
+-            share_query,
+-            item_query,
+-            field,
+-        } => {
+-            client
+-                .emit_telemetry(&CommandEvent::new("item-view-args"))
+-                .await;
+-            let share_id = share_query.share_id(&client).await?;
+-            let item_id = item_query.item_id(&share_id, &client).await?;
+-            common::ensure_sensitive_content_visible(&client, &share_id).await?;
+-            let item = client
+-                .view_item(&share_id, &item_id)
+-                .await
+-                .context("Error retrieving item")?;
+-            send_reason_if_agent_with_name(
+-                &client,
+-                EventAction::ItemRead,
+-                &share_id,
+-                Some(&item_id),
+-                Some(&item.item.content.title),
+-            )
+-            .await?;
+-            client.mark_item_read(&share_id, &item_id).await;
+-            (item, field, None)
+-        }
+-        ViewItemQuery::Uri(uri) => {
+-            client
+-                .emit_telemetry(&CommandEvent::new("item-view-uri"))
+-                .await;
+-            let reference = ItemReference::parse(&uri).context("Invalid item reference")?;
+-            let totp = reference.totp;
+-            let item_query = FindItemQuery::new(&reference.share_id, &reference.item_id);
+-            let item = client
+-                .find_item(item_query)
+-                .await
+-                .context("Error retrieving item")?;
+-            common::ensure_sensitive_content_visible(&client, &item.share_id).await?;
+-            let full_item = client
+-                .view_item(&item.share_id, &item.id)
+-                .await
+-                .context("Error fetching item details")?;
+-            send_reason_if_agent_with_name(
+-                &client,
+-                EventAction::ItemRead,
+-                &item.share_id,
+-                Some(&item.id),
+-                Some(&full_item.item.content.title),
+-            )
+-            .await?;
+-            client.mark_item_read(&item.share_id, &item.id).await;
+-            (full_item, reference.field_name, totp)
+-        }
+-    };
++    let share_id = share_query.share_id(&client).await?;
++    let item_id = item_query.item_id(&share_id, &client).await?;
++    common::ensure_sensitive_content_visible(&client, &share_id).await?;
++    let item = client
++        .view_item(&share_id, &item_id)
++        .await
++        .context("Error retrieving item")?;
++    pass::ensure_note_like(&item.item.content.content)?;
++    send_reason_if_agent_with_name(
++        &client,
++        EventAction::ItemRead,
++        &share_id,
++        Some(&item_id),
++        Some(&item.item.content.title),
++    )
++    .await?;
++    client.mark_item_read(&share_id, &item_id).await;
+ 
+-    if let Some(field) = effective_field {
+-        match item.item.get_field(&field) {
+-            Some(Field::Totp(totp_uri)) => {
+-                let output = totp.unwrap_or_default();
+-                let value = match output {
+-                    TotpOutput::Uri => totp_uri,
+-                    TotpOutput::Code => generate_totp_token(&totp_uri)?,
+-                };
+-                println!("{}", value);
+-            }
+-            Some(field_value) => println!("{}", field_value.value()),
+-            None => bail!("Field does not exist: {}", field),
++    match output {
++        OutputFormat::Json => {
++            let as_json = serde_json::to_string_pretty(&item).context("Error serializing item")?;
++            println!("{as_json}");
+         }
+-    } else {
+-        match output {
+-            OutputFormat::Json => {
+-                let as_json =
+-                    serde_json::to_string_pretty(&item).context("Error serializing item")?;
+-                println!("{as_json}");
++        OutputFormat::Human => {
++            println!("- Title: {}", item.item.content.title);
++            println!("- ID: {}", item.item.id);
++            println!("- ShareID: {}", item.item.share_id);
++            println!("- Item ID: {}", item.item.id);
++            println!("- Last used: {}", format_last_use_time(&item.item));
++            if !item.item.content.note.is_empty() {
++                println!("- Note: {}", item.item.content.note);
+             }
+-            OutputFormat::Human => {
+-                println!("- Title: {}", item.item.content.title);
+-                println!("- ID: {}", item.item.id);
+-                println!("- ShareID: {}", item.item.share_id);
+-                println!("- Item ID: {}", item.item.id);
+-                println!("- Last used: {}", format_last_use_time(&item.item));
+-                if !item.item.content.note.is_empty() {
+-                    println!("- Note: {}", item.item.content.note);
+-                }
++            println!("------");
++            let content = item.item.content.pretty_print();
++            if !content.is_empty() {
++                println!("{}", content);
+                 println!("------");
+-                let content = item.item.content.pretty_print();
+-                if !content.is_empty() {
+-                    println!("{}", content);
+-                    println!("------");
+-                }
+-                if !item.attachments.is_empty() {
+-                    println!("- Attachments:");
+-                    for attachment in item.attachments {
+-                        println!("--- Attachment name: {}", attachment.content.name);
+-                        println!(
+-                            "--- Attachment size: {}",
+-                            human_readable_size(attachment.size)
+-                        );
+-                        println!("--- Attachment type: {}", attachment.content.mime_type);
+-                        println!("--- Attachment ID: {}", attachment.id);
+-                        println!();
+-                    }
++            }
++            if !item.attachments.is_empty() {
++                println!("- Attachments:");
++                for attachment in item.attachments {
++                    println!("--- Attachment name: {}", attachment.content.name);
++                    println!(
++                        "--- Attachment size: {}",
++                        human_readable_size(attachment.size)
++                    );
++                    println!("--- Attachment type: {}", attachment.content.mime_type);
++                    println!("--- Attachment ID: {}", attachment.id);
++                    println!();
+                 }
+             }
+-        };
++        }
+     }
+ 
+     Ok(())
 diff --git a/pass-cli/src/commands/login.rs b/pass-cli/src/commands/login.rs
 index 12c43ae..c8c85e7 100644
 --- a/pass-cli/src/commands/login.rs
@@ -277,23 +2118,73 @@ index 2d9420a..570f6e7 100644
      } else {
          Err(anyhow!(
 diff --git a/pass-cli/src/commands/mod.rs b/pass-cli/src/commands/mod.rs
-index 7beef76..2e7acce 100644
+index 7beef76..dffb26c 100644
 --- a/pass-cli/src/commands/mod.rs
 +++ b/pass-cli/src/commands/mod.rs
-@@ -32,6 +32,7 @@ pub mod item;
+@@ -18,35 +18,14 @@
+  */
+ 
+ use clap::ValueEnum;
+-use pass::domain::ShareRole;
+ 
+-pub mod agent;
+-pub mod export;
+ pub mod folder;
+ pub mod info;
+-pub mod inject;
+-#[cfg(feature = "internal")]
+-pub mod internal;
+-pub mod invite;
+ pub mod item;
  pub mod login;
- pub mod login_pat;
+-pub mod login_pat;
  pub mod logout;
+-pub mod organization;
+-pub mod password;
+-pub mod personal_access_token;
+-pub mod run;
+-pub mod secret_resolver;
+-pub mod session;
+-pub mod settings;
 +pub mod note;
- pub mod organization;
- pub mod password;
- pub mod personal_access_token;
+ pub mod settings_helper;
+-pub mod share;
+-pub mod share_target;
+-pub mod ssh_agent;
+-pub mod support;
+-pub mod totp;
+-pub mod update;
+-pub mod user;
+ pub mod vault;
+ 
+ #[derive(ValueEnum, Clone, Debug)]
+@@ -54,20 +33,3 @@ pub enum OutputFormat {
+     Human,
+     Json,
+ }
+-
+-#[derive(ValueEnum, Clone, Debug)]
+-pub enum Role {
+-    Viewer,
+-    Editor,
+-    Manager,
+-}
+-
+-impl From<Role> for ShareRole {
+-    fn from(role: Role) -> Self {
+-        match role {
+-            Role::Viewer => ShareRole::Viewer,
+-            Role::Editor => ShareRole::Editor,
+-            Role::Manager => ShareRole::Manager,
+-        }
+-    }
+-}
 diff --git a/pass-cli/src/commands/note.rs b/pass-cli/src/commands/note.rs
 new file mode 100644
-index 0000000..10e0acc
+index 0000000..4f11d45
 --- /dev/null
 +++ b/pass-cli/src/commands/note.rs
-@@ -0,0 +1,632 @@
+@@ -0,0 +1,882 @@
 +/*
 + *  Copyright (c) 2026 Proton AG
 + *  This file is part of Proton AG and Proton Pass.
@@ -321,12 +2212,15 @@ index 0000000..10e0acc
 +use clap::Subcommand;
 +use pass::custom::{CustomFieldContentPayload, CustomFieldPayload};
 +use pass::domain::{
-+    AttachmentId, CustomItem, EventAction, ExtraFieldKind, FolderId, InviteId, ItemContent,
-+    ItemExtraField, ItemExtraFieldContent, ItemId, NoteItem, ShareId, ShareRole, SshKeyItem,
-+    TargetType, WifiItem, WifiSecurity,
++    AttachmentId, CustomItem, EventAction, ExtraFieldKind, FolderId, InviteId, ItemAttachment,
++    ItemContent, ItemExtraField, ItemExtraFieldContent, ItemId, NoteItem, ShareId, ShareRole,
++    SshKeyItem, TargetType, WifiItem, WifiSecurity,
 +};
-+use pass::{AttachmentReadError, AttachmentReader, FieldPlace, ImportedNote, NoteEdit, SecureLink};
-+use std::io::{Read, Write};
++use pass::{
++    AttachmentReadError, AttachmentReader, FieldPlace, FileOutcome, ImportedNote, NewFile,
++    NoteEdit, NoteFiles, SecureLink,
++};
++use std::io::{BufRead, Read, Write};
 +use std::sync::{Arc, Mutex};
 +
 +#[derive(Subcommand)]
@@ -411,6 +2305,13 @@ index 0000000..10e0acc
 +        #[arg(long, help = "How many bytes the file has")]
 +        size: u64,
 +    },
++    #[command(
++        about = "Attach several files to notes: a line of JSON on the standard input, then the files"
++    )]
++    AttachFiles {
++        #[arg(long, help = "Share ID of the vault containing the notes")]
++        share_id: String,
++    },
 +    #[command(about = "Write an attachment of a note to the standard output, and nothing else")]
 +    File {
 +        #[arg(long, help = "Share ID of the vault containing the note")]
@@ -420,6 +2321,77 @@ index 0000000..10e0acc
 +        #[arg(long, help = "ID of the attachment")]
 +        attachment_id: String,
 +    },
++    #[command(
++        about = "List the attachments of a note as a line of JSON, then write the ones the standard input names, each after a line of JSON"
++    )]
++    Files {
++        #[arg(long, help = "Share ID of the vault containing the note")]
++        share_id: String,
++        #[arg(long, help = "ID of the note")]
++        item_id: String,
++    },
++}
++
++/// Which files of a note are wanted: by their ids, or by the names a text has.
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct WantedFiles {
++    ids: Vec<String>,
++    names: Vec<String>,
++    /// A named file bigger than this is only listed.
++    max_named_size: u64,
++}
++
++impl WantedFiles {
++    fn of(&self, files: &[ItemAttachment]) -> Vec<AttachmentId> {
++        let named = self.names.iter().filter_map(|name| {
++            files
++                .iter()
++                .find(|file| file.content.name.to_lowercase() == name.to_lowercase())
++                .filter(|file| file.size <= self.max_named_size)
++        });
++        let ids: Vec<_> = named.map(|file| file.id.value()).collect();
++        files
++            .iter()
++            .filter(|file| {
++                ids.contains(&file.id.value()) || self.ids.iter().any(|id| id == file.id.value())
++            })
++            .map(|file| file.id.clone())
++            .collect()
++    }
++}
++
++/// The line before the files: every attachment, and the ones that follow.
++fn files_line(files: &[ItemAttachment], coming: &[AttachmentId]) -> serde_json::Value {
++    let list: Vec<_> = files
++        .iter()
++        .map(|file| {
++            let content = serde_json::json!({ "name": file.content.name, "mime_type": file.content.mime_type });
++            serde_json::json!({ "id": file.id.value(), "size": file.size, "content": content })
++        })
++        .collect();
++    let coming: Vec<_> = coming.iter().map(|id| id.value()).collect();
++    serde_json::json!({ "attachments": list, "coming": coming })
++}
++
++/// A file as it goes out: a line with its id and size, then its bytes; one that failed is only a line.
++fn write_read(out: &mut impl Write, id: &AttachmentId, read: Result<Vec<u8>>) -> Result<()> {
++    match read {
++        Ok(bytes) => {
++            writeln!(
++                out,
++                "{}",
++                serde_json::json!({ "id": id.value(), "size": bytes.len() })
++            )?;
++            out.write_all(&bytes)?;
++        }
++        Err(e) => writeln!(
++            out,
++            "{}",
++            serde_json::json!({ "id": id.value(), "error": format!("{e:#}") })
++        )?,
++    }
++    out.flush().context("Error writing the file")
 +}
 +
 +/// The bytes of a file as they come, up to the size it was said to have.
@@ -436,6 +2408,56 @@ index 0000000..10e0acc
 +            .map_err(|e| failed(e.to_string()))?;
 +        Ok(part)
 +    }
++}
++
++/// The most files one call takes.
++const MAX_FILES: usize = 50;
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct FileLine {
++    name: String,
++    size: u64,
++}
++
++#[derive(serde::Deserialize)]
++#[serde(deny_unknown_fields)]
++struct NoteLine {
++    item_id: String,
++    files: Vec<FileLine>,
++}
++
++/// The first line of the input: which files follow, and the notes they go to.
++fn files_to_attach(input: &mut impl BufRead) -> Result<Vec<NoteFiles>> {
++    let mut line = String::new();
++    input.read_line(&mut line).context("Error reading input")?;
++    let notes: Vec<NoteLine> = serde_json::from_str(&line).context("Invalid input")?;
++    let count: usize = notes.iter().map(|note| note.files.len()).sum();
++    if count == 0 || count > MAX_FILES {
++        bail!("Between 1 and {MAX_FILES} files can be attached at once");
++    }
++    Ok(notes
++        .into_iter()
++        .map(|NoteLine { item_id, files }| NoteFiles {
++            item_id: ItemId::new(item_id),
++            files: files
++                .into_iter()
++                .map(|FileLine { name, size }| NewFile { name, size })
++                .collect(),
++        })
++        .collect())
++}
++
++/// For each file `true`, why it failed, or `null` when it was not reached.
++fn report(outcomes: &[FileOutcome]) -> serde_json::Value {
++    outcomes
++        .iter()
++        .map(|outcome| match outcome {
++            FileOutcome::Attached => serde_json::Value::Bool(true),
++            FileOutcome::Failed(why) => serde_json::Value::String(why.clone()),
++            FileOutcome::NotReached => serde_json::Value::Null,
++        })
++        .collect()
 +}
 +
 +/// Writes an attached file to the standard output, part by part as it is opened.
@@ -776,11 +2798,13 @@ index 0000000..10e0acc
 +        }
 +        NoteCommands::Shared { share_id, item_id } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            shared(&client, &share_id, &item_id).await?;
 +            (EventAction::ItemRead, share_id, Some(item_id))
 +        }
 +        NoteCommands::Link { share_id, item_id } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            let NewLink {
 +                expires_in,
 +                max_reads,
@@ -796,12 +2820,14 @@ index 0000000..10e0acc
 +            item_id,
 +            link_id,
 +        } => {
-+            client.delete_secure_link(&link_id).await?;
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
++            client.delete_secure_link(&link_id).await?;
 +            (EventAction::ItemUpdate, share_id, Some(item_id))
 +        }
 +        NoteCommands::Invite { share_id, item_id } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            let NewMember { email, role } = from_stdin()?;
 +            client
 +                .share_item(&share_id, &item_id, &email, &role_of(&role)?)
@@ -815,6 +2841,7 @@ index 0000000..10e0acc
 +            new_user,
 +        } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            if new_user {
 +                client.cancel_new_user_invite(&share_id, &invite_id).await?;
 +            } else {
@@ -830,6 +2857,7 @@ index 0000000..10e0acc
 +            attachment_id,
 +        } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            client
 +                .delete_attachments(&share_id, &item_id, vec![AttachmentId::new(attachment_id)])
 +                .await?;
@@ -842,6 +2870,7 @@ index 0000000..10e0acc
 +            size,
 +        } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            let file = Arc::new(Incoming(Mutex::new(std::io::stdin())));
 +            client
 +                .upload_attachment(&share_id, &item_id, &name, size, file, None)
@@ -849,13 +2878,41 @@ index 0000000..10e0acc
 +                .context("Error uploading attachment")?;
 +            (EventAction::ItemUpdate, share_id, Some(item_id))
 +        }
++        NoteCommands::AttachFiles { share_id } => {
++            let share_id = ShareId::new(share_id);
++            let mut input = std::io::BufReader::new(std::io::stdin());
++            let notes = files_to_attach(&mut input)?;
++            let source = Arc::new(Incoming(Mutex::new(input)));
++            let outcomes = client.attach_files(&share_id, &notes, source).await?;
++            println!("{}", report(&outcomes));
++            (EventAction::ItemUpdate, share_id, None)
++        }
 +        NoteCommands::File {
 +            share_id,
 +            item_id,
 +            attachment_id,
 +        } => {
 +            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            client.ensure_note(&share_id, &item_id).await?;
 +            write_file(&client, &share_id, &item_id, &attachment_id).await?;
++            (EventAction::ItemRead, share_id, Some(item_id))
++        }
++        NoteCommands::Files { share_id, item_id } => {
++            let (share_id, item_id) = (ShareId::new(share_id), ItemId::new(item_id));
++            let wanted: WantedFiles = serde_json::from_reader(std::io::stdin().lock())
++                .context("The files on the standard input were not understood")?;
++            let listed = |files: &[ItemAttachment]| {
++                let coming = wanted.of(files);
++                let mut out = std::io::stdout().lock();
++                writeln!(out, "{}", files_line(files, &coming))?;
++                out.flush().context("Error writing the list")?;
++                Ok(coming)
++            };
++            client
++                .read_files(&share_id, &item_id, listed, |id, read| {
++                    write_read(&mut std::io::stdout().lock(), id, read)
++                })
++                .await?;
 +            (EventAction::ItemRead, share_id, Some(item_id))
 +        }
 +    };
@@ -871,6 +2928,90 @@ index 0000000..10e0acc
 +        let file = Incoming(Mutex::new(&[7u8; 25][..]));
 +        let sizes: Vec<usize> = (0..4).map(|_| file.read(10).unwrap().len()).collect();
 +        assert_eq!(sizes, [10, 10, 5, 0]);
++    }
++
++    #[test]
++    fn the_files_follow_the_line_that_names_them() {
++        let mut input = std::io::Cursor::new(
++            b"[{\"item_id\": \"i1\", \"files\": [{\"name\": \"a.txt\", \"size\": 3}]}]\nabc"
++                .to_vec(),
++        );
++        let notes = files_to_attach(&mut input).unwrap();
++        assert_eq!(notes[0].item_id.value(), "i1");
++        assert_eq!(
++            (notes[0].files[0].name.as_str(), notes[0].files[0].size),
++            ("a.txt", 3)
++        );
++        let rest = Incoming(Mutex::new(input));
++        assert_eq!(rest.read(10).unwrap(), b"abc");
++        assert!(files_to_attach(&mut &b"[]\n"[..]).is_err());
++    }
++
++    fn attachment(id: &str, name: &str, size: u64) -> ItemAttachment {
++        ItemAttachment {
++            id: AttachmentId::new(id.to_string()),
++            size,
++            encryption_version: 2,
++            content: pass::domain::ItemAttachmentContent {
++                name: name.to_string(),
++                mime_type: "image/png".to_string(),
++            },
++            chunks: vec![],
++            encrypted_file_key: vec![],
++        }
++    }
++
++    #[test]
++    fn files_are_wanted_by_id_or_by_a_name_that_is_not_too_big() {
++        let files = [
++            attachment("f1", "A.png", 5),
++            attachment("f2", "a.png", 5),
++            attachment("f3", "big.png", 11),
++            attachment("f4", "c.pdf", 11),
++        ];
++        let wanted = |ids: &[&str], names: &[&str]| {
++            let line = serde_json::json!({ "ids": ids, "names": names, "max_named_size": 10 });
++            let wanted: WantedFiles = serde_json::from_value(line).unwrap();
++            let ids = wanted.of(&files);
++            ids.iter()
++                .map(|id| id.value().to_string())
++                .collect::<Vec<_>>()
++        };
++        assert_eq!(
++            wanted(&["f4"], &["a.PNG", "big.png", "none.png"]),
++            ["f1", "f4"]
++        );
++        assert!(wanted(&[], &[]).is_empty());
++        let line = files_line(&files[..1], &[files[0].id.clone()]);
++        assert_eq!(line["attachments"][0]["content"]["name"], "A.png");
++        assert_eq!(line["coming"][0], "f1");
++    }
++
++    #[test]
++    fn a_read_file_follows_the_line_with_its_size() {
++        let mut out = Vec::new();
++        let id = AttachmentId::new("f1".to_string());
++        write_read(&mut out, &id, Ok(b"abc".to_vec())).unwrap();
++        write_read(&mut out, &id, Err(anyhow::anyhow!("gone"))).unwrap();
++        let text = String::from_utf8(out).unwrap();
++        let (first, rest) = text.split_once('\n').unwrap();
++        let line = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
++        assert_eq!(line(first), serde_json::json!({ "id": "f1", "size": 3 }));
++        assert_eq!(&rest[..3], "abc");
++        assert_eq!(
++            line(&rest[3..]),
++            serde_json::json!({ "id": "f1", "error": "gone" })
++        );
++    }
++
++    #[test]
++    fn the_report_has_the_files_in_their_order() {
++        let outcomes = [
++            FileOutcome::Attached,
++            FileOutcome::Failed("too big".into()),
++            FileOutcome::NotReached,
++        ];
++        assert_eq!(report(&outcomes).to_string(), r#"[true,"too big",null]"#);
 +    }
 +
 +    #[test]
@@ -926,11 +3067,43 @@ index 0000000..10e0acc
 +        assert!(wanted(field).is_err());
 +    }
 +}
+diff --git a/pass-cli/src/commands/settings_helper.rs b/pass-cli/src/commands/settings_helper.rs
+index 2198f17..279be26 100644
+--- a/pass-cli/src/commands/settings_helper.rs
++++ b/pass-cli/src/commands/settings_helper.rs
+@@ -38,18 +38,6 @@ pub async fn get_default_format(client: &PassClient) -> Result<Option<OutputForm
+     }
+ }
+ 
+-pub async fn get_format(format: Option<OutputFormat>, client: &PassClient) -> Result<OutputFormat> {
+-    match format {
+-        Some(o) => Ok(o),
+-        None => {
+-            let default = get_default_format(client)
+-                .await
+-                .context("could not get default format")?;
+-            Ok(default.unwrap_or(OutputFormat::Human))
+-        }
+-    }
+-}
+-
+ async fn get_setting(client: &PassClient, setting: Setting) -> Result<Option<String>> {
+     let client_features = client
+         .get_cli_client_features()
 diff --git a/pass-cli/src/commands/vault/list.rs b/pass-cli/src/commands/vault/list.rs
-index 625d32c..cfe73a6 100644
+index 625d32c..3f68f4e 100644
 --- a/pass-cli/src/commands/vault/list.rs
 +++ b/pass-cli/src/commands/vault/list.rs
-@@ -32,11 +32,25 @@ struct VaultEntry {
+@@ -20,7 +20,7 @@
+ use crate::commands::{OutputFormat, settings_helper};
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::{Context, Result};
+-use pass::domain::Vault;
++use pass::domain::{Permission, PermissionFlag, Vault};
+ 
+ #[derive(serde::Serialize)]
+ struct VaultList {
+@@ -32,11 +32,44 @@ struct VaultEntry {
      pub name: String,
      pub vault_id: String,
      pub share_id: String,
@@ -940,6 +3113,24 @@ index 625d32c..cfe73a6 100644
 +    /// The number of the colour chosen in Proton Pass, from 1; nothing without one
 +    #[serde(skip_serializing_if = "Option::is_none")]
 +    pub color: Option<u8>,
++    /// "view" or "edit" in a vault somebody else shares; nothing for the one who may share it too
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub access: Option<&'static str>,
++}
++
++/// Editing is making, changing and trashing: with less than that a vault is only looked at.
++fn access(permission: Permission) -> Option<&'static str> {
++    let has = |flag| permission.has_flag(flag);
++    if has(PermissionFlag::Admin) {
++        None
++    } else if has(PermissionFlag::Create)
++        && has(PermissionFlag::Update)
++        && has(PermissionFlag::Trash)
++    {
++        Some("edit")
++    } else {
++        Some("view")
++    }
 +}
 +
 +/// "Unspecified" and "custom" come before the numbered ones.
@@ -953,10 +3144,11 @@ index 625d32c..cfe73a6 100644
          Self {
 +            icon: chosen(display.icon as u8),
 +            color: chosen(display.color as u8),
++            access: access(vault.permission),
              name: vault.content.name,
              share_id: vault.share_id.to_string(),
              vault_id: vault.id.to_string(),
-@@ -78,3 +92,18 @@ fn print(vaults: VaultList, output: OutputFormat) -> Result<()> {
+@@ -78,3 +111,26 @@ fn print(vaults: VaultList, output: OutputFormat) -> Result<()> {
  
      Ok(())
  }
@@ -964,7 +3156,7 @@ index 625d32c..cfe73a6 100644
 +#[cfg(test)]
 +mod tests {
 +    use super::*;
-+    use pass::domain::{VaultColor, VaultIcon};
++    use pass::domain::{ShareRole, VaultColor, VaultIcon};
 +
 +    #[test]
 +    fn numbers_start_at_one_and_nothing_chosen_has_none() {
@@ -974,25 +3166,88 @@ index 625d32c..cfe73a6 100644
 +        assert_eq!(chosen(VaultIcon::Custom as u8), None);
 +        assert_eq!(chosen(VaultColor::Unspecified as u8), None);
 +    }
++
++    #[test]
++    fn a_viewer_only_looks_and_an_editor_does_not_share() {
++        assert_eq!(access(ShareRole::Owner.to_permission()), None);
++        assert_eq!(access(ShareRole::Manager.to_permission()), None);
++        assert_eq!(access(ShareRole::Editor.to_permission()), Some("edit"));
++        assert_eq!(access(ShareRole::Viewer.to_permission()), Some("view"));
++    }
 +}
 diff --git a/pass-cli/src/commands/vault/mod.rs b/pass-cli/src/commands/vault/mod.rs
-index 90875cc..ddc988f 100644
+index 90875cc..bd13d0f 100644
 --- a/pass-cli/src/commands/vault/mod.rs
 +++ b/pass-cli/src/commands/vault/mod.rs
-@@ -80,7 +80,11 @@ pub enum VaultCommands {
+@@ -17,8 +17,7 @@
+  *
+  */
+ 
+-use crate::commands::share_target::ShareTarget;
+-use crate::commands::{OutputFormat, Role};
++use crate::commands::OutputFormat;
+ use crate::helpers::CliPassClient as PassClient;
+ use anyhow::{Context, Result, anyhow};
+ use clap::Subcommand;
+@@ -54,11 +53,7 @@ impl VaultQuery {
+ }
+ 
+ pub mod create;
+-pub mod delete;
+ pub mod list;
+-pub mod member;
+-pub mod share;
+-mod transfer;
+ mod update;
+ 
+ #[derive(Subcommand)]
+@@ -80,40 +75,11 @@ pub enum VaultCommands {
          #[arg(long, help = "Name of the vault")]
          vault_name: Option<String>,
          #[arg(long, help = "New name of the vault")]
 -        name: String,
+-    },
+-    #[command(about = "Manage vault members", subcommand)]
+-    Member(member::MemberCommands),
+-    #[command(about = "Delete a vault")]
+-    Delete {
+-        #[arg(long, help = "Share ID of the vault to delete")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault to delete")]
+-        vault_name: Option<String>,
+-    },
+-    #[command(about = "Share a vault with someone")]
+-    Share {
+-        #[arg(long, help = "Share ID of the vault to share")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault to share")]
+-        vault_name: Option<String>,
+-        #[arg(help = "Email address to share with")]
+-        email: Option<String>,
+-        #[arg(long, help = "ID of the group to share with")]
+-        group_id: Option<String>,
+-        #[arg(long, help = "Name of the group to share with")]
+-        group_name: Option<String>,
+-        #[arg(long, default_value = "viewer")]
+-        role: Role,
+-    },
+-    #[command(about = "Transfer the ownership of one of your vaults")]
+-    Transfer {
+-        #[arg(long, help = "Share ID of the vault to transfer ownership")]
+-        share_id: Option<String>,
+-        #[arg(long, help = "Name of the vault to to transfer ownership")]
+-        vault_name: Option<String>,
+-        #[arg(help = "Member Share ID of the new owner of the vault")]
+-        member_share_id: String,
 +        name: Option<String>,
 +        #[arg(long, help = "Number of its new icon, from 1 to 30")]
 +        icon: Option<u8>,
 +        #[arg(long, help = "Number of its new color, from 1 to 10")]
 +        color: Option<u8>,
      },
-     #[command(about = "Manage vault members", subcommand)]
-     Member(member::MemberCommands),
-@@ -124,9 +128,11 @@ pub async fn run(subcommand: VaultCommands, client: PassClient) -> Result<()> {
+ }
+ 
+@@ -124,38 +90,12 @@ pub async fn run(subcommand: VaultCommands, client: PassClient) -> Result<()> {
              share_id,
              vault_name,
              name,
@@ -1004,7 +3259,36 @@ index 90875cc..ddc988f 100644
 +            update::run(client, query, name, icon, color).await
          }
          VaultCommands::Create { name } => create::run(client, name).await,
-         VaultCommands::Member(member_cmd) => member::run(client, member_cmd).await,
+-        VaultCommands::Member(member_cmd) => member::run(client, member_cmd).await,
+-        VaultCommands::Delete {
+-            share_id,
+-            vault_name,
+-        } => {
+-            let query = VaultQuery::new(share_id, vault_name)?;
+-            delete::run(client, query).await
+-        }
+-        VaultCommands::Share {
+-            share_id,
+-            vault_name,
+-            email,
+-            group_id,
+-            group_name,
+-            role,
+-        } => {
+-            let query = VaultQuery::new(share_id, vault_name)?;
+-            let target = ShareTarget::new(email, group_id, group_name)?;
+-            share::run(client, query, target, role).await
+-        }
+-        VaultCommands::Transfer {
+-            share_id,
+-            vault_name,
+-            member_share_id,
+-        } => {
+-            let query = VaultQuery::new(share_id, vault_name)?;
+-            transfer::run(client, query, ShareId::new(member_share_id)).await
+-        }
+     }
+ }
 diff --git a/pass-cli/src/commands/vault/update.rs b/pass-cli/src/commands/vault/update.rs
 index 13459a6..3c95fd2 100644
 --- a/pass-cli/src/commands/vault/update.rs
@@ -1146,10 +3430,118 @@ index 2fed7a9..e838c97 100644
  
      fn build_entry_named(name: &str) -> Result<Entry> {
 diff --git a/pass-cli/src/main.rs b/pass-cli/src/main.rs
-index 2ca8cb8..c82d9a3 100644
+index 2ca8cb8..7340682 100644
 --- a/pass-cli/src/main.rs
 +++ b/pass-cli/src/main.rs
-@@ -143,6 +143,11 @@ enum Commands {
+@@ -22,12 +22,10 @@
+ #[macro_use]
+ extern crate tracing;
+ 
+-use crate::auth::cli_credential_provider::PERSONAL_ACCESS_TOKEN_ENV_VAR;
+ use crate::features::CliClientFeatures;
+ use crate::helpers::{CliPassClient as PassClient, SessionExt as _};
+ use anyhow::{Context, Result, anyhow};
+-use clap::{CommandFactory, Parser, Subcommand};
+-use clap_complete::{Shell, generate};
++use clap::{Parser, Subcommand};
+ use pass::AnyhowErrorExt;
+ use pass::auth::{PassSessionStore, TokioClient};
+ use std::sync::Arc;
+@@ -40,8 +38,6 @@ mod constants;
+ mod env_config;
+ mod features;
+ mod helpers;
+-#[cfg(feature = "internal")]
+-mod internal;
+ mod logs;
+ mod storage;
+ mod telemetry;
+@@ -54,7 +50,7 @@ const VERSION: &str = concat!(env!("CARGO_PKG_VERSION"), " (", env!("GIT_HASH"),
+ 
+ #[derive(Parser)]
+ #[command(name = "Proton Pass CLI")]
+-#[command(about = "A CLI tool for Proton Pass", long_about = None)]
++#[command(about = "Proton Pass for Notes: it gives out notes, never logins", long_about = None)]
+ #[command(version = VERSION)]
+ struct Cli {
+     #[command(subcommand)]
+@@ -63,25 +59,8 @@ struct Cli {
+ 
+ #[derive(Subcommand)]
+ enum Commands {
+-    #[command(about = "Manage AI agents")]
+-    Agent {
+-        #[command(subcommand)]
+-        command: commands::agent::AgentCommands,
+-    },
+-    #[command(about = "Log in (defaults to web login)")]
+-    Login {
+-        #[cfg(feature = "internal")]
+-        #[command(flatten)]
+-        interactive_login: internal::login::InteractiveLoginArgs,
+-
+-        #[arg(
+-            long,
+-            help = "Personal access token (format: pst_<token>::<key>)",
+-            alias = "personal-access-token"
+-        )]
+-        pat: Option<String>,
+-    },
+-
++    #[command(about = "Log in on the web")]
++    Login,
+     #[command(about = "Log out of the current session")]
+     Logout {
+         #[arg(long, help = "Force logout even if remote logout fails")]
+@@ -92,47 +71,6 @@ enum Commands {
+         #[arg(short, long, value_enum, help = "Output format")]
+         output: Option<commands::OutputFormat>,
+     },
+-    #[command(about = "Inject secrets into a file templated with secret references")]
+-    Inject {
+-        #[arg(
+-            long,
+-            help = "Set filemode for the output file as an octal value (e.g. 600, 0600 or 0o600, max 777). Unix systems only. It is ignored without the --out-file flag.",
+-            default_value = "0600"
+-        )]
+-        file_mode: String,
+-
+-        #[arg(short, long, help = "Do not prompt for confirmation")]
+-        force: bool,
+-
+-        #[arg(short, long, help = "The filename of a template file to inject")]
+-        in_file: Option<String>,
+-
+-        #[arg(
+-            short,
+-            long,
+-            help = "Write the injected template to a file instead of stdout"
+-        )]
+-        out_file: Option<String>,
+-    },
+-    #[command(about = "Pass secrets as environment variables to an application or script")]
+-    Run {
+-        #[arg(
+-            long = "env-file",
+-            help = "Enable Dotenv integration with specific Dotenv files to parse",
+-            action = clap::ArgAction::Append
+-        )]
+-        env_files: Vec<String>,
+-
+-        #[arg(long, help = "Disable masking of secrets on stdout and stderr")]
+-        no_masking: bool,
+-
+-        #[arg(
+-            help = "The command and arguments to execute",
+-            last = true,
+-            required = true
+-        )]
+-        command: Vec<String>,
+-    },
+     #[command(about = "Vault operations")]
+     Vault {
+         #[command(subcommand)]
+@@ -143,89 +81,16 @@ enum Commands {
          #[command(subcommand)]
          command: commands::item::ItemCommands,
      },
@@ -1161,19 +3553,296 @@ index 2ca8cb8..c82d9a3 100644
      #[command(about = "Folder operations")]
      Folder {
          #[command(subcommand)]
-@@ -431,6 +436,7 @@ async fn run_command(
-         } => commands::run::run(env_files, no_masking, command, client, store).await,
+         command: commands::folder::FolderCommands,
+     },
+-    #[command(about = "Export your data")]
+-    Export {
+-        #[command(subcommand)]
+-        command: commands::export::ExportCommands,
+-    },
+-    #[command(about = "Organization operations")]
+-    Organization {
+-        #[command(subcommand)]
+-        command: commands::organization::OrganizationCommands,
+-    },
+-    #[command(about = "Invite operations")]
+-    Invite {
+-        #[command(subcommand)]
+-        command: commands::invite::InviteCommands,
+-    },
+-    #[command(about = "Password operations")]
+-    Password {
+-        #[command(subcommand)]
+-        command: commands::password::PasswordCommands,
+-    },
+-    #[command(about = "Personal Access Token operations", alias = "pat")]
+-    PersonalAccessToken {
+-        #[command(subcommand)]
+-        command: commands::personal_access_token::PersonalAccessTokenCommands,
+-    },
+-    #[command(about = "TOTP operations")]
+-    Totp {
+-        #[command(subcommand)]
+-        command: commands::totp::TotpCommands,
+-    },
+-    #[command(about = "Share operations")]
+-    Share {
+-        #[command(subcommand)]
+-        command: commands::share::ShareCommands,
+-    },
+-    #[command(about = "User operations")]
+-    User {
+-        #[command(subcommand)]
+-        command: commands::user::UserCommands,
+-    },
+-    #[command(about = "Session operations")]
+-    Session {
+-        #[command(subcommand)]
+-        command: commands::session::SessionCommands,
+-    },
+-    #[command(about = "SSH agent operations")]
+-    SshAgent {
+-        #[command(subcommand)]
+-        command: commands::ssh_agent::SshAgentCommands,
+-    },
+-    #[command(about = "Manage persistent settings")]
+-    Settings {
+-        #[command(subcommand)]
+-        command: commands::settings::SettingsCommands,
+-    },
+-    #[cfg(feature = "internal")]
+-    #[command(about = "Internal operations")]
+-    Internal {
+-        #[command(subcommand)]
+-        command: commands::internal::InternalCommands,
+-    },
+-    #[command(about = "Check for and install updates")]
+-    Update {
+-        #[arg(short, long, help = "Skip confirmation prompt")]
+-        yes: bool,
+-        #[arg(
+-            long,
+-            help = "Change the release track to check updates (default: stable)"
+-        )]
+-        set_track: Option<String>,
+-    },
+-    #[command(about = "Reach to us if you need help")]
+-    Support,
+-    #[command(about = "Generate shell completion scripts", hide = true)]
+-    Completions {
+-        #[arg(value_enum, help = "Shell to generate completions for")]
+-        shell: Shell,
+-    },
+ }
+ 
+ impl Commands {
+@@ -266,23 +131,8 @@ async fn run() -> Result<()> {
+         return commands::logout::force_logout().await;
+     }
+ 
+-    if let Commands::Completions { shell } = cli.command {
+-        let mut cmd = Cli::command();
+-        generate(shell, &mut cmd, "pass-cli", &mut std::io::stdout());
+-        return Ok(());
+-    }
+-
+     let base_dir = utils::get_base_dir().context("Error getting base dir")?;
+ 
+-    // Check for updates in the background (non-blocking, weekly check)
+-    // This runs for all commands except update itself to avoid recursion
+-    if !matches!(
+-        cli.command,
+-        Commands::Update { .. } | Commands::Completions { .. }
+-    ) {
+-        let _ = commands::update::check_for_updates_background(&base_dir).await;
+-    }
+-
+     let client_features = CliClientFeatures::new(base_dir.clone())
+         .await
+         .context("Error creating client features")?;
+@@ -292,7 +142,7 @@ async fn run() -> Result<()> {
+         .await
+         .context("Error getting client")?;
+ 
+-    let result = run_command(cli, base_dir, client, client_features, store.clone()).await;
++    let result = run_command(cli, client, client_features, store.clone()).await;
+ 
+     store.flush().await;
+ 
+@@ -314,59 +164,13 @@ async fn unusable_session(command: &Commands) -> Result<()> {
+ 
+ async fn run_command(
+     cli: Cli,
+-    base_dir: std::path::PathBuf,
+     client: TokioClient,
+     client_features: Arc<CliClientFeatures>,
+     store: Arc<parking_lot::RwLock<PassSessionStore>>,
+ ) -> Result<()> {
+-    match &cli.command {
+-        Commands::Login {
+-            pat: personal_access_token,
+-            ..
+-        } => {
+-            if personal_access_token.is_some()
+-                || std::env::var(PERSONAL_ACCESS_TOKEN_ENV_VAR).is_ok()
+-            {
+-                return commands::login_pat::run(
+-                    personal_access_token.clone(),
+-                    client,
+-                    client_features,
+-                    store,
+-                )
+-                .await;
+-            }
+-
+-            #[cfg(feature = "internal")]
+-            if let Commands::Login {
+-                interactive_login, ..
+-            } = &cli.command
+-                && interactive_login.interactive
+-            {
+-                return internal::login::run_interactive(
+-                    interactive_login,
+-                    client,
+-                    client_features,
+-                    store,
+-                )
+-                .await;
+-            }
+-
+-            return commands::login::run(client, client_features, store).await;
+-        }
+-        Commands::Password { command } => {
+-            return commands::password::run(command).await;
+-        }
+-        Commands::Totp { command } => {
+-            return commands::totp::run(command).await;
+-        }
+-        Commands::Update { yes, set_track } => {
+-            return commands::update::run(*yes, set_track.clone(), base_dir.clone()).await;
+-        }
+-        Commands::Support => {
+-            return commands::support::run().await;
+-        }
+-        _ => {}
+-    };
++    if matches!(cli.command, Commands::Login) {
++        return commands::login::run(client, client_features, store).await;
++    }
+ 
+     let session = client.get_session(()).await;
+     let (user_id, account_type) = match session {
+@@ -409,45 +213,63 @@ async fn run_command(
+ 
+     let sdk = utils::create_sdk()?;
+     let client = PassClient::new(client, client_features.clone(), account_type, sdk);
+-    pass::bootstrap_event_sync(&client).await;
+-    client_features
+-        .telemetry_handler
+-        .send_telemetry_if_needed(user_id, &client)
+-        .await;
++    if !cli.command.is_logout() {
++        pass::bootstrap_event_sync(&client).await;
++        client_features
++            .telemetry_handler
++            .send_telemetry_if_needed(user_id, &client)
++            .await;
++    }
+ 
+     match cli.command {
++        Commands::Login => Ok(()),
+         Commands::Logout { .. } => commands::logout::run(client, store).await,
+-        Commands::Info { output } => commands::info::run(client, base_dir, output, store).await,
+-        Commands::Inject {
+-            file_mode,
+-            force,
+-            in_file,
+-            out_file,
+-        } => commands::inject::run(file_mode, force, in_file, out_file, client).await,
+-        Commands::Run {
+-            env_files,
+-            no_masking,
+-            command,
+-        } => commands::run::run(env_files, no_masking, command, client, store).await,
++        Commands::Info { output } => commands::info::run(client, output).await,
          Commands::Vault { command } => commands::vault::run(command, client).await,
          Commands::Item { command } => commands::item::run(command, client).await,
 +        Commands::Note { command } => commands::note::run(command, client).await,
          Commands::Folder { command } => commands::folder::run(command, client).await,
-         Commands::Export { command } => commands::export::run(command, client).await,
-         Commands::Organization { command } => commands::organization::run(command, client).await,
+-        Commands::Export { command } => commands::export::run(command, client).await,
+-        Commands::Organization { command } => commands::organization::run(command, client).await,
+-        Commands::Invite { command } => commands::invite::run(command, client).await,
+-        Commands::Share { command } => commands::share::run(command, client).await,
+-        Commands::Session { command } => commands::session::run(command, client, store).await,
+-        Commands::User { command } => commands::user::run(command, client, store).await,
+-        Commands::SshAgent { command } => commands::ssh_agent::run(command, client, store).await,
+-        Commands::Settings { command } => commands::settings::run(command, client).await,
+-        Commands::PersonalAccessToken { command } => {
+-            commands::personal_access_token::run(command, client).await
+-        }
+-        Commands::Agent { command } => commands::agent::run(command, client).await,
+-        #[cfg(feature = "internal")]
+-        Commands::Internal { command } => {
+-            commands::internal::run(command, client, client_features).await
+-        }
+-        _ => Ok(()),
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use clap::CommandFactory;
++
++    fn is_known(words: &[&str]) -> bool {
++        Cli::try_parse_from([&["notes-pass"], words].concat()).is_ok()
++    }
++
++    #[test]
++    fn there_is_no_command_that_gives_out_passwords() {
++        let commands = Cli::command();
++        let names: Vec<&str> = commands.get_subcommands().map(|c| c.get_name()).collect();
++        assert_eq!(
++            names,
++            ["login", "logout", "info", "vault", "item", "note", "folder"]
++        );
++        let item = commands.find_subcommand("item").unwrap();
++        let names: Vec<&str> = item.get_subcommands().map(|c| c.get_name()).collect();
++        assert_eq!(names, ["list", "create", "view", "move", "member", "trash"]);
++        let vault = commands.find_subcommand("vault").unwrap();
++        let names: Vec<&str> = vault.get_subcommands().map(|c| c.get_name()).collect();
++        assert_eq!(names, ["list", "create", "update"]);
++    }
++
++    #[test]
++    fn a_list_cannot_ask_for_logins() {
++        assert!(is_known(&[
++            "item",
++            "list",
++            "--share-id=s",
++            "--filter-type=note,wifi"
++        ]));
++        assert!(!is_known(&[
++            "item",
++            "list",
++            "--share-id=s",
++            "--filter-type=note,login"
++        ]));
+     }
+ }
 diff --git a/pass-cli/src/utils.rs b/pass-cli/src/utils.rs
-index 474bb3a..82624d9 100644
+index 474bb3a..8c8b809 100644
 --- a/pass-cli/src/utils.rs
 +++ b/pass-cli/src/utils.rs
-@@ -58,7 +58,7 @@ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
+@@ -25,7 +25,6 @@ use std::io::Write;
+ use std::path::PathBuf;
+ 
+ const PROTON_PASS_SESSION_DIR_ENV: &str = "PROTON_PASS_SESSION_DIR";
+-const PROTON_PASS_EXPERIMENTAL_FEATURES_ENV: &str = "PROTON_PASS_EXPERIMENTAL_FEATURES";
+ 
+ pub fn ask_for_input(prompt: &str, secure: bool) -> anyhow::Result<String> {
+     if secure {
+@@ -58,7 +57,7 @@ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
          // Use platform-specific data directory
          let data_dir =
              dirs::data_dir().context("Failed to determine data directory for this platform")?;
@@ -1182,15 +3851,126 @@ index 474bb3a..82624d9 100644
      };
  
      // Reject symlinks in the custom base dir: recursive creation below would
-@@ -150,7 +150,7 @@ pub fn format_date(timestamp: i64) -> String {
+@@ -134,23 +133,8 @@ fn validate_session_dir_permissions(
+     Ok(())
  }
  
+-pub fn is_experimental_features_disabled() -> bool {
+-    std::env::var(PROTON_PASS_EXPERIMENTAL_FEATURES_ENV)
+-        .map(|v| v != "on")
+-        .unwrap_or(true)
+-}
+-
+-pub fn format_date(timestamp: i64) -> String {
+-    let ts = match Timestamp::from_second(timestamp) {
+-        Ok(ts) => ts,
+-        Err(_) => return format!("invalid ({})", timestamp),
+-    };
+-    let zoned = ts.to_zoned(TimeZone::UTC);
+-    format!("{}-{:02}-{:02}", zoned.year(), zoned.month(), zoned.day())
+-}
+-
  pub fn create_sdk() -> anyhow::Result<Sdk> {
 -    Sdk::new("pass-cli", env!("CARGO_PKG_VERSION")).context("Cannot create Sdk instance")
 +    Sdk::new("external-pass-notes", env!("CARGO_PKG_VERSION")).context("Cannot create Sdk instance")
  }
  
  /// Format a timestamp (UTC) to current system timezone with time portion
+diff --git a/pass/src/domain/models/vault.rs b/pass/src/domain/models/vault.rs
+index 9ea6deb..9349c31 100644
+--- a/pass/src/domain/models/vault.rs
++++ b/pass/src/domain/models/vault.rs
+@@ -19,7 +19,7 @@
+ 
+ pub use proton_pass_types::{VaultColor, VaultData, VaultDisplayPreferences, VaultIcon, VaultId};
+ 
+-use crate::domain::ShareId;
++use crate::domain::{Permission, ShareId};
+ use pass_derive::sdk_export;
+ 
+ #[sdk_export]
+@@ -28,4 +28,6 @@ pub struct Vault {
+     pub id: VaultId,
+     pub share_id: ShareId,
+     pub content: VaultData,
++    /// What this account may do in the vault.
++    pub permission: Permission,
+ }
+diff --git a/pass/src/error.rs b/pass/src/error.rs
+index b2da7e5..6d5b468 100644
+--- a/pass/src/error.rs
++++ b/pass/src/error.rs
+@@ -45,6 +45,13 @@ pub struct ProtonApiError {
+     pub code: ProtonApiErrorCode,
+ }
+ 
++/// What Proton says of a refusal in words, also when its code is not known here.
++#[derive(serde::Deserialize)]
++pub(crate) struct ProtonApiWords {
++    #[serde(rename = "Error")]
++    pub error: String,
++}
++
+ #[allow(dead_code)]
+ #[derive(Clone, Debug, serde_repr::Deserialize_repr)]
+ #[repr(i32)]
+diff --git a/pass/src/info.rs b/pass/src/info.rs
+index 01667f6..980e8b4 100644
+--- a/pass/src/info.rs
++++ b/pass/src/info.rs
+@@ -41,10 +41,11 @@ pub struct UserInfoUser {
+ 
+ impl From<UserResponse> for UserInfoUser {
+     fn from(value: UserResponse) -> Self {
++        let email = value.email.unwrap_or_default();
+         Self {
+             id: value.id,
+-            name: value.name.unwrap_or_else(|| value.email.clone()),
+-            email: value.email,
++            name: value.name.unwrap_or_else(|| email.clone()),
++            email,
+         }
+     }
+ }
+@@ -61,8 +62,9 @@ struct UserResponse {
+     pub id: String,
+     #[serde(rename = "Name")]
+     pub name: Option<String>,
++    /// Proton can leave it out.
+     #[serde(rename = "Email")]
+-    pub email: String,
++    pub email: Option<String>,
+ }
+ 
+ #[sdk_export]
+@@ -127,3 +129,27 @@ struct PersonalAccessTokenSelfData {
+     #[serde(rename = "Flags")]
+     pub flags: Option<PersonalAccessTokenFlags>,
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn user_of(json: &str) -> UserInfoUser {
++        serde_json::from_str::<GetUserResponse>(json)
++            .unwrap()
++            .user
++            .into()
++    }
++
++    #[test]
++    fn reads_a_user_without_an_email() {
++        let user = user_of(r#"{"User":{"ID":"u1","Name":"sam"}}"#);
++        assert_eq!(("sam", ""), (user.name.as_str(), user.email.as_str()));
++    }
++
++    #[test]
++    fn names_a_user_without_a_name_by_the_email() {
++        let user = user_of(r#"{"User":{"ID":"u1","Name":null,"Email":"sam@example.com"}}"#);
++        assert_eq!("sam@example.com", user.name);
++    }
++}
 diff --git a/pass/src/item/create/batch.rs b/pass/src/item/create/batch.rs
 index fe4c5ac..c8f5ccd 100644
 --- a/pass/src/item/create/batch.rs
@@ -1272,10 +4052,116 @@ index fe4c5ac..c8f5ccd 100644
  }
  
 diff --git a/pass/src/item/download_attachment.rs b/pass/src/item/download_attachment.rs
-index 7f8a2a2..74f1ad4 100644
+index 7f8a2a2..483613b 100644
 --- a/pass/src/item/download_attachment.rs
 +++ b/pass/src/item/download_attachment.rs
-@@ -106,7 +106,8 @@ impl<C: PassClientContext> PassClient<C> {
+@@ -18,12 +18,28 @@
+  */
+ 
+ use crate::domain::{AttachmentChunk, AttachmentId, ItemAttachment, ItemId, ShareId, crypto};
++use crate::item::item_keys::OpenedItemKey;
+ use crate::utils::debug_response;
+ use crate::{PassClient, PassClientContext};
+ use anyhow::{Context, Result, anyhow};
++use futures::StreamExt;
+ use muon::GET;
+ use std::future::Future;
+ 
++const FILES_AT_ONCE: usize = 6;
++
++fn open_file_key(file: &ItemAttachment, item_key: &OpenedItemKey) -> Result<Vec<u8>> {
++    crypto::decrypt(
++        &file.encrypted_file_key,
++        item_key.key.as_ref(),
++        crypto::EncryptionTag::FileKey,
++    )
++    .map_err(|e| {
++        error!("Error decrypting file key: {e:#}");
++        anyhow!("Error decrypting file key")
++    })
++}
++
+ impl<C: PassClientContext> PassClient<C> {
+     pub async fn download_attachment<F, Fut>(
+         &self,
+@@ -54,16 +70,7 @@ impl<C: PassClientContext> PassClient<C> {
+             .get_item_key(share_id, &item)
+             .await
+             .context("Error getting item key")?;
+-
+-        let file_key = crypto::decrypt(
+-            &attachment.encrypted_file_key,
+-            item_key.key.as_ref(),
+-            crypto::EncryptionTag::FileKey,
+-        )
+-        .map_err(|e| {
+-            error!("Error decrypting file key: {e:#}");
+-            anyhow!("Error decrypting file key")
+-        })?;
++        let file_key = open_file_key(attachment, &item_key)?;
+ 
+         for chunk in chunks {
+             debug!(
+@@ -93,6 +100,58 @@ impl<C: PassClientContext> PassClient<C> {
+         Ok(())
+     }
+ 
++    /// Reads files of a note, a few at the same time. `listed` gets all files of the note and gives the ones wanted;
++    /// `read` gets each of those as soon as it is there.
++    pub async fn read_files(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++        listed: impl FnOnce(&[ItemAttachment]) -> Result<Vec<AttachmentId>>,
++        mut read: impl FnMut(&AttachmentId, Result<Vec<u8>>) -> Result<()>,
++    ) -> Result<()> {
++        let (item_key, files) = self.note_with_files(share_id, item_id).await?;
++        let wanted = listed(&files)?;
++        let mut reading = futures::stream::iter(
++            files
++                .iter()
++                .filter(|file| wanted.iter().any(|id| id.value() == file.id.value()))
++                .map(|file| async {
++                    let bytes = self.read_file(share_id, item_id, file, &item_key).await;
++                    (&file.id, bytes)
++                }),
++        )
++        .buffer_unordered(FILES_AT_ONCE);
++        while let Some((id, bytes)) = reading.next().await {
++            read(id, bytes)?;
++        }
++        Ok(())
++    }
++
++    async fn read_file(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++        file: &ItemAttachment,
++        item_key: &OpenedItemKey,
++    ) -> Result<Vec<u8>> {
++        let file_key = open_file_key(file, item_key)?;
++        let mut chunks: Vec<_> = file.chunks.iter().collect();
++        chunks.sort_by_key(|chunk| chunk.index);
++        let mut bytes = Vec::new();
++        for chunk in chunks {
++            let sealed = self
++                .download_chunk(share_id, item_id, &file.id, &chunk.chunk_id)
++                .await
++                .context("Error downloading chunk")?;
++            bytes.extend(
++                self.decrypt_chunk_data(sealed, file, chunk, &file_key)
++                    .await
++                    .context("Error decrypting chunk")?,
++            );
++        }
++        Ok(bytes)
++    }
++
+     async fn download_chunk(
+         &self,
+         share_id: &ShareId,
+@@ -106,7 +165,8 @@ impl<C: PassClientContext> PassClient<C> {
              item_id,
              attachment_id,
              chunk_id
@@ -1285,6 +4171,182 @@ index 7f8a2a2..74f1ad4 100644
          let res = self.send(req).await.context("Error downloading chunk")?;
  
          if !res.status().is_success() {
+diff --git a/pass/src/item/get_one.rs b/pass/src/item/get_one.rs
+index c6a576f..a5e9d57 100644
+--- a/pass/src/item/get_one.rs
++++ b/pass/src/item/get_one.rs
+@@ -133,72 +133,28 @@ impl<C: PassClientContext> PassClient<C> {
+             .fetch_attachments(&item.share_id, &item.id)
+             .await
+             .context("Error fetching attachments")?;
++        open_attachments(attachments, &item_key)
++    }
+ 
+-        let mut res = Vec::with_capacity(attachments.len());
+-
+-        for attachment in attachments {
+-            let decoded_attachment_key = crate::utils::b64_decode(&attachment.file_key)
+-                .context("Error decoding attachment key")?;
+-            let decrypted_attachment_key = crypto::decrypt(
+-                &decoded_attachment_key,
+-                item_key.key.as_ref(),
+-                crypto::EncryptionTag::FileKey,
+-            )
+-            .map_err(|e| {
+-                error!("Error decrypting file key: {e:#}");
+-                anyhow!("Error decrypting file key")
+-            })?;
+-
+-            let decoded_metadata = crate::utils::b64_decode(&attachment.metadata)
+-                .context("Error decoding attachment metadata")?;
+-            let decrypted_metadata = match attachment.encryption_version {
+-                1 => crypto::decrypt(
+-                    &decoded_metadata,
+-                    &decrypted_attachment_key,
+-                    crypto::EncryptionTag::FileData,
+-                ),
+-                2 => crypto::decrypt(
+-                    &decoded_metadata,
+-                    &decrypted_attachment_key,
+-                    crypto::EncryptionTag::FileMetadata,
+-                ),
+-                _ => {
+-                    return Err(anyhow!(
+-                        "Unsupported file encryption version {}",
+-                        attachment.encryption_version
+-                    ));
+-                }
+-            }
+-            .map_err(|e| {
+-                error!("Error decrypting file metadata: {e:#}");
+-                anyhow!("Error decrypting file metadata")
+-            })?;
+-
+-            let content = ItemAttachmentContent::deserialize(&decrypted_metadata)
+-                .context("Error parsing attachment metadata")?;
+-
+-            let chunks = attachment
+-                .chunks
+-                .into_iter()
+-                .map(|chunk| AttachmentChunk {
+-                    chunk_id: chunk.chunk_id,
+-                    index: chunk.index as u64,
+-                    size: chunk.size as u64,
+-                })
+-                .collect();
+-
+-            res.push(ItemAttachment {
+-                id: AttachmentId::new(attachment.file_id),
+-                size: attachment.size,
+-                encryption_version: attachment.encryption_version,
+-                encrypted_file_key: crate::utils::b64_decode(&attachment.file_key)
+-                    .context("Error decoding attachment key")?,
+-                content,
+-                chunks,
+-            })
+-        }
+-
+-        Ok(res)
++    /// The item, when it is a note or like one, with the key and the files it has, asked for at the same time.
++    pub(crate) async fn note_with_files(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++    ) -> Result<(OpenedItemKey, Vec<ItemAttachment>)> {
++        let (revision, files) = futures::join!(
++            self.fetch_item_revision(share_id, item_id),
++            self.fetch_attachments(share_id, item_id)
++        );
++        let opened = self
++            .open_items(share_id, vec![revision?])
++            .await
++            .context("Error opening item")?
++            .pop()
++            .ok_or_else(|| anyhow!("Item not found"))?;
++        crate::ensure_note_like(&opened.item.content.content)?;
++        let files = open_attachments(files?, &opened.item_key)?;
++        Ok((opened.item_key, files))
+     }
+ 
+     async fn fetch_attachments(
+@@ -280,6 +236,77 @@ impl<C: PassClientContext> PassClient<C> {
+     }
+ }
+ 
++fn open_attachments(
++    attachments: Vec<AttachmentResponse>,
++    item_key: &OpenedItemKey,
++) -> Result<Vec<ItemAttachment>> {
++    let mut res = Vec::with_capacity(attachments.len());
++
++    for attachment in attachments {
++        let decoded_attachment_key = crate::utils::b64_decode(&attachment.file_key)
++            .context("Error decoding attachment key")?;
++        let decrypted_attachment_key = crypto::decrypt(
++            &decoded_attachment_key,
++            item_key.key.as_ref(),
++            crypto::EncryptionTag::FileKey,
++        )
++        .map_err(|e| {
++            error!("Error decrypting file key: {e:#}");
++            anyhow!("Error decrypting file key")
++        })?;
++
++        let decoded_metadata = crate::utils::b64_decode(&attachment.metadata)
++            .context("Error decoding attachment metadata")?;
++        let decrypted_metadata = match attachment.encryption_version {
++            1 => crypto::decrypt(
++                &decoded_metadata,
++                &decrypted_attachment_key,
++                crypto::EncryptionTag::FileData,
++            ),
++            2 => crypto::decrypt(
++                &decoded_metadata,
++                &decrypted_attachment_key,
++                crypto::EncryptionTag::FileMetadata,
++            ),
++            _ => {
++                return Err(anyhow!(
++                    "Unsupported file encryption version {}",
++                    attachment.encryption_version
++                ));
++            }
++        }
++        .map_err(|e| {
++            error!("Error decrypting file metadata: {e:#}");
++            anyhow!("Error decrypting file metadata")
++        })?;
++
++        let content = ItemAttachmentContent::deserialize(&decrypted_metadata)
++            .context("Error parsing attachment metadata")?;
++
++        let chunks = attachment
++            .chunks
++            .into_iter()
++            .map(|chunk| AttachmentChunk {
++                chunk_id: chunk.chunk_id,
++                index: chunk.index as u64,
++                size: chunk.size as u64,
++            })
++            .collect();
++
++        res.push(ItemAttachment {
++            id: AttachmentId::new(attachment.file_id),
++            size: attachment.size,
++            encryption_version: attachment.encryption_version,
++            encrypted_file_key: crate::utils::b64_decode(&attachment.file_key)
++                .context("Error decoding attachment key")?,
++            content,
++            chunks,
++        })
++    }
++
++    Ok(res)
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
 diff --git a/pass/src/item/mod.rs b/pass/src/item/mod.rs
 index 1e6c00d..f5d5e6b 100644
 --- a/pass/src/item/mod.rs
@@ -1306,10 +4368,10 @@ index 1e6c00d..f5d5e6b 100644
  mod update;
 diff --git a/pass/src/item/notes.rs b/pass/src/item/notes.rs
 new file mode 100644
-index 0000000..0c84cc7
+index 0000000..8cdfb7c
 --- /dev/null
 +++ b/pass/src/item/notes.rs
-@@ -0,0 +1,582 @@
+@@ -0,0 +1,632 @@
 +/*
 + *  Copyright (c) 2026 Proton AG
 + *  This file is part of Proton AG and Proton Pass.
@@ -1508,7 +4570,47 @@ index 0000000..0c84cc7
 +    change_fixed(fixed, from, to)
 +}
 +
++/// Whether Notes may show the item: logins, cards, aliases and identities are never given out.
++pub fn is_note_like(content: &ItemContent) -> bool {
++    matches!(
++        content,
++        ItemContent::Note(_)
++            | ItemContent::Custom(_)
++            | ItemContent::SshKey(_)
++            | ItemContent::Wifi(_)
++    )
++}
++
++pub fn ensure_note_like(content: &ItemContent) -> Result<()> {
++    if !is_note_like(content) {
++        bail!("The item is not a note or like one");
++    }
++    Ok(())
++}
++
 +impl<C: PassClientContext> PassClient<C> {
++    /// Fails for an item that is not a note or like one, before anything is done with it.
++    pub async fn ensure_note(&self, share_id: &ShareId, item_id: &ItemId) -> Result<()> {
++        self.note_revision(share_id, item_id).await.map(|_| ())
++    }
++
++    /// The item as it is now, when it is a note or like one.
++    pub(crate) async fn note_revision(
++        &self,
++        share_id: &ShareId,
++        item_id: &ItemId,
++    ) -> Result<ItemRevision> {
++        let revision = self.fetch_item_revision(share_id, item_id).await?;
++        let opened = self
++            .open_items(share_id, vec![revision.clone()])
++            .await
++            .context("Error opening item")?
++            .pop()
++            .ok_or_else(|| anyhow!("Item not found"))?;
++        ensure_note_like(&opened.item.content.content)?;
++        Ok(revision)
++    }
++
 +    /// Every version of an item Proton still has.
 +    pub async fn item_history(&self, share_id: &ShareId, item_id: &ItemId) -> Result<ItemHistory> {
 +        let mut found = Vec::new();
@@ -1543,6 +4645,9 @@ index 0000000..0c84cc7
 +                })),
 +                Err(e) => warn!("Could not open version {revision}: {e:#}"),
 +            }
++        }
++        for version in &versions {
++            ensure_note_like(&version.item.content.content)?;
 +        }
 +        versions.sort_by_key(|version| std::cmp::Reverse(version.revision));
 +        let unopened = total - versions.len();
@@ -1618,15 +4723,7 @@ index 0000000..0c84cc7
 +            .ok_or_else(|| anyhow!("Item not found"))?
 +            .item
 +            .content;
-+        if !matches!(
-+            content.content,
-+            ItemContent::Note(_)
-+                | ItemContent::Custom(_)
-+                | ItemContent::SshKey(_)
-+                | ItemContent::Wifi(_)
-+        ) {
-+            bail!("The item is not a note or like one");
-+        }
++        ensure_note_like(&content.content)?;
 +        if let Some(title) = edit.title {
 +            content.title = title;
 +        }
@@ -1890,6 +4987,21 @@ index 0000000..0c84cc7
 +            ..Default::default()
 +        };
 +        assert!(edited(server, edit).await.is_err());
++    }
++
++    #[test]
++    fn a_login_is_never_given_out() {
++        let login = ItemContent::Login(crate::domain::LoginItem {
++            email: String::new(),
++            username: "user".into(),
++            password: "not a secret".into(),
++            urls: vec![],
++            totp_uri: String::new(),
++            passkeys: vec![],
++            autofill_urls: vec![],
++        });
++        assert!(ensure_note_like(&login).is_err());
++        assert!(ensure_note_like(&ItemContent::Note(NoteItem)).is_ok());
 +    }
 +}
 diff --git a/pass/src/item/secure_links.rs b/pass/src/item/secure_links.rs
@@ -2276,13 +5388,15 @@ index 9af3e4d..bf2e178 100644
  
          let item_key = self
 diff --git a/pass/src/item/upload_attachment.rs b/pass/src/item/upload_attachment.rs
-index ce77922..f37b00a 100644
+index ce77922..634dabb 100644
 --- a/pass/src/item/upload_attachment.rs
 +++ b/pass/src/item/upload_attachment.rs
-@@ -28,6 +28,7 @@ use muon::POST;
+@@ -27,7 +27,8 @@ use futures::stream::{self, TryStreamExt};
+ use muon::POST;
  use pass_derive::sdk_export;
  use std::collections::HashMap;
- use std::sync::Arc;
+-use std::sync::Arc;
++use std::sync::{Arc, Mutex};
 +use std::time::Duration;
  use zeroize::Zeroizing;
  
@@ -2296,7 +5410,56 @@ index ce77922..f37b00a 100644
  
  /// The error an [`AttachmentReader`] returns when the data can't be read.
  #[derive(Debug)]
-@@ -356,6 +359,7 @@ impl<C: PassClientContext> PassClient<C> {
+@@ -73,6 +76,48 @@ pub trait AttachmentReader: Send + Sync {
+     fn read(&self, max_len: u32) -> Result<Vec<u8>, AttachmentReadError>;
+ }
+ 
++/// A file that is attached together with others.
++pub struct NewFile {
++    pub name: String,
++    pub size: u64,
++}
++
++/// The files one note gets.
++pub struct NoteFiles {
++    pub item_id: ItemId,
++    pub files: Vec<NewFile>,
++}
++
++/// What became of a file that was sent with others.
++#[derive(Clone, Debug, PartialEq)]
++pub enum FileOutcome {
++    Attached,
++    Failed(String),
++    /// Something before it failed.
++    NotReached,
++}
++
++/// The bytes of one file out of a stream that has several, one after the other.
++struct Share {
++    from: Arc<dyn AttachmentReader>,
++    left: Mutex<u64>,
++}
++
++impl AttachmentReader for Share {
++    fn read(&self, max_len: u32) -> Result<Vec<u8>, AttachmentReadError> {
++        let mut left = self.left.lock().map_err(|e| AttachmentReadError::Generic {
++            reason: e.to_string(),
++        })?;
++        let most = u32::try_from(*left).unwrap_or(u32::MAX).min(max_len);
++        if most == 0 {
++            return Ok(Vec::new());
++        }
++        let part = self.from.read(most)?;
++        *left = left.saturating_sub(part.len() as u64);
++        Ok(part)
++    }
++}
++
+ #[derive(Clone, Debug)]
+ pub(crate) struct AttachmentUploadedEvent {
+     pub mime_type: String,
+@@ -356,6 +401,7 @@ impl<C: PassClientContext> PassClient<C> {
                  "content-type",
                  format!("multipart/form-data; boundary={boundary}"),
              ))
@@ -2304,21 +5467,236 @@ index ce77922..f37b00a 100644
              .body(body);
          let res = self
              .send(req)
+@@ -436,6 +482,119 @@ impl<C: PassClientContext> PassClient<C> {
+     }
+ }
+ 
++impl<C: PassClientContext> PassClient<C> {
++    /// Attaches files to notes of one vault, with few requests: the plan is asked once, a note is
++    /// read once, and its files are linked together. The bytes of the files stand in `source` one
++    /// after the other. It ends at the first failure; the outcomes come in the order of the files.
++    pub async fn attach_files(
++        &self,
++        share_id: &ShareId,
++        notes: &[NoteFiles],
++        source: Arc<dyn AttachmentReader>,
++    ) -> Result<Vec<FileOutcome>> {
++        let first = notes.first().context("There is no file to attach")?;
++        self.action_guard(PermissionAction::UpdateItem {
++            share_id: share_id.clone(),
++            item_id: first.item_id.clone(),
++        })
++        .await?;
++        let plan = self
++            .get_user_access()
++            .await
++            .context("Error getting user access data")?
++            .plan;
++        if !plan.storage_allowed {
++            return Err(anyhow!("File attachments are not allowed for this account"));
++        }
++
++        let total = notes.iter().map(|note| note.files.len()).sum();
++        let mut outcomes = Vec::with_capacity(total);
++        for note in notes {
++            let of_note = self
++                .attach_to_note(share_id, note, &source, plan.storage_max_file_size)
++                .await;
++            let is_whole = of_note.iter().all(|one| *one == FileOutcome::Attached);
++            outcomes.extend(of_note);
++            if !is_whole {
++                break;
++            }
++        }
++        outcomes.resize(total, FileOutcome::NotReached);
++        Ok(outcomes)
++    }
++
++    async fn attach_to_note(
++        &self,
++        share_id: &ShareId,
++        note: &NoteFiles,
++        source: &Arc<dyn AttachmentReader>,
++        max_size: u64,
++    ) -> Vec<FileOutcome> {
++        let failed = |e: anyhow::Error| FileOutcome::Failed(format!("{e:#}"));
++        let item = match self.note_revision(share_id, &note.item_id).await {
++            Ok(item) => item,
++            Err(e) => return vec![failed(e); note.files.len()],
++        };
++        let mut pending = Vec::with_capacity(note.files.len());
++        let mut problem = None;
++        for file in &note.files {
++            match self.upload_one(file, source, max_size).await {
++                Ok(uploaded) => pending.push(uploaded),
++                Err(e) => {
++                    problem = Some(failed(e));
++                    break;
++                }
++            }
++        }
++        let linked = if pending.is_empty() {
++            FileOutcome::Attached
++        } else {
++            self.link_attachments(share_id, &note.item_id, &item, &pending, &[])
++                .await
++                .context("Error linking attachments to item")
++                .map_or_else(failed, |()| FileOutcome::Attached)
++        };
++        let mut outcomes = vec![linked; pending.len()];
++        outcomes.extend(problem);
++        outcomes.resize(note.files.len(), FileOutcome::NotReached);
++        outcomes
++    }
++
++    async fn upload_one(
++        &self,
++        file: &NewFile,
++        source: &Arc<dyn AttachmentReader>,
++        max_size: u64,
++    ) -> Result<PendingAttachment> {
++        if file.size > max_size {
++            return Err(anyhow!(
++                "File size exceeds the maximum allowed size of {max_size} bytes"
++            ));
++        }
++        let reader = Arc::new(Share {
++            from: source.clone(),
++            left: Mutex::new(file.size),
++        });
++        let first_chunk = read_chunk(reader.as_ref())?;
++        let mime_type = detect_mime_type(&first_chunk);
++        let pending = self
++            .create_pending_file(&file.name, &mime_type, file.size)
++            .await
++            .context("Error creating pending attachment")?;
++        self.upload_chunks(
++            &pending,
++            first_chunk,
++            reader,
++            DEFAULT_UPLOAD_CONCURRENCY as usize,
++        )
++        .await
++        .context("Error uploading attachment chunks")?;
++        self.emit_telemetry(&AttachmentUploadedEvent { mime_type })
++            .await;
++        Ok(pending)
++    }
++}
++
+ #[sdk_export]
+ impl<C: PassClientContext> PassClient<C> {
+     /// Uploads a file and attaches it to an item, returning the new attachment's ID.
+@@ -1040,6 +1199,90 @@ mod tests {
+             assert!(err.to_string().contains("not allowed"));
+         }
+ 
++        fn files(sizes: &[u64]) -> Vec<NoteFiles> {
++            vec![NoteFiles {
++                item_id: item_id!(ITEM_ID),
++                files: sizes
++                    .iter()
++                    .enumerate()
++                    .map(|(index, size)| NewFile {
++                        name: format!("{index}.txt"),
++                        size: *size,
++                    })
++                    .collect(),
++            }]
++        }
++
++        #[muon_test::test]
++        async fn test_files_of_a_note_are_linked_together(server: muon_test::Server) {
++            let (raw_client, api) = server.client::<()>();
++            let client = make_storage_client(raw_client, &api, true, 1000, 2).await;
++            setup_vault_share(&api, SHARE_ID);
++            setup_share_keys(&api, SHARE_ID);
++            let encrypted = setup_item(&api);
++            setup_file_endpoints(&api, 1, 1);
++            setup_file_endpoints(&api, 1, 0);
++            let recorder = api.new_recorder();
++
++            let source = Arc::new(MemoryReader::new(b"firstsecond!".to_vec()));
++            let outcomes = client
++                .attach_files(&share_id!(SHARE_ID), &files(&[5, 7]), source)
++                .await
++                .expect("files should be attached");
++            assert_eq!(outcomes, [FileOutcome::Attached, FileOutcome::Attached]);
++
++            let links = requests_to(recorder.read(), "/link_files");
++            assert_eq!(links.len(), 1);
++            let link: LinkBody = serde_json::from_slice(links[0].body()).unwrap();
++            assert_eq!(link.item_revision, REVISION);
++            assert_eq!(link.files_to_add.len(), 2);
++
++            let contents: Vec<Vec<u8>> = requests_to(recorder.read(), "/chunk")
++                .iter()
++                .zip(&link.files_to_add)
++                .map(|(req, file)| {
++                    let key = decrypt(
++                        &crate::utils::b64_decode(&file.file_key).unwrap(),
++                        encrypted.item_key.as_ref(),
++                        EncryptionTag::FileKey,
++                    )
++                    .unwrap();
++                    let tag = EncryptionTag::FileDataV2 {
++                        chunk_index: 0,
++                        num_chunks: 1,
++                    };
++                    decrypt(&parse_chunk_request(req).1, &key, tag).unwrap()
++                })
++                .collect();
++            assert_eq!(contents, [b"first".to_vec(), b"second!".to_vec()]);
++        }
++
++        #[muon_test::test]
++        async fn test_a_failed_file_ends_the_run_and_keeps_the_ones_before(
++            server: muon_test::Server,
++        ) {
++            let (raw_client, api) = server.client::<()>();
++            let client = make_storage_client(raw_client, &api, true, 6, 2).await;
++            setup_vault_share(&api, SHARE_ID);
++            setup_share_keys(&api, SHARE_ID);
++            setup_item(&api);
++            setup_file_endpoints(&api, 1, 1);
++            let recorder = api.new_recorder();
++
++            let source = Arc::new(MemoryReader::new(b"firstsecond!last".to_vec()));
++            let outcomes = client
++                .attach_files(&share_id!(SHARE_ID), &files(&[5, 7, 4]), source)
++                .await
++                .expect("the run should end with a report");
++            assert_eq!(outcomes[0], FileOutcome::Attached);
++            assert!(matches!(&outcomes[1], FileOutcome::Failed(why) if why.contains("maximum")));
++            assert_eq!(outcomes[2], FileOutcome::NotReached);
++
++            let links = requests_to(recorder.read(), "/link_files");
++            let link: LinkBody = serde_json::from_slice(links[0].body()).unwrap();
++            assert_eq!(link.files_to_add.len(), 1);
++        }
++
+         #[muon_test::test]
+         async fn test_link_attachments_batches_adds(server: muon_test::Server) {
+             let (raw_client, api) = server.client::<()>();
 diff --git a/pass/src/lib.rs b/pass/src/lib.rs
-index cf0917d..343d668 100644
+index cf0917d..e1780e8 100644
 --- a/pass/src/lib.rs
 +++ b/pass/src/lib.rs
-@@ -90,6 +90,10 @@ pub use first_time_setup::FirstTimeSetupKey;
+@@ -90,8 +90,14 @@ pub use first_time_setup::FirstTimeSetupKey;
  pub use folder::create::CreateFolderPayload;
  pub use item::create::{credit_card, custom, identity, login, note, ssh_key, wifi};
  pub use item::find::FindItemQuery;
 +pub use item::notes::{
 +    FieldPlace, ImportedNote, ItemHistory, ItemVersion, MAX_IMPORTED_NOTES, NoteEdit,
++    ensure_note_like, is_note_like,
 +};
 +pub use item::secure_links::SecureLink;
  pub use item::upload_attachment::{
      ATTACHMENT_CHUNK_SIZE, AttachmentReadError, AttachmentReader, DEFAULT_UPLOAD_CONCURRENCY,
++    FileOutcome, NewFile, NoteFiles,
  };
+ pub use organization::{
+     OrganizationAliasCreateMode, OrganizationExportMode, OrganizationInfo,
 diff --git a/pass/src/macros.rs b/pass/src/macros.rs
 index ae4c821..72f7155 100644
 --- a/pass/src/macros.rs
@@ -2335,6 +5713,111 @@ index ae4c821..72f7155 100644
                  ))
              } else {
                  Err(anyhow::anyhow!("Invalid status code: {}", $res.status()))
+diff --git a/pass/src/utils.rs b/pass/src/utils.rs
+index 381d106..02739d4 100644
+--- a/pass/src/utils.rs
++++ b/pass/src/utils.rs
+@@ -17,7 +17,7 @@
+  *
+  */
+ 
+-use crate::error::{ProtonApiError, ProtonApiErrorCode};
++use crate::error::{ProtonApiError, ProtonApiErrorCode, ProtonApiWords};
+ use anyhow::Context;
+ use base64::Engine;
+ 
+@@ -32,6 +32,9 @@ pub fn b64_decode(data: &str) -> anyhow::Result<Vec<u8>> {
+ }
+ 
+ pub(crate) fn debug_response(res: &muon::http::HttpRes) {
++    if let Ok(ProtonApiWords { error }) = res.body_json() {
++        warn!("Proton says: {}", error.replace(['\r', '\n'], " "));
++    }
+     match res.body_str() {
+         Ok(body) => {
+             debug!("{body}");
+diff --git a/pass/src/vault/list.rs b/pass/src/vault/list.rs
+index d7c4437..cf53f9c 100644
+--- a/pass/src/vault/list.rs
++++ b/pass/src/vault/list.rs
+@@ -18,7 +18,9 @@
+  */
+ 
+ use crate::domain::crypto::EncryptionTag;
+-use crate::domain::{Share, ShareContent, ShareId, ShareType, Vault, VaultData, VaultId};
++use crate::domain::{
++    Permission, Share, ShareContent, ShareId, ShareType, Vault, VaultData, VaultId,
++};
+ use crate::{PassClient, PassClientContext};
+ use anyhow::{Context, Result, anyhow};
+ use futures::stream::{self, StreamExt};
+@@ -47,12 +49,12 @@ impl<C: PassClientContext> PassClient<C> {
+         let shares = self.list_shares().await.context("Error listing shares")?;
+ 
+         // Filter and collect vault shares with their original indices to preserve order
+-        let vault_shares: Vec<(usize, VaultId, ShareId, Option<ShareContent>)> = shares
++        let vault_shares: Vec<(usize, VaultId, ShareId, Option<ShareContent>, Permission)> = shares
+             .into_iter()
+             .enumerate()
+             .filter_map(|(index, share)| {
+                 if let ShareType::Vault { vault_id } = share.share_type {
+-                    Some((index, vault_id, share.id, share.content))
++                    Some((index, vault_id, share.id, share.content, share.permission))
+                 } else {
+                     None
+                 }
+@@ -65,28 +67,31 @@ impl<C: PassClientContext> PassClient<C> {
+ 
+         // Execute futures concurrently with built-in parallelism limiting
+         let results: Vec<(usize, Vault)> = stream::iter(vault_shares)
+-            .map(|(original_index, vault_id, share_id, share_content)| {
+-                let client = self.clone();
+-                async move {
+-                    match client
+-                        .open_vault_share_content(&share_id, share_content)
+-                        .await
+-                    {
+-                        Ok(content) => Some((
+-                            original_index,
+-                            Vault {
+-                                id: vault_id,
+-                                share_id,
+-                                content,
+-                            },
+-                        )),
+-                        Err(e) => {
+-                            error!("Error opening share {}: {:#}", share_id, e);
+-                            None
++            .map(
++                |(original_index, vault_id, share_id, share_content, permission)| {
++                    let client = self.clone();
++                    async move {
++                        match client
++                            .open_vault_share_content(&share_id, share_content)
++                            .await
++                        {
++                            Ok(content) => Some((
++                                original_index,
++                                Vault {
++                                    id: vault_id,
++                                    share_id,
++                                    content,
++                                    permission,
++                                },
++                            )),
++                            Err(e) => {
++                                error!("Error opening share {}: {:#}", share_id, e);
++                                None
++                            }
+                         }
+                     }
+-                }
+-            })
++                },
++            )
+             .buffered(MAX_CONCURRENCY)
+             .filter_map(|result| async { result })
+             .collect()
 diff --git a/pass/src/vault/update.rs b/pass/src/vault/update.rs
 index 5411232..708ef59 100644
 --- a/pass/src/vault/update.rs

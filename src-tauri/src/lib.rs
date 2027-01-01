@@ -15,6 +15,8 @@ mod linux;
 #[cfg(target_os = "android")]
 mod phone;
 #[cfg(windows)]
+mod move_window;
+#[cfg(windows)]
 mod single;
 mod storage;
 mod store;
@@ -30,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::ipc::{Channel, Response};
+use tauri::ipc::{Channel, InvokeResponseBody, Response};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, PhysicalPosition, State, Url, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent};
 
@@ -440,7 +442,7 @@ async fn export_file(exports: State<'_, Exports>, folder: usize, names: Vec<Stri
     #[cfg(not(target_os = "android"))]
     {
         let folder = export_folder(&exports, folder)?;
-        blocking(move || save_attached(&files::export_place(&folder, &names)?, &share_id, &item_id, &attachment_id)).await
+        blocking(move || save_attached(None, &files::export_place(&folder, &names)?, &share_id, &item_id, &attachment_id)).await
     }
     #[cfg(target_os = "android")]
     {
@@ -449,21 +451,44 @@ async fn export_file(exports: State<'_, Exports>, folder: usize, names: Vec<Stri
     }
 }
 
-/// Attaches a file chosen before, under the given name.
+/// A file chosen before, with the note it goes to and its name there.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChosenFile {
+    item_id: String,
+    file_id: usize,
+    name: String,
+}
+
+/// Attaches files chosen before to notes of a vault with one call; the answer says for each how it went.
 #[tauri::command]
-async fn pass_attach(picked: State<'_, Picked>, share_id: String, item_id: String, file_id: usize, name: String) -> Result<CliResult, String> {
-    let file = picked.file(file_id)?;
+async fn pass_attach_files(picked: State<'_, Picked>, share_id: String, files: Vec<ChosenFile>) -> Result<CliResult, String> {
+    let given = files.iter().map(|file| picked.file(file.file_id)).collect::<Result<Vec<_>, _>>()?;
     blocking(move || {
-        let args = cli::attach_args(&share_id, &item_id, &name, file.size()?)?;
-        cli::send_file(args, Box::new(move |pipe| file.copy_to(pipe)), FILE_LIMIT)
+        let args = cli::vault_args(&["note", "attach-files"], &share_id)?;
+        let sizes = given.iter().map(|file| file.size()).collect::<Result<Vec<_>, _>>()?;
+        let named: Vec<_> = files.into_iter().zip(&sizes).map(|(ChosenFile { item_id, name, .. }, &size)| cli::FileToAttach { item_id, name, size }).collect();
+        let line = cli::files_words(&named)?;
+        let feed = move |pipe: &mut dyn Write| {
+            pipe.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+            given.iter().zip(sizes).try_for_each(|(file, size)| file.copy_exactly(size, pipe))
+        };
+        cli::send_file(args, Box::new(feed), FILE_LIMIT)
     })
     .await
 }
 
-/// Saves an attached file. It goes from the CLI straight into the file the user wanted.
-fn save_attached(target: &files::Target, share_id: &str, item_id: &str, attachment_id: &str) -> Result<(), String> {
+/// Saves an attached file. It goes from the CLI, or from the copy of it here, straight into the file the user wanted.
+fn save_attached(seen: Option<&Path>, target: &files::Target, share_id: &str, item_id: &str, attachment_id: &str) -> Result<(), String> {
     let args = cli::file_args(share_id, item_id, attachment_id)?;
-    files::save(target, |file| cli::fetch_file(args, file, u64::MAX, FILE_LIMIT).map(|_| ()))?;
+    let copy = seen.and_then(store::read_seen);
+    // (Android empties a file as it opens it, so there the new one is whole before that)
+    #[cfg(target_os = "android")]
+    let copy = Some(copy.map_or_else(|| cli::fetch_file(args.clone(), Vec::new(), FILE_LIMIT), Ok)?);
+    files::save(target, |mut file| match copy {
+        Some(bytes) => file.write_all(&bytes).map_err(|e| format!("the file could not be written: {e}")),
+        None => cli::fetch_file(args, file, FILE_LIMIT).map(|_| ()),
+    })?;
     files::mark_as_foreign(target);
     Ok(())
 }
@@ -473,20 +498,62 @@ fn hand_over(bytes: Vec<u8>, to: &Channel<Response>) -> Result<(), String> {
     to.send(Response::new(bytes)).map_err(|e| e.to_string())
 }
 
-/// The bytes of an attached file, to show it in the window. Nothing of it stays on the disk.
+/// Tells the page of a file that was read; its bytes follow as they are.
+fn give_file(id: &str, bytes: Vec<u8>, to: &Channel<InvokeResponseBody>) -> Result<(), String> {
+    to.send(InvokeResponseBody::Json(serde_json::json!({ "id": id }).to_string())).map_err(|e| e.to_string())?;
+    to.send(InvokeResponseBody::Raw(bytes)).map_err(|e| e.to_string())
+}
+
+/// Files of a note, to show them in the window: the ones read before from their encrypted copies, all others with one call.
+/// The list of the note's files comes with that call, which is made only for the list too when no file is named.
 #[tauri::command]
-async fn pass_read_file(share_id: String, item_id: String, attachment_id: String, bytes: Channel<Response>) -> Result<(), String> {
-    blocking(move || hand_over(cli::fetch_file(cli::file_args(&share_id, &item_id, &attachment_id)?, Vec::new(), files::MAX_SHOWN_BYTES, FILE_LIMIT)?, &bytes)).await
+#[allow(clippy::too_many_arguments)]
+async fn pass_read_files(app: AppHandle, account: String, share_id: String, item_id: String, ids: Vec<String>, names: Vec<String>, with_list: bool, files: Channel<InvokeResponseBody>) -> Result<(), String> {
+    let store = store_file(&app, &account)?;
+    let clears = store::clears();
+    blocking(move || {
+        let mut missing = Vec::new();
+        for id in ids {
+            match store::read_seen(&seen_file(&store, &id)?) {
+                Some(bytes) => give_file(&id, bytes, &files)?,
+                None => missing.push(id),
+            }
+        }
+        // (the bytes can reach the page after the end of this call, so the end is told the same way)
+        let told = files.clone();
+        let end = move || told.send(InvokeResponseBody::Json("{}".into())).map_err(|e| e.to_string());
+        if missing.is_empty() && !with_list {
+            return end();
+        }
+        let folder = store::seen_folder(&store);
+        let give = move |file| match file {
+            cli::NoteFile::List(line) => files.send(InvokeResponseBody::Json(line)).map_err(|e| e.to_string()),
+            cli::NoteFile::Failed { id, why } => files.send(InvokeResponseBody::Json(serde_json::json!({ "id": id, "error": why }).to_string())).map_err(|e| e.to_string()),
+            cli::NoteFile::Read { id, bytes } => {
+                let to = seen_file(&store, &id)?;
+                give_file(&id, bytes.clone(), &files)?;
+                if store::keep_seen(&bytes, &to, clears).is_err() {
+                    log::note("store", "seen", &[("failed", "write".into())]); // (it is only read again the next time)
+                }
+                Ok(())
+            }
+        };
+        cli::read_files(&share_id, &item_id, &cli::WantedFiles { ids: missing, names }, files::MAX_SHOWN_BYTES, FILE_LIMIT, give)?;
+        end()?;
+        if folder.exists() { store::trim_seen(&folder, store::MAX_SEEN_BYTES) } else { Ok(()) }
+    })
+    .await
 }
 
 /// Asks where to save an attached file, then saves it there; false when no place was chosen.
 #[tauri::command]
-async fn pass_save_file(window: WebviewWindow, share_id: String, item_id: String, attachment_id: String, name: String) -> Result<bool, String> {
+async fn pass_save_file(app: AppHandle, window: WebviewWindow, account: String, share_id: String, item_id: String, attachment_id: String, name: String) -> Result<bool, String> {
+    let seen = seen_file(&store_file(&app, &account)?, &attachment_id)?;
     blocking(move || {
         let Some(target) = dialogs::choose_place(&window, &files::safe_name(&name))? else {
             return Ok(false);
         };
-        save_attached(&target, &share_id, &item_id, &attachment_id).map(|()| true)
+        save_attached(Some(&seen), &target, &share_id, &item_id, &attachment_id).map(|()| true)
     })
     .await
 }
@@ -494,6 +561,20 @@ async fn pass_save_file(window: WebviewWindow, share_id: String, item_id: String
 #[tauri::command]
 async fn clipboard_read() -> Result<String, String> {
     blocking(clipboard::read).await
+}
+
+/// Moves the window with the mouse that holds it.
+#[tauri::command]
+fn move_window(window: WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    return move_window::start(&window);
+    #[cfg(target_os = "linux")]
+    return window.start_dragging().map_err(|e| e.to_string());
+    #[cfg(target_os = "android")]
+    {
+        let _ = window;
+        Ok(())
+    }
 }
 
 #[tauri::command]
@@ -643,6 +724,28 @@ async fn store_clear(app: AppHandle, account: String) -> Result<(), String> {
     .await
 }
 
+/// Where the encrypted copy of a file that was read from Proton is.
+fn seen_file(store: &Path, id: &str) -> Result<PathBuf, String> {
+    if !cli::valid_id(id) {
+        return Err("invalid file id".into());
+    }
+    Ok(store::seen_folder(store).join(format!("{id}.bin")))
+}
+
+/// Deletes the copies of the files that no note has any more: all but these.
+#[tauri::command]
+async fn seen_keep_only(app: AppHandle, account: String, ids: Vec<String>) -> Result<(), String> {
+    let store = store_file(&app, &account)?;
+    let wanted = ids.iter().map(|id| seen_file(&store, id)).collect::<Result<Vec<_>, _>>()?;
+    blocking(move || store::keep_only(&store::seen_folder(&store), &wanted)).await
+}
+
+#[tauri::command]
+async fn seen_drop(app: AppHandle, account: String, id: String) -> Result<(), String> {
+    let sealed = seen_file(&store_file(&app, &account)?, &id)?;
+    blocking(move || if sealed.exists() { std::fs::remove_file(sealed).map_err(|e| e.to_string()) } else { Ok(()) }).await
+}
+
 /// Where a file of an account waits, encrypted, until Proton has it.
 fn waiting_file(app: &AppHandle, account: &str, id: &str) -> Result<PathBuf, String> {
     if !cli::valid_id(id) {
@@ -681,6 +784,19 @@ async fn waiting_keep_only(app: AppHandle, account: String, ids: Vec<String>) ->
     let folder = store::files_folder(&store_file(&app, &account)?);
     let wanted = ids.iter().map(|id| waiting_file(&app, &account, id)).collect::<Result<Vec<_>, _>>()?;
     blocking(move || store::keep_only(&folder, &wanted)).await
+}
+
+/// Proton has a file that waited: its copy stays as the one of a file that was read, so that it need not come back.
+#[tauri::command]
+async fn waiting_settle(app: AppHandle, account: String, id: String, attachment_id: String) -> Result<(), String> {
+    let store = store_file(&app, &account)?;
+    let (from, to) = (waiting_file(&app, &account, &id)?, seen_file(&store, &attachment_id)?);
+    blocking(move || {
+        let folder = store::seen_folder(&store);
+        std::fs::create_dir_all(&folder).and_then(|()| std::fs::rename(from, to)).map_err(|e| e.to_string())?;
+        store::trim_seen(&folder, store::MAX_SEEN_BYTES)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -927,14 +1043,14 @@ async fn assistant_models(app: AppHandle, service: assistant::Service, url: Stri
 /// Asks a model; the lines of its answer go to the page as they arrive.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
-async fn assistant_ask(app: AppHandle, asking: State<'_, Asking>, id: u32, service: assistant::Service, url: String, model: String, messages: serde_json::Value, on_line: Channel<String>) -> Result<(), String> {
+async fn assistant_ask(app: AppHandle, asking: State<'_, Asking>, id: u32, service: assistant::Service, url: String, model: String, messages: serde_json::Value, tools: serde_json::Value, on_line: Channel<String>) -> Result<(), String> {
     let file = key_file(&app)?;
     let stop = Arc::new(AtomicBool::new(false));
     asking.0.lock().map_err(|e| e.to_string())?.insert(id, stop.clone());
     let result = blocking(move || {
         let started = Instant::now();
         let key = lumo_key(service, &file)?;
-        let result = assistant::ask(assistant::Question { service, url: &url, model: &model, messages }, key.as_deref(), &stop, |line| {
+        let result = assistant::ask(assistant::Question { service, url: &url, model: &model, messages, tools }, key.as_deref(), &stop, |line| {
             let _ = on_line.send(line);
         });
         log::ended("assistant", "ask", started, &result);
@@ -1030,6 +1146,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            move_window,
             pass_info,
             pass_login,
             pass_login_give_up,
@@ -1060,13 +1177,13 @@ pub fn run() {
             pass_expel,
             share_text,
             pass_pick_file,
-            pass_attach,
+            pass_attach_files,
             pick_folder,
             keep_pasted,
             export_open,
             export_note,
             export_file,
-            pass_read_file,
+            pass_read_files,
             pass_save_file,
             read_picked_file,
             take_opened_file,
@@ -1108,7 +1225,10 @@ pub fn run() {
             waiting_attach,
             waiting_read,
             waiting_keep_only,
-            waiting_drop
+            waiting_drop,
+            waiting_settle,
+            seen_keep_only,
+            seen_drop
         ])
         .build(tauri::generate_context!())
         .expect("error while running Notes")

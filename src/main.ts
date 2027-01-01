@@ -1,18 +1,20 @@
 import "./styles/tokens.css";
 import "./styles/app.css";
 import { saveAway } from "./away";
-import { busy, dropNote, findFolder, LossError, message, notify, patchNote, setFiles, setNotes, store } from "./app-store";
+import { busy, dropNote, findFolder, LossError, message, notify, patchNote, setNotes, store } from "./app-store";
+import { listAgain, loadFiles } from "./attached";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, listAttachments, logHost, noteHistory, pickFile, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFile, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
+import { createHands } from "./hands";
 import { ICONS } from "./icons";
 import { changeLast, forgetLast, last, rememberVault } from "./last";
 import { watchForLog } from "./log";
 import { forgetLock, startLock, watchLock, whenUnlocked } from "./lock";
 import { freeName, pastedName, stemLength } from "./pass/files";
-import { MAX_TEXT } from "./pass/lengths";
+import { fitsNote, MAX_ITEM_BYTES, MAX_TEXT } from "./pass/lengths";
 import { NoteIndex, reroutedNotes, titleIn, withoutPicture } from "./pass/links";
 import type { Attachment, Folder, Note, VaultContent } from "./pass/model";
 import { dailyTitle } from "./pass/title";
@@ -21,11 +23,12 @@ import { shownFiles } from "./pass/waiting";
 import { addFolder, addVault, changeVault, dropFolder, dropVault, moveFolder, nameFolder, realId, retryPlace } from "./places";
 import { catchUp, connect, connectSignedIn, isReading, readAll, readIfOld, readVault, start, watchConnection } from "./reading";
 import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
-import { followBack, followKeys, followLook, isPhone } from "./phone";
+import { followBack, followKeys, followLook, followPress, isPhone } from "./phone";
 import { dropPicture, holdPicture, watchPictures } from "./pictures";
 import { isResting } from "./refusals";
-import { applyTheme, changeSettings, settings } from "./settings";
-import { countUnsaved, findNote, folderBeside, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault, type Files } from "./state";
+import { applyLook, changeSettings, settings } from "./settings";
+import { canShare, canWrite, countUnsaved, findNote, folderBeside, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault, type AppState } from "./state";
+import { besideTab, tabAfter, tabNotes, withNote } from "./tabs";
 import { TEXT } from "./text";
 import { App } from "./ui/app";
 import { showCutNames } from "./ui/whole-names";
@@ -33,12 +36,13 @@ import { openGraph } from "./ui/graph";
 import { reopenSettings } from "./ui/settings-page";
 import type { MenuItem } from "./ui/popover";
 import { vaultTile } from "./ui/dom";
-import { isTransferring, openExport, openImport, stopTransfer } from "./ui/transfer-dialog";
+import { openExport, openImport } from "./ui/transfer-dialog";
+import { isTransferring, stopTransfer } from "./ui/transfer-window";
 import { openShare } from "./ui/share";
 import { openWifiCode } from "./ui/wifi-code";
 import { likelyVaults } from "./vaults";
 import { onUndo } from "./undoing";
-import { attach, changeField, detach, flushWaiting, readAttached, restoreFields, waitingQueue } from "./waiting";
+import { attach, changeField, detach, flushWaiting, readOne, restoreFields, waitingQueue, writeField } from "./waiting";
 import { inApp, windowControls } from "./window";
 
 /** Closing waits this long for the last saves when what is unsaved is kept on this computer, and when it is not, like a change of a folder. */
@@ -49,18 +53,27 @@ const SLOW_START_MS = 400;
 const CLOSE_AGAIN_MS = 60_000;
 const MAX_RECENT = 12;
 const NOTHING_SELECTED: ReadonlySet<string> = new Set();
+/** Under this width the list and the note share a place (`app.css`), so opening a folder has to leave the note. */
+const besideList = window.matchMedia("(min-width: 60.01rem)");
+/** The notes in tabs that were left while they were written. */
+const leftWriting = new Set<string>();
 
 let refusedAt = -Infinity;
+
+const withoutTabs = (ids: readonly string[]): readonly string[] => store.current.tabs.filter((id) => !ids.includes(id));
 
 /** Before the open note is left: takes over what is being typed, saves it, and drops a note nothing was written in. */
 function leaveNote(): void {
   app.commit();
   const note = openNote(store.current);
   if (note?.local === "draft") {
-    store.set({ noteId: null });
+    store.set({ noteId: null, tabs: withoutTabs([note.id]) });
     dropNote(note);
   } else if (note) {
+    if (store.current.editing) leftWriting.add(note.id);
+    else leftWriting.delete(note.id);
     void saves.flush(note.id);
+    void waitingQueue.flush(note.id);
   }
 }
 
@@ -98,15 +111,28 @@ function showFolder(target: string | null): void {
   store.set({ folderId, noteId: null, selected: NOTHING_SELECTED, expanded: expandedTo(openContent(store.current).folders, folderId) });
 }
 
+/** Lists a folder. The open note stays beside it where there is room, unless nothing was written in it. */
+function lookIn(target: string | null): void {
+  const note = openNote(store.current);
+  if (isPhone || !besideList.matches || !note || note.local === "draft") {
+    leaveNote();
+    return showFolder(target);
+  }
+  app.commit();
+  const folderId = realId(target);
+  store.set({ folderId, selected: NOTHING_SELECTED, expanded: expandedTo(openContent(store.current).folders, folderId) });
+}
+
 const folderWith = (shareId: string, noteFolder: string | null): string | null => (isPhone ? noteFolder : folderBeside(store.current, shareId, noteFolder));
 
-function showNote(note: Note, editing: boolean): void {
-  const { contents, recent } = store.current;
+function showNote(note: Note, editing: boolean, isOwnTab = false): void {
+  const { contents, recent, tabs, noteId } = store.current;
   const isOtherVault = store.current.vaultId !== note.shareId;
   if (isOtherVault) rememberVault(note.shareId);
   store.set({
     vaultId: note.shareId,
     noteId: note.id,
+    ...(!isPhone && { tabs: withNote(tabs, noteId, note.id, isOwnTab) }),
     folderId: folderWith(note.shareId, note.folderId),
     editing,
     selected: NOTHING_SELECTED,
@@ -115,18 +141,21 @@ function showNote(note: Note, editing: boolean): void {
     expanded: expandedTo(contents[note.shareId]?.folders ?? [], note.folderId),
     recent: [note.id, ...recent.filter((id) => id !== note.id)].slice(0, MAX_RECENT),
   });
-  if (store.current.files[note.id] === "failed") setFiles(note.id);
+  if (store.current.files[note.id] === "failed") listAgain(note.id);
   if (isOtherVault) void readIfOld(note.shareId);
 }
 
-/** Reads the list of the open note's files when it is not known. */
-function loadFiles(note: Note): void {
-  if (!note.hasFiles || !note.itemId || store.current.files[note.id] !== undefined) return;
-  setFiles(note.id, "loading");
-  // (a file that was attached or deleted meanwhile brought a newer list)
-  const done = (files: Files): void => void (store.current.files[note.id] === "loading" && setFiles(note.id, files));
-  void listAttachments(note.shareId, note.itemId).then(done, () => done("failed"));
+/** Whether something new can be written where the window is. */
+const isPlaceToWrite = ({ vaultId }: AppState): boolean => vaultId !== null && canWrite(store.current, vaultId);
+
+/** False, and told, in a vault that is only looked at. */
+function mayWrite(shareId: string | null | undefined): boolean {
+  if (canWrite(store.current, shareId ?? null)) return true;
+  notify("error", TEXT.noPermission);
+  return false;
 }
+
+const mayChange = (id: string): boolean => mayWrite(findNote(store.current, id)?.shareId);
 
 /** Opens an empty note. Proton gets it when something is written in it. */
 function writeNote(title: string, target: string | null, item: Pick<Note, "kind" | "fields"> = { fields: [] }): void {
@@ -136,7 +165,7 @@ function writeNote(title: string, target: string | null, item: Pick<Note, "kind"
   const now = new Date().toISOString();
   const note: Note = { id: crypto.randomUUID(), itemId: null, shareId: vaultId, folderId, title, text: "", ...item, hasFiles: false, local: "draft", created: now, modified: now };
   setNotes(vaultId, (notes) => [note, ...notes]);
-  showNote(note, true);
+  showNote(note, true, true);
   app.startWriting();
 }
 
@@ -197,8 +226,8 @@ function showOther({ id, name, size }: PickedFile): void {
     const note = openNote(store.current);
     return [
       { label: TEXT.saveAs, icon: ICONS.download, run: () => use(savePlace(() => saveOpened(id, name))) },
-      ...(note ? [{ label: TEXT.attachHere, icon: ICONS.file, run: () => (attachTo(note.id), close()) }] : []),
-      ...(isRead(store.current)
+      ...(note && canWrite(store.current, note.shareId) ? [{ label: TEXT.attachHere, icon: ICONS.file, run: () => (attachTo(note.id), close()) }] : []),
+      ...(isRead(store.current) && isPlaceToWrite(store.current)
         ? [
             {
               label: TEXT.noteWithFile,
@@ -243,7 +272,7 @@ function openDaily(isHere: (note: Note) => boolean): void {
     writeNote(title, store.current.folderId);
     return;
   }
-  showNote(today, true);
+  showNote(today, true, true);
   app.startWriting();
 }
 
@@ -260,10 +289,10 @@ async function openDailyIn(shareId: string, folderId: string | null): Promise<vo
   if (note && note.id === noteId && note.local === "draft" && openContent(store.current).notes.some((other) => isHere(other) && other.title.trim() === note.title)) openDaily(isHere);
 }
 
-/** On the first page of a phone something new asks for its vault, the ones used last first; with one vault there is nothing to ask. */
+/** On the first page, and in a vault that is only looked at, something new asks for its vault, the ones used last first; with one vault there is nothing to ask. */
 function askVault(question: string, write: () => void): void {
   const run = (shareId: string): void => writeInto(shareId, write);
-  const vaults = likelyVaults(store.current, last().recentVaults, Infinity);
+  const vaults = likelyVaults(store.current, last().recentVaults, Infinity).filter(({ access }) => access !== "view");
   if (!vaults.length) notify("error", TEXT.noVaults);
   else if (vaults.length === 1) run(vaults[0]!.shareId);
   else app.choose(question, vaults.map((vault) => ({ label: vault.name, lead: vaultTile(vault), run: () => run(vault.shareId) })));
@@ -313,7 +342,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   },
   reload() {
     const { phase, vaultId, noteId, offline } = store.current;
-    if (noteId) setFiles(noteId);
+    if (noteId) listAgain(noteId);
     if (phase === "error") store.set({ phase: "loading", error: "" });
     if (phase !== "ready" || offline) void start();
     else if (vaultId) void readVault(vaultId).then(saveAll);
@@ -329,10 +358,10 @@ const actions: ConstructorParameters<typeof App>[1] = {
     store.set({ showsVaults });
   },
   openVault(id) {
-    leaveNote();
     const shareId = realId(id);
-    if (store.current.vaultId === shareId) showFolder(null);
-    else void showVault(shareId);
+    if (store.current.vaultId === shareId) return lookIn(null);
+    leaveNote();
+    void showVault(shareId);
   },
   createVault: (name) => actions.openVault(addVault(name)),
   newNoteIn: (shareId) => writeInto(shareId, () => actions.newNote(null)),
@@ -344,10 +373,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     }
     dropVault(id);
   },
-  openFolder(folderId) {
-    leaveNote();
-    showFolder(folderId);
-  },
+  openFolder: lookIn,
   toggleFolder(id) {
     const folderId = realId(id);
     const expanded = new Set(store.current.expanded);
@@ -356,7 +382,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   },
   createFolder(parentId, name) {
     const { vaultId, expanded } = store.current;
-    if (!vaultId) return;
+    if (!vaultId || !mayWrite(vaultId)) return;
     addFolder(vaultId, parentId, name);
     if (parentId) store.set({ expanded: new Set([...expanded, realId(parentId)]) });
   },
@@ -395,31 +421,59 @@ const actions: ConstructorParameters<typeof App>[1] = {
   clearUploads: () => store.set({ uploads: [] }),
   retryPlace: (id) => void retryPlace(realId(id)).then((isMade) => (isMade ? saveNotes() : undefined)),
   select: (ids) => store.set({ selected: new Set(ids) }),
-  openNote(id) {
+  openNote(id, isOwnTab) {
     if (store.current.noteId === id) return;
     leaveNote();
     const note = findNote(store.current, id);
-    if (note) showNote(note, false);
+    if (note) showNote(note, store.current.tabs.includes(id) && leftWriting.has(id), isOwnTab);
+  },
+  newTab() {
+    leaveNote();
+    store.set({ noteId: null, selected: NOTHING_SELECTED });
+  },
+  closeTab(id) {
+    store.batch(() => {
+      const isOpen = id === store.current.noteId;
+      const next = isOpen ? besideTab(tabNotes(store.current).map((note) => note.id), id) : null;
+      if (isOpen) leaveNote();
+      if (id) leftWriting.delete(id);
+      store.set({ ...(id && { tabs: withoutTabs([id]) }), ...(isOpen && { noteId: null }) });
+      if (next) actions.openNote(next);
+    });
+  },
+  closeOtherTabs(id) {
+    actions.openNote(id);
+    store.set({ tabs: [id] });
+  },
+  stepTab(by) {
+    const id = tabAfter(tabNotes(store.current).map((note) => note.id), store.current.noteId, by);
+    if (id && store.current.vaultId) actions.openNote(id);
   },
   back() {
     const { vaultId, noteId } = store.current;
     if (!vaultId) return;
-    if (noteId) actions.openFolder(isPhone ? (openNote(store.current)?.folderId ?? null) : store.current.folderId);
+    if (noteId && !isPhone) {
+      leaveNote();
+      store.set({ noteId: null, tabs: withoutTabs([noteId]) });
+    } else if (noteId) actions.openFolder(openNote(store.current)?.folderId ?? null);
     else if (openPath(store.current).length) actions.openFolder(openPath(store.current).at(-2)?.id ?? null);
     else actions.chooseVault();
   },
   newNote(folderId = store.current.folderId) {
-    if (isPhone && !store.current.vaultId) return askVault(TEXT.noteVault, () => actions.newNote(null));
+    if (!isPlaceToWrite(store.current)) return askVault(TEXT.noteVault, () => actions.newNote(null));
     if (!isRead(store.current)) return;
     leaveNote();
     writeNote("", folderId);
   },
   newItem({ kind, fields }, folderId = store.current.folderId) {
+    if (!mayWrite(store.current.vaultId)) return;
     if (!isRead(store.current)) return;
     leaveNote();
     writeNote("", folderId, { kind, fields });
   },
   noteFrom(text) {
+    if (!fitsNote(text, "", MAX_ITEM_BYTES)) return notify("error", TEXT.doesNotFit);
+    if (!isPlaceToWrite(store.current)) return askVault(TEXT.noteVault, () => actions.noteFrom(text));
     if (!isRead(store.current)) return;
     leaveNote();
     writeNote("", store.current.folderId);
@@ -427,16 +481,16 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (noteId) actions.changeNote(noteId, { text });
   },
   dailyNote() {
-    if (store.current.vaultId) return openDaily(() => true);
-    if (!isPhone) return;
+    if (isPlaceToWrite(store.current)) return openDaily(() => true);
     const title = dailyTitle(new Date());
-    const today = lastNotes(store.current, Infinity).find((note) => note.title.trim() === title);
+    const today = lastNotes(store.current, Infinity).find((note) => note.title.trim() === title && canWrite(store.current, note.shareId));
     if (!today) return askVault(TEXT.widgetVault, () => openDaily(() => true));
     showNote(today, true);
     app.startWriting();
   },
   setEditing(on) {
     if (!on) app.commit();
+    else if (store.current.noteId && !mayChange(store.current.noteId)) return;
     if (store.current.noteId && store.current.editing !== on) store.set({ editing: on });
   },
   changeNote(id, change, before) {
@@ -465,7 +519,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (linked) {
       actions.openNote(linked.note.id);
       if (linked.heading) app.showHeading(linked.heading.slice(1));
-    } else if (titleIn(target)) {
+    } else if (titleIn(target) && mayWrite(from.shareId)) {
       leaveNote();
       writeNote(titleIn(target), from.folderId);
     }
@@ -473,7 +527,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   moveNotes(ids, target) {
     const folderId = realId(target);
     const moved = ids.filter((id) => (findNote(store.current, id) ?? { folderId }).folderId !== folderId);
-    keepLinks(findNote(store.current, moved[0] ?? "")?.shareId, () => putInFolder(moved, folderId));
+    keepLinks(findNote(store.current, moved[0] ?? "")?.shareId, () => void putInFolder(moved, folderId));
     const { noteId, vaultId } = store.current;
     const { folders } = openContent(store.current);
     store.set({ selected: NOTHING_SELECTED, expanded: expandedTo(folders, folderId), ...(noteId && moved.includes(noteId) ? { folderId: folderWith(vaultId!, folderId) } : {}) });
@@ -484,17 +538,19 @@ const actions: ConstructorParameters<typeof App>[1] = {
       app.commit();
       store.set({ noteId: null });
     }
-    store.set({ selected: NOTHING_SELECTED });
+    store.set({ selected: NOTHING_SELECTED, tabs: withoutTabs(ids) });
     void trashNotes(ids, lossy);
   },
   changeField(id, from, to) {
     app.commit();
     changeField(id, from, to);
   },
+  writeField,
   pickFile,
   async attach(id, file, name) {
     app.commit();
     try {
+      if (!canWrite(store.current, findNote(store.current, id)?.shareId ?? null)) throw new Error(TEXT.noPermission);
       await attach(id, file.id, name, file.size);
     } catch (error) {
       notify("error", `${TEXT.attachFailed} ${message(error)}`);
@@ -502,6 +558,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     }
   },
   async addPictures(id, pictures) {
+    if (!mayChange(id)) return [];
     const note = findNote(store.current, id);
     const taken = note ? shownFiles(note, store.current.files[id]).list.map(({ name }) => name) : [];
     const named = pictures.flatMap((picture) => {
@@ -525,7 +582,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   openShare(id) {
     app.commit();
     const note = findNote(store.current, id);
-    if (note) openShare(app.menu, actions, note);
+    if (note && canShare(store.current, note.shareId)) openShare(app.menu, actions, note);
   },
   openWifiCode(id) {
     const note = findNote(store.current, id);
@@ -583,15 +640,15 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const { name = "" } = openVault(store.current) ?? {};
     openGraph(name, openContent(store.current), store.current.noteId, (id) => actions.openNote(id));
   },
-  importNotes: () => void openImport(app.menu, store.current.vaults, (shareId) => actions.openVault(shareId), (error) => notify("error", message(error))),
+  importNotes: () => void openImport(app.menu, store.current.vaults.filter(({ access }) => access !== "view"), (shareId) => actions.openVault(shareId), (error) => notify("error", message(error))),
   exportNotes() {
     app.commit();
     const vault = openVault(store.current);
     if (vault) openExport(app.menu, vault);
   },
-  readFile: (note, file) => readAttached(note, file.id),
+  readFile: (note, file) => readOne(note, file.id),
   saveFile({ shareId, itemId }, file: Attachment) {
-    if (itemId) void savePlace(() => saveFile(shareId, itemId, file));
+    if (itemId) void savePlace(() => saveFile(store.current.account?.id ?? "", shareId, itemId, file));
   },
   openOther: () => openOther(pickFile),
   changeLanguage(language) {
@@ -608,6 +665,8 @@ const actions: ConstructorParameters<typeof App>[1] = {
     });
   },
   openSettings: (onClose) => app.openSettings(onClose),
+  openAssistantRights: () => app.openAssistantRights(),
+  hands: createHands({ commit: () => app.commit(), changeNote: (id, change) => actions.changeNote(id, change) }),
   openSync: () => app.openSync(),
   redraw: () => store.set({}),
   copy(text) {
@@ -624,7 +683,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
   },
 };
 
-applyTheme();
+applyLook();
 document.documentElement.classList.toggle("is-phone", isPhone);
 document.documentElement.lang = settings().language;
 const app = new App(document.querySelector<HTMLElement>("#app")!, actions);
@@ -653,6 +712,7 @@ document.addEventListener("visibilitychange", () => {
 
 followLook();
 followKeys();
+followPress();
 void followBack(() => app.stepBack());
 if (inApp() && !isPhone) {
   windowControls.beforeClose(async () => {
@@ -676,6 +736,9 @@ if (inApp() && !isPhone) {
 watchPictures(() => store.current.noteId);
 watchForLog();
 store.subscribe((state) => app.render(state));
+store.subscribe((state) => {
+  if (!isPhone && state.phase === "ready" && state.tabs !== last().tabs) changeLast({ tabs: state.tabs });
+});
 store.subscribe(() =>
   queueMicrotask(() => {
     const note = openNote(store.current);

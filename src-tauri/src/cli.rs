@@ -202,16 +202,76 @@ pub fn send_file(args: Vec<String>, feed: Feed, limit: Duration) -> Result<CliRe
     result
 }
 
-/// Runs a call that answers with a file, and writes that where it is wanted as it comes; one with more than `most` bytes is refused.
-pub fn fetch_file<W: Write + Send + 'static>(args: Vec<String>, mut to: W, most: u64, limit: Duration) -> Result<W, String> {
+/// Runs a call that answers with a file, and writes that where it is wanted as it comes.
+pub fn fetch_file<W: Write + Send + 'static>(args: Vec<String>, mut to: W, limit: Duration) -> Result<W, String> {
     let started = Instant::now();
-    let take = move |out: ChildStdout| {
-        let taken = std::io::copy(&mut out.take(most.saturating_add(1)), &mut to).map_err(|e| format!("the file could not be written: {e}"))?;
-        if taken > most { Err("the file is too big to show".to_string()) } else { Ok(to) }
-    };
+    let take = move |mut out: ChildStdout| std::io::copy(&mut out, &mut to).map(|_| to).map_err(|e| format!("the file could not be written: {e}"));
     let result = talk(&args, None, take, limit).and_then(|end| match end.out {
         Some(Ok(to)) if end.ok => Ok(to),
         Some(Err(why)) => Err(why),
+        _ => Err(end.complaint),
+    });
+    crate::log::ended("proton", &crate::log::call_name(&args), started, &result);
+    result
+}
+
+/// Something about the files of a note, as `note files` tells it.
+#[derive(Debug, PartialEq)]
+pub enum NoteFile {
+    /// The line of JSON with all files of the note.
+    List(String),
+    Read { id: String, bytes: Vec<u8> },
+    Failed { id: String, why: String },
+}
+
+#[derive(Deserialize)]
+struct FileHead {
+    id: String,
+    size: Option<u64>,
+    error: Option<String>,
+}
+
+/// Takes the answer of `note files` apart, and hands every part on as it comes.
+fn take_files(out: impl Read, most: u64, mut each: impl FnMut(NoteFile) -> Result<(), String>) -> Result<(), String> {
+    use std::io::{BufRead, BufReader};
+    let mut out = BufReader::new(out);
+    let mut line = String::new();
+    let mut is_first = true;
+    while out.read_line(&mut line).map_err(|e| e.to_string())? > 0 {
+        let text = std::mem::take(&mut line);
+        if std::mem::take(&mut is_first) {
+            each(NoteFile::List(text))?;
+            continue;
+        }
+        let head: FileHead = serde_json::from_str(&text).map_err(|_| "unexpected answer")?;
+        each(match head {
+            FileHead { id, size: Some(size), .. } if size > most => {
+                std::io::copy(&mut (&mut out).take(size), &mut std::io::sink()).map_err(|e| e.to_string())?;
+                NoteFile::Failed { id, why: "the file is too big to show".into() }
+            }
+            FileHead { id, size: Some(size), .. } => {
+                let mut bytes = Vec::new();
+                (&mut out).take(size).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+                if bytes.len() as u64 != size {
+                    return Err("the file did not come whole".into());
+                }
+                NoteFile::Read { id, bytes }
+            }
+            FileHead { id, error, .. } => NoteFile::Failed { id, why: error.unwrap_or_default() },
+        })?;
+    }
+    Ok(())
+}
+
+/// Lists the files of a note and reads the wanted ones of them with one call.
+pub fn read_files(share_id: &str, item_id: &str, wanted: &WantedFiles, most: u64, limit: Duration, each: impl FnMut(NoteFile) -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    let args = item_args(&["note", "files"], share_id, item_id)?;
+    let line = wanted.line()?;
+    let started = Instant::now();
+    let feed: Feed = Box::new(move |pipe| pipe.write_all(line.as_bytes()).map_err(|e| e.to_string()));
+    let result = talk(&args, Some(feed), move |out| take_files(out, most, each), limit).and_then(|end| match end.out {
+        Some(Ok(())) if end.ok => Ok(()),
+        Some(Err(why)) if end.ok => Err(why),
         _ => Err(end.complaint),
     });
     crate::log::ended("proton", &crate::log::call_name(&args), started, &result);
@@ -656,6 +716,66 @@ pub fn attach_args(share_id: &str, item_id: &str, name: &str, size: u64) -> Args
     Ok(args)
 }
 
+const MAX_FILES_AT_ONCE: usize = 50;
+const MAX_WANTED_FILES: usize = 1_000;
+/// A picture a text names is read without asking for it only up to this size.
+const MAX_NAMED_BYTES: u64 = 30_000_000;
+
+/// The files of a note the window wants: by their ids, or by the names a text has.
+pub struct WantedFiles {
+    pub ids: Vec<String>,
+    pub names: Vec<String>,
+}
+
+impl WantedFiles {
+    fn line(&self) -> Result<String, String> {
+        if self.ids.len() + self.names.len() > MAX_WANTED_FILES {
+            return Err("invalid number of files".into());
+        }
+        if !self.ids.iter().all(|id| valid_id(id)) {
+            return Err("invalid attachment-id".into());
+        }
+        Ok(json!({ "ids": self.ids, "names": self.names, "max_named_size": MAX_NAMED_BYTES }).to_string())
+    }
+}
+
+/// A file that is attached together with others: the note it goes to, its name there and its size.
+pub struct FileToAttach {
+    pub item_id: String,
+    pub name: String,
+    pub size: u64,
+}
+
+/// The line that tells the CLI which files follow; the ones of a note that stand together go to it in one go.
+pub fn files_words(files: &[FileToAttach]) -> Result<String, String> {
+    #[derive(Serialize)]
+    struct File<'a> {
+        name: &'a str,
+        size: u64,
+    }
+    #[derive(Serialize)]
+    struct Note<'a> {
+        item_id: &'a str,
+        files: Vec<File<'a>>,
+    }
+    if files.is_empty() || files.len() > MAX_FILES_AT_ONCE {
+        return Err("invalid number of files".into());
+    }
+    let mut notes: Vec<Note> = Vec::new();
+    for FileToAttach { item_id, name, size } in files {
+        if !valid_id(item_id) {
+            return Err("invalid item-id".into());
+        }
+        name_arg(name)?;
+        let file = File { name: name.trim(), size: *size };
+        match notes.last_mut() {
+            Some(note) if note.item_id == item_id => note.files.push(file),
+            _ => notes.push(Note { item_id, files: vec![file] }),
+        }
+    }
+    serde_json::to_string(&notes).map(|line| line + "\n").map_err(|e| e.to_string())
+}
+
 const NOT_EMPTY: &str = "the folder is not empty";
 
 /// The items of a folder that are in the trash, from the answer of `item list --output json`; an error when anything else is in it,
@@ -687,6 +807,38 @@ mod tests {
         } else {
             Command::new("cat")
         }
+    }
+
+    #[test]
+    fn the_files_of_a_note_come_one_after_the_other() {
+        let answer = b"{\"attachments\":[]}\n{\"id\":\"f1\",\"size\":3}\na\nb{\"id\":\"f2\",\"error\":\"gone\"}\n{\"id\":\"f3\",\"size\":5}\n12345{\"id\":\"f4\",\"size\":0}\n";
+        let mut found = Vec::new();
+        take_files(answer.as_slice(), 4, |file| { found.push(file); Ok(()) }).unwrap();
+        assert_eq!(
+            found,
+            [
+                NoteFile::List("{\"attachments\":[]}\n".into()),
+                NoteFile::Read { id: "f1".into(), bytes: b"a\nb".to_vec() },
+                NoteFile::Failed { id: "f2".into(), why: "gone".into() },
+                NoteFile::Failed { id: "f3".into(), why: "the file is too big to show".into() },
+                NoteFile::Read { id: "f4".into(), bytes: vec![] },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_file_that_breaks_off_is_no_file() {
+        let answer = b"{}\n{\"id\":\"f1\",\"size\":3}\nab";
+        let mut count = 0;
+        assert!(take_files(answer.as_slice(), 10, |_| { count += 1; Ok(()) }).is_err());
+        assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn wanted_files_are_named_by_valid_ids() {
+        let wanted = |id: &str| WantedFiles { ids: vec![id.into()], names: vec!["a b.png".into()] }.line();
+        assert_eq!(wanted("f1").unwrap(), r#"{"ids":["f1"],"max_named_size":30000000,"names":["a b.png"]}"#);
+        assert!(wanted("--x y").is_err());
     }
 
     #[test]
@@ -921,6 +1073,16 @@ mod tests {
         assert!(change_vault_args("s1", Some(" "), Some(1), None).is_err());
         assert!(change_vault_args("s1", None, Some(31), None).is_err());
         assert!(change_vault_args("s1", None, None, Some(0)).is_err());
+    }
+
+    #[test]
+    fn the_files_of_a_note_stand_together() {
+        let file = |item_id: &str, name: &str| FileToAttach { item_id: item_id.into(), name: name.into(), size: 3 };
+        let line = files_words(&[file("i1", "a.png"), file("i1", "b.png"), file("i2", "c.png")]).unwrap();
+        assert_eq!(line, "[{\"item_id\":\"i1\",\"files\":[{\"name\":\"a.png\",\"size\":3},{\"name\":\"b.png\",\"size\":3}]},{\"item_id\":\"i2\",\"files\":[{\"name\":\"c.png\",\"size\":3}]}]\n");
+        assert!(files_words(&[]).is_err());
+        assert!(files_words(&[file("i 1", "a.png")]).is_err());
+        assert!(files_words(&[file("i1", " ")]).is_err());
     }
 
     #[test]

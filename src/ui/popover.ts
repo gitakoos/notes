@@ -26,6 +26,8 @@ export interface MenuItem {
 }
 
 const MARGIN = 8;
+/** A number at the end of a row is never cut. */
+const COUNT = /^\d+$/;
 /** The arm between a row and what changes it: how far they are apart, how wide the arm is at its ends, and how far it stands from the start of a row over it. */
 const ARM_LENGTH = 14;
 const ARM_WIDTH = 20;
@@ -73,10 +75,9 @@ export class ContextMenu {
     document.addEventListener(
       "keydown",
       (event) => {
-        if (event.key !== "Escape" || !this.isOpen) return;
+        if (!this.isOpen || !this.takesKey(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
-        this.hide();
       },
       true,
     );
@@ -89,6 +90,26 @@ export class ContextMenu {
 
   get isOpen(): boolean {
     return !this.node.hidden;
+  }
+
+  /** What a key does while the menu is open: the focus stays where it was, so the selected text does too. */
+  private takesKey(key: string): boolean {
+    if (key === "Escape") {
+      this.hide();
+      return true;
+    }
+    const rows = [...this.node.querySelectorAll<HTMLElement>(".context-item")];
+    if (isPhone || !rows.length || this.node.contains(document.activeElement)) return false;
+    const at = rows.findIndex((row) => row.classList.contains("is-active"));
+    if (key === "Enter" && at >= 0) {
+      rows[at]!.click();
+      return true;
+    }
+    if (key !== "ArrowDown" && key !== "ArrowUp") return false;
+    const next = key === "ArrowDown" ? (at + 1) % rows.length : (Math.max(at, 0) - 1 + rows.length) % rows.length;
+    rows.forEach((row, index) => row.classList.toggle("is-active", index === next));
+    rows[next]!.scrollIntoView({ block: "nearest" });
+    return true;
   }
 
   /** Opens the list of a button right under it, or closes it when it is open: from its left edge, up to its right edge, or as wide as it is. */
@@ -122,6 +143,13 @@ export class ContextMenu {
     this.showUnder(el("h2", "group-name", [question]), choices);
   }
 
+  /** Asks it under a button. */
+  askUnder(anchor: HTMLElement, question: string, choices: readonly MenuItem[]): void {
+    this.hide();
+    this.toggleUnder(anchor, choices, "wide");
+    this.node.prepend(el("h2", "group-name", [question]));
+  }
+
   /** A sheet that has something over its rows. While the app is locked it waits. */
   showUnder(head: HTMLElement, items: readonly MenuItem[]): void {
     whenUnlocked(() => {
@@ -137,7 +165,7 @@ export class ContextMenu {
     this.node.replaceChildren(
       ...items.flatMap((item, index) => {
         const lead = item.lead ?? (item.icon ? icon(item.icon) : item.checked === undefined ? null : el("span", `check${item.checked ? " is-on" : ""}`));
-        const row = button(`context-item${item.current ? " is-current" : ""}`, [lead, el("span", "context-label", [item.label]), item.keys ? el("kbd", "", [item.keys]) : null, item.hint ? el("span", "context-hint", [item.hint]) : null], () => {
+        const row = button(`context-item${item.current ? " is-current" : ""}`, [lead, el("span", "context-label", [item.label]), item.keys ? el("kbd", "", [item.keys]) : null, item.hint ? el("span", `context-hint${COUNT.test(item.hint) ? " is-count" : ""}`, [item.hint]) : null], () => {
           this.hide();
           item.run();
         });

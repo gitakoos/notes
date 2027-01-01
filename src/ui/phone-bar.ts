@@ -2,7 +2,7 @@ import { hasAssistant } from "../assistant/ask";
 import { formatTime, inSentence } from "../format";
 import { ICONS } from "../icons";
 import { saveStatus } from "../save-status";
-import { isRead, openNote, type AppState } from "../state";
+import { canWrite, isRead, openNote, type AppState } from "../state";
 import { TEXT } from "../text";
 import { SAVE_WORDS } from "./account-bar";
 import type { Actions } from "./actions";
@@ -55,9 +55,10 @@ export class PhoneBar {
     const note = openNote(state);
     const ask = hasAssistant() && iconButton(TEXT.assistant, ICONS.ask, this.openAsk);
     if (note) {
+      const isWritable = canWrite(state, note.shareId);
       const add: HTMLButtonElement = iconButton(TEXT.add, ICONS.add, () => this.tools.add(add));
       const versions = note.itemId !== null && iconButton(TEXT.versions, ICONS.versions, () => this.actions.openVersions(note.id));
-      this.node.replaceChildren(el("div", "dock-bar", [add, iconButton(TEXT.searchNote, ICONS.search, () => this.tools.find()), versions, ask]), iconButton(TEXT.editing, ICONS.rename, () => this.actions.setEditing(true), "dock-main"));
+      this.node.replaceChildren(el("div", "dock-bar", [isWritable && add, iconButton(TEXT.searchNote, ICONS.search, () => this.tools.find()), versions, ask]), ...(isWritable ? [iconButton(TEXT.editing, ICONS.rename, () => this.actions.setEditing(true), "dock-main")] : []));
       return;
     }
     const home = iconButton(TEXT.notes, ICONS.noteText, () => this.actions.showHome(false));

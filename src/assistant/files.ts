@@ -10,6 +10,11 @@ const MAX_TEXT_CHARS = 200_000;
 const MAX_PICTURE_PX = 2048;
 const JPEG_QUALITY = 0.9;
 
+/** A pasted text longer than this goes as a file, so that the question stays short. */
+const LONG_PASTE = { chars: 1_000, lines: 12 };
+
+export const isLongPaste = (text: string): boolean => text.length > LONG_PASTE.chars || text.trim().split("\n").length > LONG_PASTE.lines;
+
 /** How a file can go with a question; null when it cannot. */
 export function askedAs(name: string): "text" | "image" | null {
   const shown = shownAs(name);

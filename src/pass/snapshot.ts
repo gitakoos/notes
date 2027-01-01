@@ -1,4 +1,4 @@
-import type { Account, Folder, Note, Vault, VaultContent } from "./model";
+import type { Account, Attachment, Folder, Note, Vault, VaultContent } from "./model";
 import type { Upload } from "./uploads";
 import { keptChange } from "./waiting";
 
@@ -13,6 +13,10 @@ export interface Snapshot {
   uploads: Upload[];
   /** When each vault was last read. */
   readAt: Record<string, number>;
+  /** The files of the notes that were open, so they show at once. */
+  files: Record<string, Attachment[]>;
+  /** The vaults the assistant may work in. */
+  assistantVaults: "all" | string[];
 }
 
 type Stamped<T> = T & {
@@ -110,7 +114,7 @@ export function unpackSnapshot(json: string | null, changesJson: string | null):
   // (changes of an earlier writing are in this one already)
   const last = changes && changes.stamp === stamp ? { ...changes, contents: withChanges(contents, changes) } : { ...rest, contents };
   return {
-    snapshot: { account: last.account, vaults: last.vaults.map(fresh), contents: last.contents, recent: last.recent, uploads: last.uploads ?? [], readAt: last.readAt ?? {} },
+    snapshot: { account: last.account, vaults: last.vaults.map(fresh), contents: last.contents, recent: last.recent, uploads: last.uploads ?? [], readAt: last.readAt ?? {}, files: last.files ?? {}, assistantVaults: last.assistantVaults ?? [] },
     whole: stamp ? { contents, stamp } : null,
   };
 }

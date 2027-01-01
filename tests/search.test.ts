@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Note } from "../src/pass/model";
-import { findInNote, findInTexts, findNotes, findRanges, fold, snippetOf } from "../src/pass/search";
+import { findInNote, findInTexts, findNotes, findRanges, fold, findPassage, rankNotes, snippetOf, wholeText } from "../src/pass/search";
 
 const note = (id: string, title: string, text = "", fields: Note["fields"] = []): Note => ({ id, itemId: id, shareId: "s", folderId: null, title, text, fields, hasFiles: false, created: "", modified: "" });
 const ids = (notes: Note[]): string[] => notes.map((n) => n.id);
@@ -87,5 +87,51 @@ describe("findInNote", () => {
       { from: 4, to: 8, snippet: { before: "egy ", hit: "alma", after: "" } },
       { from: 13, to: 17, snippet: { before: "két ", hit: "alma", after: " volt" } },
     ]);
+  });
+});
+
+describe("rankNotes", () => {
+  const ranked = [note("a", "Trip", "the bill for the hotel"), note("b", "Hotel bill"), note("c", "Hotel", "breakfast"), note("d", "Else", "nothing", [{ name: "bill", kind: "text", value: "hotel" }])];
+
+  it("puts the notes with the most words first, and the title before the text", () => {
+    expect(ids(rankNotes(ranked, "hotel bill"))).toEqual(["b", "a", "c"]);
+  });
+
+  it("finds nothing for no words", () => {
+    expect(rankNotes(ranked, "  ")).toEqual([]);
+  });
+});
+
+describe("findPassage", () => {
+  const shown = (text: string, words: string): string | null => {
+    const place = findPassage(text, words);
+    return place && text.slice(place.from, place.to);
+  };
+
+  it("finds words over marks, capitals, accents and line breaks", () => {
+    expect(shown("A **bérleti díj** az\n5-én esedékes.", "Bérleti dij az 5-én")).toBe("bérleti díj** az\n5-én");
+    expect(shown("one 😀 two", "😀")).toBe("😀");
+  });
+
+  it("finds nothing for no words or others", () => {
+    expect(shown("one", " ")).toBeNull();
+    expect(shown("one", "two")).toBeNull();
+  });
+});
+
+describe("the sections of a note", () => {
+  const sections = [
+    { name: "Shopping", kind: "text" as const, value: "two lemons" },
+    { name: "Pin", kind: "hidden" as const, value: "4471" },
+    { name: "Later", kind: "text" as const, value: "salt" },
+  ];
+  const soup: Note = { id: "s", itemId: "s", shareId: "v", folderId: null, title: "Soup", text: "red lentils", fields: sections, hasFiles: false, created: "", modified: "" };
+
+  it("are read on after the text, without hidden values", () => {
+    expect(wholeText(soup)).toBe("red lentils\ntwo lemons\nsalt");
+  });
+
+  it("give the line a word was found in", () => {
+    expect(snippetOf(soup, "lemon")).toEqual({ before: "two ", hit: "lemon", after: "s" });
   });
 });

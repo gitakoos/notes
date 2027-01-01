@@ -84,7 +84,7 @@ async function makeVault({ shareId: id, name, sent: earlier }: Vault): Promise<V
 function moveVault(id: string, made: Vault): void {
   const { shareId } = made;
   realIds.set(id, shareId);
-  const { vaults, contents, vaultId, madeHere } = store.current;
+  const { vaults, contents, vaultId, madeHere, assistantVaults } = store.current;
   const { [id]: content = NOTHING, [shareId]: read = NOTHING, ...others } = contents;
   const { vault, recentVaults } = last();
   changeLast({ vault: vault === id ? shareId : vault, recentVaults: recentVaults.map((v) => (v === id ? shareId : v)) });
@@ -93,6 +93,7 @@ function moveVault(id: string, made: Vault): void {
     contents: { ...others, [shareId]: { folders: [...content.folders, ...read.folders].sort(byName), notes: [...content.notes.map((note) => ({ ...note, shareId })), ...read.notes] } },
     vaultId: vaultId === id ? shareId : vaultId,
     madeHere: new Set([...madeHere, shareId]),
+    assistantVaults: assistantVaults === "all" ? "all" : assistantVaults.map((v) => (v === id ? shareId : v)),
   });
   const now = vaults.find((v) => v.shareId === id);
   if (now) sendLook(made, changeBetween(made, now));
