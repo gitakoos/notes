@@ -7,8 +7,9 @@ import { TEXT } from "../text";
 import { button, el } from "./dom";
 import { passwordLine } from "./password-line";
 import type { ContextMenu } from "./popover";
-import { group } from "./setting-rows";
+import { choiceRow, group } from "./setting-rows";
 import { menuTool } from "./tool";
+import { tellWidgets } from "../widgets";
 
 const MIN_PASSWORD = 8;
 const HINTS: Record<LockKind, string> = { hello: TEXT.lockHello, device: TEXT.lockDevice, password: TEXT.lockPassword, none: isPhone ? TEXT.lockNoDevice : TEXT.lockNoHello };
@@ -32,6 +33,8 @@ export function lockSettings(menu: ContextMenu): HTMLElement {
         el("div", "setting", [el("span", "", [TEXT.lock]), turn]),
         form,
         isLocking && !form ? el("div", "setting", [el("span", "", [TEXT.lockAfter]), after]) : null,
+        isLocking && !form && isPhone ? choiceRow(TEXT.widgetsPastLock, [["off", TEXT.off], ["on", TEXT.on]], settings().widgetsPastLock ? "on" : "off", (value) => showOnWidgets(value === "on")) : null,
+        isLocking && !form && isPhone ? el("p", "hint", [TEXT.widgetsPastLockHint]) : null,
         problem ? el("p", "hint is-error", [problem]) : null,
         el("p", "hint", [HINTS[kind]]),
       ].filter((row) => row !== null),
@@ -61,6 +64,16 @@ export function lockSettings(menu: ContextMenu): HTMLElement {
     const isStricter = after <= settings().lockAfter && (after > 0 || isPhone);
     if (isStricter) change();
     else void asOwner(change);
+  };
+
+  const showOnWidgets = (on: boolean): void => {
+    const change = (): void => {
+      changeSettings({ widgetsPastLock: on });
+      void tellWidgets();
+      draw();
+    };
+    if (on) void asOwner(change);
+    else change();
   };
 
   const turnOn = (): Promise<void> | void => (kind === "password" ? draw("", newPassword()) : asOwner(() => setLock(true)));

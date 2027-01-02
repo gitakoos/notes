@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { version } from "../../package.json";
 import { rest, TOO_MANY } from "../refusals";
+import type { WidgetView } from "./widget";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import type { Tool } from "../assistant/tools";
@@ -88,10 +89,15 @@ export function signInFailure(complaint: string): Error {
   return new Error(reason || error.message, { cause: error.cause });
 }
 
-/** The web sign-in; false when it was given up. */
-export async function signIn(): Promise<boolean> {
+/** Gives the sign-in the extra password it asked for. */
+export const giveExtraPassword = async (password: string): Promise<void> => (inApp() ? invoke("pass_login_extra_password", { password }) : undefined);
+
+/** The web sign-in; false when it was given up. `askExtra` is called when it wants the extra password of Proton Pass, again after a wrong one. */
+export async function signIn(askExtra: () => void): Promise<boolean> {
   if (!inApp()) return true;
-  return invoke<boolean>("pass_login").catch((error: unknown) => {
+  const onExtraPassword = new Channel<null>();
+  onExtraPassword.onmessage = askExtra;
+  return invoke<boolean>("pass_login", { onExtraPassword }).catch((error: unknown) => {
     throw typeof error === "string" ? signInFailure(error) : error;
   });
 }
@@ -314,13 +320,14 @@ export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer
 /** A file another app asked the app to open, once. */
 export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("take_opened_file") : null);
 
-/** What a widget on the phone's home screen asks for: the search, today's note, or where that one belongs. */
+/** What a widget on the phone's home screen asks for: the search, today's note or where that one belongs, which note or vault to show, or to open one or write a new note there. */
 export interface Errand {
-  kind: "search" | "daily" | "place";
+  kind: "search" | "daily" | "place" | "choose-note" | "choose-vault" | "note" | "vault" | "new";
   widget: number;
-  /** Where the widget puts today's notes; null until it was chosen. */
+  /** Where the widget puts today's notes, or what it shows; null until it was chosen. */
   shareId: string | null;
   folderId: string | null;
+  noteId: string | null;
 }
 
 /** What a widget asked for, once. */
@@ -329,8 +336,80 @@ export const takeErrand = async (): Promise<Errand | null> => (inApp() ? invoke<
 /** Gives a widget the place of today's notes, and the name it shows for it. */
 export const setWidgetPlace = async (widget: number, shareId: string, folderId: string | null, name: string): Promise<void> => (inApp() ? invoke("set_widget_place", { widget, shareId, folderId, name }) : undefined);
 
+/** A widget on the home screen that shows a note or a vault; without ids until one was chosen. */
+export interface PlacedWidget {
+  widget: number;
+  kind: "note" | "vault";
+  shareId: string | null;
+  noteId: string | null;
+  /** It says that a tick was lost, until it is told again what to show. */
+  isStale: boolean;
+}
+
+/** A task ticked on a widget; `isSaved` once Proton has it. */
+export interface WidgetTick {
+  number: number;
+  shareId: string;
+  isSaved: boolean;
+}
+
+const NO_WIDGETS = { widgets: [], ticks: [] };
+
+/** The widgets with something of the notes, and the ticks made on them that the page has not taken over. */
+export const contentWidgets = async (): Promise<{ widgets: PlacedWidget[]; ticks: WidgetTick[] }> => ((inApp() ? await invoke<{ widgets: PlacedWidget[]; ticks: WidgetTick[] } | null>("content_widgets") : null) ?? NO_WIDGETS);
+
+/** What widgets show from now on. The notes were read after the ticks up to `seen`, so those are in it. */
+export const showWidgets = async (views: readonly ({ widget: number } & WidgetView)[], seen: number): Promise<void> => (inApp() ? invoke("show_widgets", { views: JSON.stringify(views), seen }) : undefined);
+
+/** Asks the home screen for a new widget; false when it cannot be asked. */
+export const pinWidget = async (view: WidgetView): Promise<boolean> => inApp() && invoke<boolean>("pin_widget", { view: JSON.stringify(view) });
+
 /** Shows the keyboard of the phone for the field that has the cursor: without a tap Android does not. */
 export const showKeyboard = async (): Promise<void> => (inApp() ? invoke("show_keyboard") : undefined);
+
+/** A reminder as the system keeps it: what its notification says, and when it comes. */
+export interface SystemReminder {
+  id: string;
+  noteId: string;
+  /** On the clock of the device, which can move to another zone, and as it is now. */
+  at: string;
+  ms: number;
+  title: string;
+  text: string;
+}
+
+/** What can be done with a notification, in the language of the app. */
+export interface ReminderLabels {
+  open: string;
+  later: string;
+  soon: string;
+  hour: string;
+}
+
+/** Gives the system the reminders that come next, in the place of the ones it has. */
+export const setReminders = async (reminders: readonly SystemReminder[], labels: ReminderLabels): Promise<void> => (inApp() ? invoke("reminders_set", { reminders, labels }) : undefined);
+
+/** Whether the system shows notifications of the app; a phone asks the user first. */
+export const mayNotify = async (): Promise<boolean> => !inApp() || invoke<boolean>("reminders_allowed");
+
+/** The note of a notification that was clicked, once. */
+export const takeReminder = async (): Promise<string | null> => (inApp() ? invoke<string | null>("take_reminder") : null);
+
+/** Only on Windows: hides the window in the tray, and lets its page sleep there. */
+export const trayHost = {
+  hide: (labels: { open: string; newNote: string; quit: string }): Promise<void> => invoke("tray_hide", { labels }),
+  sleep: (): Promise<void> => invoke("tray_sleep"),
+};
+
+/** Tells when the window comes back from the tray, and whether a new note was asked for there. */
+export const onTrayOpened = (opened: (wantsNote: boolean) => void): void => void (inApp() && listen<boolean>("tray-opened", ({ payload }) => opened(payload)));
+
+/** Tells when a notification was clicked while the app runs. */
+export function onReminder(clicked: () => void): void {
+  if (inApp()) void listen("reminder-opened", clicked);
+  // (on a phone it comes from `PhonePlugin.kt`)
+  window.addEventListener("reminder-opened", clicked);
+}
 
 /** The bytes of a chosen file, to show it. */
 export const readOpened = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? readBytes("read_opened_file", { fileId }) : demo.readPicked(fileId));
@@ -409,9 +488,9 @@ export const setLook = (background: string, isDark: boolean): Promise<void> => i
 /** Puts the app in the background, as Android's back does at the first page of an app. */
 export const hideApp = async (): Promise<void> => (inApp() ? invoke("hide_app") : undefined);
 
-/** Keeps a phone from stopping the app in the background while something is being saved. When Android does not allow it, that goes at the next start. */
-export const stayAwake = async (isSaving: boolean): Promise<void> => {
-  if (inApp()) await invoke("stay_awake", { isSaving }).catch(() => undefined);
+/** Keeps a phone from stopping the app in the background while something is being saved. When Android does not allow it, that goes at the next start. With `isSaved` a notification tells how it ended. */
+export const stayAwake = async (isSaving: boolean, isSaved?: boolean): Promise<void> => {
+  if (inApp()) await invoke("stay_awake", { isSaving, isSaved }).catch(() => undefined);
 };
 
 /** The pages the app can open in the browser. */
@@ -419,6 +498,12 @@ export type WebPage = "author" | "site" | "source" | "releases";
 
 export const openPage = async (page: WebPage): Promise<void> => {
   if (inApp()) await invoke("open_page", { page });
+};
+
+/** Opens the page of a link in a note in the browser. */
+export const openLink = async (address: string): Promise<void> => {
+  if (inApp()) await invoke("open_link", { address });
+  else window.open(address, "_blank", "noopener,noreferrer");
 };
 
 /** The number of the newest version on GitHub; asked only when the user wants to know. */

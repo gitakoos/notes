@@ -1,5 +1,5 @@
 diff --git a/Cargo.lock b/Cargo.lock
-index 456c30e..7e3816b 100644
+index 456c30e..a80de72 100644
 --- a/Cargo.lock
 +++ b/Cargo.lock
 @@ -741,12 +741,6 @@ dependencies = [
@@ -281,7 +281,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "openssl"
  version = "0.10.82"
-@@ -4177,50 +4023,28 @@ dependencies = [
+@@ -4177,50 +4023,27 @@ dependencies = [
   "async-trait",
   "base64 0.23.1",
   "clap",
@@ -307,7 +307,7 @@ index 456c30e..7e3816b 100644
 - "rand 0.10.5",
 - "regex",
 - "reqwest",
-  "rpassword",
+- "rpassword",
 - "rsa 0.10.0",
 - "semver",
   "serde",
@@ -332,7 +332,7 @@ index 456c30e..7e3816b 100644
  ]
  
  [[package]]
-@@ -4257,61 +4081,6 @@ dependencies = [
+@@ -4257,61 +4080,6 @@ dependencies = [
   "tokio",
  ]
  
@@ -394,7 +394,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "passkey"
  version = "0.6.0"
-@@ -4420,7 +4189,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -4420,7 +4188,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
  dependencies = [
   "digest 0.11.3",
@@ -402,7 +402,7 @@ index 456c30e..7e3816b 100644
  ]
  
  [[package]]
-@@ -4517,7 +4285,7 @@ dependencies = [
+@@ -4517,7 +4284,7 @@ dependencies = [
   "replace_with",
   "ripemd",
   "rsa 0.9.10",
@@ -411,7 +411,7 @@ index 456c30e..7e3816b 100644
   "sha1-checked",
   "sha2 0.10.9",
   "sha3",
-@@ -4590,16 +4358,6 @@ dependencies = [
+@@ -4590,16 +4357,6 @@ dependencies = [
   "spki 0.7.3",
  ]
  
@@ -428,7 +428,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "pkcs8"
  version = "0.10.2"
-@@ -4711,12 +4469,6 @@ version = "0.2.1"
+@@ -4711,12 +4468,6 @@ version = "0.2.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
  
@@ -441,7 +441,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "ppv-lite86"
  version = "0.2.21"
-@@ -5140,62 +4892,6 @@ dependencies = [
+@@ -5140,62 +4891,6 @@ dependencies = [
   "image",
  ]
  
@@ -504,7 +504,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "quote"
  version = "1.0.47"
-@@ -5309,24 +5005,6 @@ version = "0.10.1"
+@@ -5309,24 +5004,6 @@ version = "0.10.1"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
  
@@ -529,7 +529,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "rcgen"
  version = "0.14.12"
-@@ -5341,12 +5019,6 @@ dependencies = [
+@@ -5341,12 +5018,6 @@ dependencies = [
   "yasna",
  ]
  
@@ -542,7 +542,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "redox_syscall"
  version = "0.5.18"
-@@ -5461,9 +5133,6 @@ dependencies = [
+@@ -5461,9 +5132,6 @@ dependencies = [
   "native-tls",
   "percent-encoding",
   "pin-project-lite",
@@ -552,7 +552,7 @@ index 456c30e..7e3816b 100644
   "rustls-pki-types",
   "serde",
   "serde_json",
-@@ -5471,7 +5140,6 @@ dependencies = [
+@@ -5471,7 +5139,6 @@ dependencies = [
   "sync_wrapper",
   "tokio",
   "tokio-native-tls",
@@ -560,7 +560,25 @@ index 456c30e..7e3816b 100644
   "tokio-util",
   "tower",
   "tower-http",
-@@ -5567,7 +5235,7 @@ dependencies = [
+@@ -5545,17 +5212,6 @@ dependencies = [
+  "serde",
+ ]
+ 
+-[[package]]
+-name = "rpassword"
+-version = "7.5.5"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "1fa2c5d9304b618df61ff17f3d3485c6e1854a3d94902a49abbb8d43dfbe0464"
+-dependencies = [
+- "libc",
+- "rtoolbox",
+- "windows-sys 0.61.2",
+-]
+-
+ [[package]]
+ name = "rsa"
+ version = "0.9.10"
+@@ -5567,7 +5223,7 @@ dependencies = [
   "num-bigint-dig",
   "num-integer",
   "num-traits",
@@ -569,7 +587,7 @@ index 456c30e..7e3816b 100644
   "pkcs8 0.10.2",
   "rand_core 0.6.4",
   "signature 2.2.0",
-@@ -5588,12 +5256,9 @@ dependencies = [
+@@ -5588,12 +5244,9 @@ dependencies = [
   "crypto-primes",
   "digest 0.11.3",
   "hmac 0.13.0",
@@ -582,7 +600,24 @@ index 456c30e..7e3816b 100644
   "zeroize",
  ]
  
-@@ -5695,25 +5360,12 @@ dependencies = [
+@@ -5606,16 +5259,6 @@ dependencies = [
+  "thiserror 2.0.21",
+ ]
+ 
+-[[package]]
+-name = "rtoolbox"
+-version = "0.0.6"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
+-dependencies = [
+- "libc",
+- "windows-sys 0.61.2",
+-]
+-
+ [[package]]
+ name = "rusqlite"
+ version = "0.44.0"
+@@ -5695,25 +5338,12 @@ dependencies = [
   "zeroize",
  ]
  
@@ -608,7 +643,7 @@ index 456c30e..7e3816b 100644
   "zeroize",
  ]
  
-@@ -5825,15 +5477,6 @@ dependencies = [
+@@ -5825,15 +5455,6 @@ dependencies = [
   "zeroize",
  ]
  
@@ -624,7 +659,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "secret-service"
  version = "5.2.0"
-@@ -5886,15 +5529,6 @@ dependencies = [
+@@ -5886,15 +5507,6 @@ dependencies = [
   "serde_core",
  ]
  
@@ -640,7 +675,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "serde"
  version = "1.0.230"
-@@ -6090,15 +5724,6 @@ dependencies = [
+@@ -6090,15 +5702,6 @@ dependencies = [
   "serde",
  ]
  
@@ -656,7 +691,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "sha1"
  version = "0.10.7"
-@@ -6110,17 +5735,6 @@ dependencies = [
+@@ -6110,17 +5713,6 @@ dependencies = [
   "digest 0.10.7",
  ]
  
@@ -674,7 +709,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "sha1-checked"
  version = "0.10.0"
-@@ -6128,7 +5742,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -6128,7 +5720,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "89f599ac0c323ebb1c6082821a54962b839832b03984598375bff3975b804423"
  dependencies = [
   "digest 0.10.7",
@@ -683,7 +718,7 @@ index 456c30e..7e3816b 100644
   "zeroize",
  ]
  
-@@ -6226,12 +5840,6 @@ dependencies = [
+@@ -6226,12 +5818,6 @@ dependencies = [
   "rand_core 0.10.1",
  ]
  
@@ -696,7 +731,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "simd_cesu8"
  version = "1.2.1"
-@@ -6391,40 +5999,6 @@ dependencies = [
+@@ -6391,40 +5977,6 @@ dependencies = [
   "sqlcipher-src 422.0.0+sqlcipher-4.22.0-sqlite-3.55.0-libtomcrypt-1.18.2",
  ]
  
@@ -737,7 +772,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "ssh-cipher"
  version = "0.4.0"
-@@ -6747,7 +6321,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -6747,7 +6299,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
  dependencies = [
   "deranged",
@@ -745,7 +780,7 @@ index 456c30e..7e3816b 100644
   "num-conv",
   "powerfmt",
   "serde_core",
-@@ -6907,9 +6480,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -6907,9 +6458,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "50e69a15e21b2ff22c415446983978bded3244195f17d59cb113551c1e806f91"
  dependencies = [
   "base32",
@@ -757,7 +792,7 @@ index 456c30e..7e3816b 100644
   "sha2 0.10.9",
  ]
  
-@@ -7057,12 +6630,6 @@ dependencies = [
+@@ -7057,12 +6608,6 @@ dependencies = [
   "cipher 0.4.4",
  ]
  
@@ -770,7 +805,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "typenum"
  version = "1.20.1"
-@@ -7117,9 +6684,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -7117,9 +6662,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "555ca4a960ec148b0448352af0e06b41c11c553c544cf729d6309ce5fc31841b"
  dependencies = [
   "anyhow",
@@ -780,7 +815,7 @@ index 456c30e..7e3816b 100644
   "uniffi_bindgen",
   "uniffi_core",
   "uniffi_macros",
-@@ -7491,12 +7056,6 @@ dependencies = [
+@@ -7491,12 +7034,6 @@ dependencies = [
   "rustix 0.38.44",
  ]
  
@@ -793,7 +828,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "winapi"
  version = "0.3.9"
-@@ -8099,36 +7658,6 @@ dependencies = [
+@@ -8099,36 +7636,6 @@ dependencies = [
   "syn 3.0.10",
  ]
  
@@ -830,7 +865,7 @@ index 456c30e..7e3816b 100644
  [[package]]
  name = "zlib-rs"
  version = "0.6.10"
-@@ -8141,46 +7670,6 @@ version = "1.0.23"
+@@ -8141,46 +7648,6 @@ version = "1.0.23"
  source = "registry+https://github.com/rust-lang/crates.io-index"
  checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
  
@@ -891,10 +926,10 @@ index db2dc26..f4358dd 100644
  resolver = "2"
  
 diff --git a/pass-cli/Cargo.toml b/pass-cli/Cargo.toml
-index 34d4f65..35026b7 100644
+index 34d4f65..a7bd96c 100644
 --- a/pass-cli/Cargo.toml
 +++ b/pass-cli/Cargo.toml
-@@ -9,26 +9,11 @@ pass-db = { path = "../pass-db" }
+@@ -9,26 +9,10 @@ pass-db = { path = "../pass-db" }
  pass-fs = { path = "../pass-fs" }
  
  clap = { version = "4.5", features = ["derive"] }
@@ -908,7 +943,7 @@ index 34d4f65..35026b7 100644
 -open = "5.3.2"
 -regex = "1.10"
 -reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots", "stream"] }
- rpassword = "7.3.1"
+-rpassword = "7.3.1"
 -rsa = "0.10"
 -semver = "1.0"
 -sha1 = "0.11"
@@ -921,7 +956,7 @@ index 34d4f65..35026b7 100644
  zeroize.workspace = true
  zeroizing-alloc = "0.1.1"
  
-@@ -36,21 +21,16 @@ anyhow.workspace = true
+@@ -36,21 +20,16 @@ anyhow.workspace = true
  base64.workspace = true
  async-trait.workspace = true
  jiff.workspace = true
@@ -943,7 +978,7 @@ index 34d4f65..35026b7 100644
  
  [target.'cfg(target_os = "macos")'.dependencies]
  apple-native-keyring-store = { version = "=1.0.0", features = ["keychain"] }
-@@ -60,9 +40,7 @@ linux-keyutils-keyring-store = "1.0.0"
+@@ -60,9 +39,7 @@ linux-keyutils-keyring-store = "1.0.0"
  zbus-secret-service-keyring-store = { version = "1.0.0", features = ["crypto-rust"] }
  
  [target.'cfg(target_os = "windows")'.dependencies]
@@ -971,28 +1006,134 @@ index e43e609..cee430f 100644
      config.environment = std::env::var(ENVIRONMENT_ENV_VAR).ok();
      config.proxy_config = proxy_config_from_env();
      config.debug_config = debug_config_from_env();
+diff --git a/pass-cli/src/auth/cli_credential_provider.rs b/pass-cli/src/auth/cli_credential_provider.rs
+index 83a40b1..f068076 100644
+--- a/pass-cli/src/auth/cli_credential_provider.rs
++++ b/pass-cli/src/auth/cli_credential_provider.rs
+@@ -17,8 +17,28 @@
+  *
+  */
+ 
+-use anyhow::Result;
++use anyhow::{Context, Result};
+ use pass::auth::CredentialProvider;
++use std::io::{BufRead, Write};
++use zeroize::Zeroizing;
++
++/// The line that asks the app for the extra password of Proton Pass. The answer comes as one line of the standard input.
++const EXTRA_PASSWORD_WANTED: &str = "Extra password needed";
++
++fn ask_for_extra_password(mut input: impl BufRead, mut output: impl Write) -> Result<String> {
++    writeln!(output, "{EXTRA_PASSWORD_WANTED}")
++        .and_then(|()| output.flush())
++        .context("Error asking for the extra password")?;
++    let mut line = Zeroizing::new(String::new());
++    input
++        .read_line(&mut line)
++        .context("Error reading the extra password")?;
++    let password = line.trim_end_matches(['\r', '\n']);
++    if password.is_empty() {
++        anyhow::bail!("No extra password was given");
++    }
++    Ok(password.to_string())
++}
+ 
+ pub const PERSONAL_ACCESS_TOKEN_ENV_VAR: &str = "PROTON_PASS_PERSONAL_ACCESS_TOKEN";
+ 
+@@ -27,7 +47,7 @@ pub struct CliCredentialProvider;
+ #[async_trait::async_trait]
+ impl CredentialProvider for CliCredentialProvider {
+     async fn get_extra_password(&self) -> Result<String> {
+-        crate::client::get_extra_password()
++        ask_for_extra_password(std::io::stdin().lock(), std::io::stdout().lock())
+     }
+ 
+     async fn get_personal_access_token(&self) -> Result<String> {
+@@ -37,3 +57,22 @@ impl CredentialProvider for CliCredentialProvider {
+             ))
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn the_extra_password_is_one_line_of_the_input() {
++        let mut output = Vec::new();
++        let password = ask_for_extra_password(&b" a b \r\nnext\n"[..], &mut output).unwrap();
++        assert_eq!(password, " a b ");
++        assert_eq!(output, b"Extra password needed\n");
++    }
++
++    #[test]
++    fn an_input_that_ends_gives_no_extra_password() {
++        assert!(ask_for_extra_password(&b""[..], Vec::new()).is_err());
++        assert!(ask_for_extra_password(&b"\n"[..], Vec::new()).is_err());
++    }
++}
 diff --git a/pass-cli/src/client.rs b/pass-cli/src/client.rs
-index 61d97f6..f726363 100644
+index 61d97f6..991c133 100644
 --- a/pass-cli/src/client.rs
 +++ b/pass-cli/src/client.rs
-@@ -34,11 +34,11 @@ use std::path::PathBuf;
+@@ -23,22 +23,15 @@ use crate::env_config::{
+ };
+ use crate::features::CliClientFeatures;
+ use crate::storage::FileSystemSessionStorage;
+-use crate::utils::ask_for_input;
+-use anyhow::Context;
+ use muon::env::Environment;
+ use parking_lot::RwLock;
+ use pass::auth::store::{CustomEnv, PassSessionStore, SerializedEnv};
+ use pass::auth::{TokioClient, TokioExecutor, TokioOs};
+-use std::io::Read;
+ use std::path::PathBuf;
  use std::sync::Arc;
- use zeroize::Zeroizing;
+-use zeroize::Zeroizing;
  
 -const APP_NAME: &str = "cli-pass";
+-
+-const EXTRA_PASSWORD_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD";
+-const EXTRA_PASSWORD_FILE_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD_FILE";
+-const APP_HEADER_ENV_VAR: &str = "PROTON_PASS_APP_HEADER";
 +/// Notes signs in as itself: the library calls it `external-pass-notes`.
 +pub const APP_NAME: &str = "notes";
  
- const EXTRA_PASSWORD_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD";
- const EXTRA_PASSWORD_FILE_ENV_VAR: &str = "PROTON_PASS_EXTRA_PASSWORD_FILE";
--const APP_HEADER_ENV_VAR: &str = "PROTON_PASS_APP_HEADER";
- 
  fn get_env() -> SerializedEnv {
      match std::env::var(ENVIRONMENT_ENV_VAR) {
-@@ -86,14 +86,6 @@ pub fn get_extra_password() -> anyhow::Result<String> {
-     )
+@@ -57,43 +50,6 @@ fn get_env() -> SerializedEnv {
+     }
  }
  
+-pub fn get_value(
+-    env_var: &str,
+-    file_env_var: &str,
+-    prompt: &str,
+-    secure: bool,
+-) -> anyhow::Result<String> {
+-    match std::env::var(env_var) {
+-        Ok(v) => Ok(v),
+-        Err(_) => match std::env::var(file_env_var) {
+-            Ok(v) => {
+-                let mut f = std::fs::File::open(v).context("Error opening file")?;
+-                let mut buff = Zeroizing::new(String::new());
+-                f.read_to_string(&mut buff).context("Error reading file")?;
+-                Ok(buff.trim().to_string())
+-            }
+-            Err(_) => ask_for_input(prompt, secure),
+-        },
+-    }
+-}
+-
+-pub fn get_extra_password() -> anyhow::Result<String> {
+-    get_value(
+-        EXTRA_PASSWORD_ENV_VAR,
+-        EXTRA_PASSWORD_FILE_ENV_VAR,
+-        "Enter Pass extra password: ",
+-        true,
+-    )
+-}
+-
 -fn default_app_header() -> String {
 -    format!("{}@{}", APP_NAME, env!("CARGO_PKG_VERSION"))
 -}
@@ -1004,7 +1145,7 @@ index 61d97f6..f726363 100644
  fn store_using_current_env(env: &Environment) -> bool {
      let current_env = Environment::from(get_env());
      match (&current_env, env) {
-@@ -120,12 +112,7 @@ pub async fn get_client(
+@@ -120,12 +76,7 @@ pub async fn get_client(
      let session_file_path = base_dir.join(SESSION_FILE_NAME);
      let storage = Arc::new(FileSystemSessionStorage::new(session_file_path));
  
@@ -3831,18 +3972,45 @@ index 2ca8cb8..7340682 100644
      }
  }
 diff --git a/pass-cli/src/utils.rs b/pass-cli/src/utils.rs
-index 474bb3a..8c8b809 100644
+index 474bb3a..3827061 100644
 --- a/pass-cli/src/utils.rs
 +++ b/pass-cli/src/utils.rs
-@@ -25,7 +25,6 @@ use std::io::Write;
+@@ -21,34 +21,9 @@ use anyhow::Context;
+ use jiff::Timestamp;
+ use jiff::tz::TimeZone;
+ use muon::common::sdk::Sdk;
+-use std::io::Write;
  use std::path::PathBuf;
  
  const PROTON_PASS_SESSION_DIR_ENV: &str = "PROTON_PASS_SESSION_DIR";
 -const PROTON_PASS_EXPERIMENTAL_FEATURES_ENV: &str = "PROTON_PASS_EXPERIMENTAL_FEATURES";
+-
+-pub fn ask_for_input(prompt: &str, secure: bool) -> anyhow::Result<String> {
+-    if secure {
+-        let input = rpassword::prompt_password(prompt).context("Error prompting for password")?;
+-        Ok(input.replace("\n", "").trim().to_string())
+-    } else {
+-        let stdin = std::io::stdin();
+-        loop {
+-            let mut value = String::new();
+-            std::io::stdout()
+-                .write(prompt.as_bytes())
+-                .context("Error writing to stdout")?;
+-            std::io::stdout().flush().context("Error flushing stdout")?;
+-
+-            stdin.read_line(&mut value)?;
+-
+-            if !value.trim().is_empty() {
+-                return Ok(value.replace("\n", "").trim().to_string());
+-            }
+-            eprintln!("Value is empty");
+-        }
+-    }
+-}
  
- pub fn ask_for_input(prompt: &str, secure: bool) -> anyhow::Result<String> {
-     if secure {
-@@ -58,7 +57,7 @@ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
+ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
+     // Check for environment variable override first
+@@ -58,7 +33,7 @@ pub fn get_base_dir() -> anyhow::Result<PathBuf> {
          // Use platform-specific data directory
          let data_dir =
              dirs::data_dir().context("Failed to determine data directory for this platform")?;
@@ -3851,7 +4019,7 @@ index 474bb3a..8c8b809 100644
      };
  
      // Reject symlinks in the custom base dir: recursive creation below would
-@@ -134,23 +133,8 @@ fn validate_session_dir_permissions(
+@@ -134,23 +109,8 @@ fn validate_session_dir_permissions(
      Ok(())
  }
  

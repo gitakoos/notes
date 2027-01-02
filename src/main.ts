@@ -6,7 +6,7 @@ import { listAgain, loadFiles } from "./attached";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { closeOpened, copySecret, createLink, deleteLink, giveExtraPassword, giveUpSignIn, invite, keepPasted, logHost, mayNotify, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { createHands } from "./hands";
 import { ICONS } from "./icons";
@@ -23,13 +23,16 @@ import { shownFiles } from "./pass/waiting";
 import { addFolder, addVault, changeVault, dropFolder, dropVault, moveFolder, nameFolder, realId, retryPlace } from "./places";
 import { catchUp, connect, connectSignedIn, isReading, readAll, readIfOld, readVault, start, watchConnection } from "./reading";
 import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
-import { followBack, followKeys, followLook, followPress, isPhone } from "./phone";
+import { followBack, followKeys, followLook, followPress, IS_WINDOWS, isPhone } from "./phone";
 import { dropPicture, holdPicture, watchPictures } from "./pictures";
 import { isResting } from "./refusals";
+import { forgetReminders, watchReminders } from "./reminders";
 import { applyLook, changeSettings, settings } from "./settings";
 import { canShare, canWrite, countUnsaved, findNote, folderBeside, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault, type AppState } from "./state";
 import { besideTab, tabAfter, tabNotes, withNote } from "./tabs";
 import { TEXT } from "./text";
+import { watchTray } from "./tray";
+import { pinNote, pinVault, stopWidgets, watchWidgets } from "./widgets";
 import { App } from "./ui/app";
 import { showCutNames } from "./ui/whole-names";
 import { openGraph } from "./ui/graph";
@@ -312,8 +315,8 @@ async function writeIn(shareId: string, write: () => void): Promise<void> {
 
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
-    store.set({ phase: "login", signingIn: "browser", error: "" });
-    void signIn().then(
+    store.set({ phase: "login", signingIn: "browser", extraPassword: null, error: "" });
+    void signIn(() => store.set({ extraPassword: store.current.extraPassword ? "wrong" : "wanted" })).then(
       (ok) => {
         if (ok) void connectSignedIn();
         else store.set({ signingIn: null });
@@ -322,6 +325,10 @@ const actions: ConstructorParameters<typeof App>[1] = {
     );
   },
   giveUpSignIn: () => void giveUpSignIn(),
+  async giveExtraPassword(password) {
+    store.set({ extraPassword: "given" });
+    await giveExtraPassword(password).catch(giveUpSignIn);
+  },
   async signOut(mayLose) {
     app.stopAsking();
     app.commit();
@@ -334,8 +341,14 @@ const actions: ConstructorParameters<typeof App>[1] = {
     // (without the password of the lock there is no way to the notes, so what cannot be saved must not hold back the sign-out)
     if (isUnsaved && !store.current.locked) throw new Error(TEXT.signOutUnsaved);
     if ((isUnsaved || homeless) && !mayLose) throw new LossError(isUnsaved ? TEXT.signOutStuck : TEXT.signOutLost);
-    await signOut();
-    const left = await Promise.allSettled([forgetKept(), setKey(""), forgetLock(), forgetLast(), logHost.clear()]);
+    await stopWidgets(true);
+    try {
+      await signOut();
+    } catch (error) {
+      await stopWidgets(false);
+      throw error;
+    }
+    const left = await Promise.allSettled([forgetReminders(), forgetKept(), setKey(""), forgetLock(), forgetLast(), logHost.clear()]);
     const failed = left.find((result) => result.status === "rejected");
     if (failed) throw failed.reason;
     location.reload();
@@ -580,6 +593,20 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const hasTwin = note && shownFiles(note, store.current.files[id]).list.some(({ id: other, name }) => other !== file.id && name.toLowerCase() === file.name.toLowerCase());
     if (!hasTwin) takeOutPicture(id, file.name);
   },
+  pinNote(id) {
+    app.commit();
+    const note = findNote(store.current, id);
+    if (note) pinNote(note);
+  },
+  pinVault(shareId) {
+    const vault = store.current.vaults.find((one) => one.shareId === shareId);
+    if (!vault) return;
+    const isKnown = store.current.contents[shareId] ? Promise.resolve() : busy(TEXT.loadingNotes, () => readVault(shareId));
+    void Promise.resolve(isKnown).then(
+      () => pinVault(vault),
+      (error) => notify("error", message(error)),
+    );
+  },
   openShare(id) {
     app.commit();
     const note = findNote(store.current, id);
@@ -694,8 +721,24 @@ const errands = new Errands({
   search: () => app.search("all"),
   ask: (question, choices) => app.choose(question, choices),
   writeDaily: (shareId, folderId) => void openDailyIn(shareId, folderId),
+  pickNote: (question, run) => app.pickNote(question, run),
+  openNote: (id) => actions.openNote(id),
+  openVault: (shareId) => actions.openVault(shareId),
+  newNote: (shareId) => actions.newNoteIn(shareId),
 });
+watchWidgets();
 
+if (isPhone) {
+  // (for the reminders, and for what is saved after the app was left; Android asks twice at most)
+  let wasAsked = false;
+  store.subscribe(({ phase }) => {
+    if (phase !== "ready" || wasAsked) return;
+    wasAsked = true;
+    whenUnlocked(() => void mayNotify().catch(() => undefined));
+  });
+}
+
+if (IS_WINDOWS) watchTray({ before: () => app.finishTitle(), newNote: () => actions.newNote(null) });
 watchLock({ before: () => app.commit(), cover: (on) => app.cover(on), ask: () => app.askUnlock() });
 
 document.addEventListener("visibilitychange", () => {
@@ -734,6 +777,10 @@ if (inApp() && !isPhone) {
   });
 }
 
+watchReminders((noteId) => {
+  app.clear();
+  actions.openNote(noteId);
+});
 watchPictures(() => store.current.noteId);
 watchForLog();
 store.subscribe((state) => app.render(state));

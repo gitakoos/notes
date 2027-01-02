@@ -3,7 +3,7 @@
 use std::ptr::null;
 use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS};
 use windows_sys::Win32::System::Threading::CreateMutexW;
-use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
+use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW};
 
 const LOCK: &str = "eu.akoos.notes.single";
 const WINDOW_CLASS: &str = "eu.akoos.notes";
@@ -28,6 +28,9 @@ pub fn show_running() {
         let window = FindWindowW(wide(WINDOW_CLASS).as_ptr(), null());
         if window.is_null() {
             return;
+        }
+        if IsWindowVisible(window) == 0 {
+            ShowWindow(window, SW_SHOW); // (it is in the tray)
         }
         if IsIconic(window) != 0 {
             ShowWindow(window, SW_RESTORE);

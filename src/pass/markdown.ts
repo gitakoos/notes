@@ -1,11 +1,14 @@
+import { typedAddress } from "./address";
+
 /**
  * The markdown a note can carry, kept as plain characters in its text: ==highlight==, **bold**, *italic*, ~~strike~~,
  * <u>underline</u>, `code`, ``` fenced code ```, "> quote", "- list", "- [ ] task", "# heading", | tables |, [[links]] to
- * notes, ![[pictures]], [words](address), a line of "---", and indentation.
+ * notes, ![[pictures]], [words](address), an address by itself or in <>, @2027-01-05 14:30 for a reminder,
+ * a line of "---", and indentation.
  */
 
 export type InlineKind = "bold" | "italic" | "strike" | "underline" | "mark";
-export type MarkKind = InlineKind | "code" | "link" | "image" | "web";
+export type MarkKind = InlineKind | "code" | "link" | "image" | "web" | "reminder";
 export type Format = InlineKind | "code" | "codeblock" | "quote" | "list" | "task" | "heading";
 
 /** One mark in the text, with its signs from `from` to `to` and without them from `innerFrom` to `innerTo`. */
@@ -15,7 +18,7 @@ export interface Mark {
   to: number;
   innerFrom: number;
   innerTo: number;
-  /** What a link goes to: a note's title, a file's name or an address. */
+  /** What a link goes to: a note's title, a file's name or an address. Of a reminder its time, as "2027-01-05 14:30". */
   target?: string;
 }
 
@@ -65,20 +68,44 @@ const MARKS: { open: string; close: string; kind: MarkKind; isWord?: boolean }[]
 ];
 
 const NOTE_LINK = /(!?)\[\[([^[\]|\n]+)(?:\|([^[\]\n]*))?\]\]/y;
-const WEB_LINK = /!?\[([^[\]\n]+)\]\(\s*<?([^()<>\s]+)>?\s*\)/y;
+const WEB_LINK = /!?\[([^[\]\n]+)\]\(\s*<?((?:[^()<>\s]|\([^()<>\s]*\))+)>?(?:\s+"[^"\n]*")?\s*\)/y;
+const LINK_START = /[[!<hw]/i;
 
 /** The link that starts at a place of the text, if there is one. */
-function linkAt(src: string, at: number): Mark | null {
+function linkAt(src: string, at: number, to: number): Mark | null {
   NOTE_LINK.lastIndex = WEB_LINK.lastIndex = at;
   const note = NOTE_LINK.exec(src);
   if (note) {
     const [whole, bang, name, words] = note;
-    const to = at + whole.length;
-    const innerFrom = to - 2 - (words || name!).length - (words === "" ? 1 : 0);
-    return { kind: bang ? "image" : "link", from: at, to, innerFrom, innerTo: innerFrom + (words || name!).length, target: name!.replace(/\\$/, "").trim() };
+    const end = at + whole.length;
+    const innerFrom = end - 2 - (words || name!).length - (words === "" ? 1 : 0);
+    return { kind: bang ? "image" : "link", from: at, to: end, innerFrom, innerTo: innerFrom + (words || name!).length, target: name!.replace(/\\$/, "").trim() };
   }
   const web = WEB_LINK.exec(src);
-  return web && { kind: "web", from: at, to: at + web[0].length, innerFrom: at + web[0].indexOf("[") + 1, innerTo: at + web[0].indexOf("[") + 1 + web[1]!.length, target: web[2] };
+  return web ? { kind: "web", from: at, to: at + web[0].length, innerFrom: at + web[0].indexOf("[") + 1, innerTo: at + web[0].indexOf("[") + 1 + web[1]!.length, target: web[2] } : addressAt(src, at, to);
+}
+
+/** The address that stands by itself at a place of the text, or between < and >. */
+function addressAt(src: string, at: number, to: number): Mark | null {
+  const innerFrom = src[at] === "<" ? at + 1 : at;
+  const address = typedAddress(src, innerFrom, to);
+  const innerTo = innerFrom + address.length;
+  if (!address || (innerFrom > at && src[innerTo] !== ">")) return null;
+  return { kind: "web", from: at, to: innerTo + innerFrom - at, innerFrom, innerTo, target: /^www\./i.test(address) ? `https://${address}` : address };
+}
+
+const REMINDER = /@(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)(?![\d:])/y;
+
+/** The reminder that starts at a place of the text, if there is one and its day exists. */
+function reminderAt(src: string, at: number): Mark | null {
+  REMINDER.lastIndex = at;
+  const found = isWordSign(src[at - 1]) ? null : REMINDER.exec(src);
+  if (!found) return null;
+  const [year, month, day, hour, minute] = found.slice(1).map(Number) as [number, number, number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || hour > 23 || minute > 59) return null;
+  const to = at + found[0].length;
+  return { kind: "reminder", from: at, to, innerFrom: at + 1, innerTo: to, target: found[0].slice(1) };
 }
 
 const isWordSign = (sign: string | undefined): boolean => sign !== undefined && /[\p{L}\p{N}_/]/u.test(sign);
@@ -87,9 +114,10 @@ const isWordSign = (sign: string | undefined): boolean => sign !== undefined && 
 export function parseMarks(src: string, from: number, to: number, out: Mark[] = []): Mark[] {
   let i = from;
   while (i < to) {
-    const link = src[i] === "[" || src[i] === "!" ? linkAt(src, i) : null;
+    const link = src[i] === "@" ? reminderAt(src, i) : LINK_START.test(src[i]!) ? linkAt(src, i, to) : null;
     if (link && link.to <= to) {
       out.push(link);
+      if (link.kind === "web" && link.innerFrom > link.from) out.push(...parseMarks(src, link.innerFrom, link.innerTo).filter(({ kind }) => kind !== "web"));
       i = link.to;
       continue;
     }
@@ -398,17 +426,22 @@ function wordsIn(src: string, from: number, to: number): Words[] {
 
 const withoutSigns = (src: string, from: number, to: number): string => wordsIn(src, from, to).map(({ text }) => text).join("");
 
-/** The text of a note without its marks. */
-export function plainText(src: string): string {
-  return parseLines(src)
-    .filter(({ kind }) => kind !== "fence" && kind !== "rule" && kind !== "columns")
-    .map((line) => {
-      if (line.kind === "code") return src.slice(line.from, line.to);
-      if (line.row) return line.row.cells.map(({ from, to }) => withoutSigns(src, from, to)).join("\t");
-      return withoutSigns(src, line.contentFrom, line.to);
-    })
-    .join("\n");
+const hasWords = ({ kind }: Line): boolean => kind !== "fence" && kind !== "rule" && kind !== "columns";
+
+/** The words of one line without its marks. */
+export function lineWords(src: string, line: Line): string {
+  if (!hasWords(line)) return "";
+  if (line.kind === "code") return src.slice(line.from, line.to);
+  if (line.row) return line.row.cells.map(({ from, to }) => withoutSigns(src, from, to)).join("\t");
+  return withoutSigns(src, line.contentFrom, line.to);
 }
+
+/** The text of a note without its marks. */
+export const plainText = (src: string): string =>
+  parseLines(src)
+    .filter(hasWords)
+    .map((line) => lineWords(src, line))
+    .join("\n");
 
 /** A line of the start of a note; a task has its box. */
 export interface PreviewLine {

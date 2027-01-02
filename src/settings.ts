@@ -51,16 +51,22 @@ export interface Settings {
   noteSort: Sort<NoteOrder>;
   vaultSort: Sort<VaultOrder>;
   assistant: AssistantSettings;
+  /** Whether the notification of a reminder says what it is about. */
+  reminderText: boolean;
+  /** Whether the close button only hides the window, on Windows. */
+  toTray: boolean;
   /** Whether the app asks who opens it. */
   lock: boolean;
   lockAfter: LockAfter;
+  /** Whether the widgets of a phone show more than names while the lock is on. */
+  widgetsPastLock: boolean;
 }
 
 const KEY = "notes.settings";
 /** Where Ollama listens on the computer it runs on. */
 export const LOCAL_URL = "http://localhost:11434/v1";
 const ASSISTANT: AssistantSettings = { service: "off", lumoModel: "lumo-lite", localUrl: LOCAL_URL, localModel: "", rights: { search: false, make: false, change: false }, asks: "changes" };
-const DEFAULTS: Omit<Settings, "language"> = { theme: "system", textWidth: "medium", onlyWithNotes: true, notePreviews: true, kinds: [], noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, lock: false, lockAfter: 5 };
+const DEFAULTS: Omit<Settings, "language"> = { theme: "system", textWidth: "medium", onlyWithNotes: true, notePreviews: true, kinds: [], noteSort: naturalSort("modified"), vaultSort: naturalSort("name"), assistant: ASSISTANT, reminderText: false, toTray: false, lock: false, lockAfter: 5, widgetsPastLock: false };
 
 export const languageCodes = Object.keys(LANGUAGES) as Language[];
 
@@ -112,6 +118,9 @@ export function parseSettings(json: string | null, language: Language): Settings
     noteSort: sortFrom(data.noteSort, NOTE_ORDERS, DEFAULTS.noteSort),
     vaultSort: sortFrom(data.vaultSort, VAULT_ORDERS, DEFAULTS.vaultSort),
     assistant: assistantFrom(data.assistant),
+    reminderText: flag(data.reminderText, DEFAULTS.reminderText),
+    widgetsPastLock: flag(data.widgetsPastLock, DEFAULTS.widgetsPastLock),
+    toTray: flag(data.toTray, DEFAULTS.toTray),
     lock: flag(data.lock, DEFAULTS.lock),
     lockAfter: LOCK_AFTER.find((minutes) => minutes === data.lockAfter) ?? DEFAULTS.lockAfter,
   };

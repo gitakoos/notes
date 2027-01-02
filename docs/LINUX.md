@@ -22,10 +22,11 @@ The file is on the [releases](../../../releases) page. Flatpak gets the GNOME 50
 - **Without a keyring** the app does not start to work: it would have nothing to encrypt with. It says so, leaves the encrypted copy as it is, and tries again when asked. It was tried with GNOME Keyring 46; KWallet offers the same portal.
 - **Clipboard.** A copied hidden value is marked for KDE's clipboard history, which then leaves it out, and is taken off after a minute. The histories of other desktops may keep it.
 - **App lock.** There is no question for the owner that every desktop has, so the app has a password of its own for it.
+- **Reminders** come as notifications of the desktop (through the portal, so the package needs no right for it) while the app runs. One that was due while it was closed comes at the next start.
 - **PDF** is drawn with [pdf.js](https://mozilla.github.io/pdf.js/), as on a phone.
 - Starting the app again brings the open window forward.
 
-Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/session`, the Lumo key, encrypted, in `data/eu.akoos.notes/assistant`, the encrypted log in `data/eu.akoos.notes/log.bin`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
+Everything is in `~/.var/app/eu.akoos.notes`: the encrypted copy in `data/eu.akoos.notes/kept`, the session in `data/eu.akoos.notes/session`, the Lumo key, encrypted, in `data/eu.akoos.notes/assistant`, the encrypted log in `data/eu.akoos.notes/log.bin`, the next reminders, encrypted, in `data/eu.akoos.notes/reminders.bin`, what the password of the lock was made into in `data/eu.akoos.notes/lock.bin`.
 
 ## Build
 
@@ -33,7 +34,7 @@ You need Flatpak, `flatpak-builder` and the Flathub repository. In the folder of
 
 ```sh
 flatpak-builder --user --install-deps-from=flathub --force-clean --repo=../notes-repo ../notes-build flatpak/eu.akoos.notes.yml
-flatpak build-bundle ../notes-repo Notes-0.1.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak build-bundle ../notes-repo Notes-0.2.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
 `flatpak/eu.akoos.notes.yml` gets the source of `pass-cli` by its commit, applies `pass-cli/notes.patch` and builds it with the OpenSSL of the GNOME runtime. Only the x86-64 package has been built and tried.

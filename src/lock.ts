@@ -93,10 +93,16 @@ export const drawn = (): Promise<void> => {
   return Promise.race([seen, new Promise<void>((resolve) => setTimeout(resolve, within))]);
 };
 
-/** Turns the lock on or off. */
+const onLock: (() => void)[] = [];
+
+/** Runs when the lock was turned on or off. */
+export const whenLockChanges = (run: () => void): void => void onLock.push(run);
+
+/** Turns the lock on or off. Either way the widgets get covered by it again. */
 export function setLock(on: boolean): void {
-  changeSettings({ lock: on });
+  changeSettings({ lock: on, widgetsPastLock: false });
   void lockHost.hidePreview(on);
+  for (const run of onLock) run();
 }
 
 /** Signing out takes everything with it, the lock and its password too. */
@@ -115,6 +121,22 @@ export interface Curtain {
 }
 
 let curtain: Curtain | null = null;
+/** Its window is hidden in the tray, which no event of the window tells. */
+let isHidden = false;
+let left = (): void => undefined;
+let back = (): void => undefined;
+
+/** The app goes to the tray, which is leaving it. */
+export function leaveApp(): void {
+  isHidden = true;
+  left();
+}
+
+/** The window is back from there. */
+export function comeBack(): void {
+  isHidden = false;
+  back();
+}
 
 function lockNow(): void {
   if (!settings().lock || store.current.locked || isAsking) return;
@@ -134,14 +156,14 @@ export function watchLock(over: Curtain): void {
   curtain = over;
   /** It was left by the user, not covered by the system's own question. */
   let isAway = false;
-  const left = (): void => {
+  left = (): void => {
     if (!settings().lock || isAsking) return;
     isAway = true;
     over.cover(true);
     if (settings().lockAfter === 0) lockNow();
   };
-  const back = (): void => {
-    if (!isAway) return;
+  back = (): void => {
+    if (!isAway || isHidden) return;
     isAway = false;
     lockIfDue();
     over.cover(false);

@@ -5,6 +5,7 @@ import { canMoveFolder, childFolders } from "../pass/tree";
 import { markOf } from "../pass/waiting";
 import { realId } from "../places";
 import { canShare, canWrite } from "../state";
+import { isPhone } from "../phone";
 import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { ask } from "./dialog";
@@ -95,6 +96,7 @@ export function noteItems(actions: Actions, note: Note, content: VaultContent, m
     ...(isWritable ? [{ label: TEXT.rename, icon: ICONS.rename, run: rename }] : []),
     ...(isWritable && content.folders.length ? [{ label: TEXT.moveTo, icon: ICONS.move, run: () => menu.again(noteChoices(actions, [note.id], content, note.folderId)) }] : []),
     ...(canShare(store.current, note.shareId) ? [{ label: TEXT.share, icon: ICONS.share, run: () => actions.openShare(note.id) }] : []),
+    ...(isPhone && !note.kind && note.itemId ? [{ label: TEXT.toHomeScreen, icon: ICONS.homeScreen, run: () => actions.pinNote(note.id) }] : []),
     ...(note.kind === "wifi" ? [{ label: TEXT.qrCode, icon: ICONS.qrCode, run: () => actions.openWifiCode(note.id) }] : []),
     { label: TEXT.copyText, icon: ICONS.copy, run: () => actions.copy(note.text) },
     ...(note.itemId ? [{ label: TEXT.versions, icon: ICONS.versions, run: () => actions.openVersions(note.id) }] : []),
@@ -117,12 +119,14 @@ export function folderItems(actions: Actions, folder: Folder, content: VaultCont
 /** What can be done with a vault. One Proton refused can be tried again or deleted, which is asked about first: it is nowhere else. */
 export function vaultItems(actions: Actions, vault: Vault, notes: number, menu: ContextMenu, rename: () => void): MenuItem[] {
   const { shareId, name, local, access } = vault;
-  if (access === "view") return [{ label: TEXT.open, icon: ICONS.vaults, run: () => actions.openVault(shareId) }];
+  const pin: MenuItem[] = isPhone && !local ? [{ label: TEXT.toHomeScreen, icon: ICONS.homeScreen, run: () => actions.pinVault(shareId) }] : [];
+  if (access === "view") return [{ label: TEXT.open, icon: ICONS.vaults, run: () => actions.openVault(shareId) }, ...pin];
   const askFirst = (): void => ask({ title: `${TEXT.trash}: ${name}`, text: `${TEXT.deleteLocalAsk} ${notes}`, action: TEXT.trash, isDanger: true, run: async () => actions.dropVault(shareId) });
   const changes: MenuItem[] = [
     { label: TEXT.newNoteHere, icon: ICONS.noteAdd, run: () => actions.newNoteIn(shareId) },
     { label: TEXT.rename, icon: ICONS.rename, run: rename },
     { label: TEXT.vaultLook, icon: ICONS.look, run: () => openVaultLook(menu, actions, vault) },
+    ...pin,
   ];
   if (local !== "failed") return changes;
   return [{ label: TEXT.retry, icon: ICONS.refresh, run: () => actions.retryPlace(shareId) }, ...changes, { label: TEXT.deleteLocal, icon: ICONS.trash, run: askFirst, divider: true }];

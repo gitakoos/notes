@@ -1758,12 +1758,45 @@ textarea.note-title {
   cursor: pointer;
 }
 
-.md-link:hover:where(:not(.is-phone *)) {
+:is(.md-web, .md-link):hover:where(:not(.is-phone *)) {
+  border-radius: var(--radius-mark);
+  background: var(--line-soft);
+}
+
+.md-web .md-link:hover:where(:not(.is-phone *)) {
+  background: none;
+}
+
+.md-link:hover:where(:not(.is-phone *)),
+.md-web:hover:where(:not(.is-phone *)) .md-link {
   text-decoration-color: currentcolor;
+}
+
+[contenteditable="true"] .md-link {
+  cursor: text;
 }
 
 .md-link.is-missing,
 .md-lost {
+  color: var(--fg-mute);
+}
+
+.md-reminder {
+  --icon: 1em;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-mark);
+  background: var(--hover);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* (in the line as a letter, so that it makes no line higher) */
+.md-reminder > .icon {
+  margin-right: var(--space-1);
+  vertical-align: -0.125em;
+}
+
+.md-reminder.is-over {
   color: var(--fg-mute);
 }
 
@@ -2518,6 +2551,23 @@ textarea.field-input {
 .format-bar {
   display: flex;
   align-items: center;
+}
+
+.remind-menu {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.remind-menu > .field-input {
+  width: 100%;
+}
+
+.remind-rows > .hint {
+  padding: var(--space-2) var(--space-3);
+}
+
+.remind-offer {
+  min-width: 0;
 }
 
 .format-bar .fmt-mark {
@@ -4412,6 +4462,10 @@ textarea.field-input {
 .welcome-words .hint {
   padding: 0;
   text-wrap: balance;
+}
+
+.welcome-words > .hint + .password-line {
+  margin-top: var(--space-3);
 }
 
 .welcome-words .pill {

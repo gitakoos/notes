@@ -1,8 +1,11 @@
 import { RangeSet, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { formatLongMoment, formatMoment } from "../format";
+import { ICONS } from "../icons";
 import { parseLines, parseMarks, type Cell, type Line, type Mark } from "../pass/markdown";
+import { fromClockTime } from "../pass/reminders";
 import { TEXT } from "../text";
-import { el } from "./dom";
+import { el, icon } from "./dom";
 import { drawAgain, isDrawAgain, textWorld, type Picture, type TextWorld } from "./text-world";
 
 class ListSign extends WidgetType {
@@ -83,6 +86,36 @@ class PictureBox extends WidgetType {
   }
 }
 
+/** A reminder, with its time as people write it. */
+class ReminderChip extends WidgetType {
+  private readonly isOver: boolean;
+
+  constructor(
+    private readonly at: string,
+    isDone: boolean,
+  ) {
+    super();
+    this.isOver = isDone || fromClockTime(at) <= new Date();
+  }
+
+  override eq(other: ReminderChip): boolean {
+    return other.at === this.at && other.isOver === this.isOver;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const date = fromClockTime(this.at);
+    const chip = el("span", `md-reminder${this.isOver ? " is-over" : ""}`, [icon(ICONS.bell), formatMoment(date.toISOString())]);
+    chip.title = formatLongMoment(date);
+    chip.addEventListener("mousedown", (event) => event.preventDefault());
+    chip.addEventListener("click", () => view.state.facet(textWorld)?.openReminder(view, view.posAtDOM(chip), this.at, chip));
+    return chip;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
 /** A cell with nothing in it, not even a space. */
 class EmptyCell extends WidgetType {
   constructor(private readonly width: string) {
@@ -105,11 +138,14 @@ const dim = Decoration.mark({ class: "md-sign" });
 
 /** How a mark looks. What a click on a link goes to stands in the page, so the click finds it. */
 function lookOf({ kind, target }: Mark, world: TextWorld | null): { class: string; attributes?: Record<string, string> } {
-  if (kind === "web") return { class: "md-link", attributes: { "data-address": target!, title: target! } };
+  if (kind === "web") return { class: "md-link" };
   if (kind === "image") return { class: `md-link${world && !world.hasFile(target!) ? " is-missing" : ""}`, attributes: { "data-file": target! } };
   if (kind === "link") return { class: `md-link${world && !world.hasNote(target!) ? " is-missing" : ""}`, attributes: { "data-note": target! } };
   return { class: `md-${kind}` };
 }
+
+/** A link to a web page as a whole, with its address where that shows. */
+const wholeLink = (address: string): Decoration => Decoration.mark({ class: "md-web", attributes: { "data-address": address, title: address } });
 
 /** Follows the link that was clicked: while the note is written only with Ctrl. */
 function follow(event: MouseEvent, view: EditorView): boolean {
@@ -119,18 +155,24 @@ function follow(event: MouseEvent, view: EditorView): boolean {
   const { note, file, address } = link.dataset;
   if (note) world.openNote(note);
   else if (file) world.openFile(file);
-  else if (address) world.copyAddress(address);
+  else if (address) world.openAddress(address);
   return true;
 }
 
 /**
  * Shows the text formatted while it stays plain text: the signs of a mark are only visible where the cursor is in it,
- * so the rest of the note never changes its look when typing starts.
+ * so the rest of the note never changes its look when typing starts. A web link, whose address is long, shows whole as
+ * long as the note is written, so that nothing moves when it is clicked.
  */
 class LiveText {
   decorations: DecorationSet = RangeSet.empty;
+  /** The reminders: the cursor goes over one as over a letter. */
+  chips: DecorationSet = RangeSet.empty;
   private lines: Line[];
+  private isWriting = false;
   private pressed = false;
+  /** Where the signs show. It stays while something is being selected, so the text does not move under the pointer; -1 is nowhere. */
+  private cursor = -1;
 
   constructor(view: EditorView) {
     this.lines = parseLines(view.state.doc.toString());
@@ -138,7 +180,10 @@ class LiveText {
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged) this.lines = parseLines(update.state.doc.toString());
+    if (update.docChanged) {
+      this.lines = parseLines(update.state.doc.toString());
+      this.cursor = -1;
+    }
     const asked = update.transactions.some((transaction) => transaction.reconfigured || transaction.effects.some((effect) => isDrawAgain(effect)));
     if (update.docChanged || update.viewportChanged || update.selectionSet || update.focusChanged || asked) this.draw(update.view);
   }
@@ -155,16 +200,19 @@ class LiveText {
 
   private draw(view: EditorView): void {
     const { main } = view.state.selection;
-    const cursor = view.state.facet(EditorView.editable) && view.hasFocus && main.empty && !this.pressed ? main.head : -1;
+    if (!view.state.facet(EditorView.editable) || !view.hasFocus) this.cursor = -1;
+    else if (main.empty && !this.pressed) this.cursor = main.head;
+    this.isWriting = view.state.facet(EditorView.editable);
     const src = view.state.doc.toString();
     const world = view.state.facet(textWorld);
     const out: Range<Decoration>[] = [];
     for (const { from, to } of view.visibleRanges) {
       const first = view.state.doc.lineAt(from).number - 1;
       const last = view.state.doc.lineAt(to).number - 1;
-      for (let index = first; index <= last; index++) this.drawLine(src, index, cursor, world, out);
+      for (let index = first; index <= last; index++) this.drawLine(src, index, this.cursor, world, out);
     }
     this.decorations = Decoration.set(out.filter(({ from, to, value }) => from < to || value.spec.widget || value.spec.isLine), true);
+    this.chips = Decoration.set(out.filter(({ value }) => value.spec.widget instanceof ReminderChip), true);
   }
 
   private drawLine(src: string, index: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
@@ -208,12 +256,17 @@ class LiveText {
       const sign = line.kind === "bullet" ? "•" : src.slice(line.from, line.contentFrom).trim();
       out.push((showSign ? dim : Decoration.replace({ widget: new ListSign(sign) })).range(line.from, line.contentFrom));
     }
-    this.drawMarks(src, line.contentFrom, line.to, cursor, world, out);
+    this.drawMarks(src, line.contentFrom, line.to, cursor, world, out, line.isDone);
   }
 
-  private drawMarks(src: string, from: number, to: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
+  private drawMarks(src: string, from: number, to: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[], isDone = false): void {
     for (const mark of parseMarks(src, from, to)) {
-      const isWritten = cursor >= mark.from && cursor <= mark.to;
+      if (mark.kind === "reminder") {
+        out.push(Decoration.replace({ widget: new ReminderChip(mark.target!, isDone) }).range(mark.from, mark.to));
+        continue;
+      }
+      const isWeb = mark.kind === "web";
+      const isWritten = (isWeb && this.isWriting) || (cursor >= mark.from && cursor <= mark.to);
       const picture = mark.kind === "image" ? (world?.picture(mark.target!) ?? null) : null;
       if (picture) {
         const width = /\|(\d{1,4})(?:x\d+)?\]\]$/.exec(src.slice(mark.from, mark.to))?.[1];
@@ -222,7 +275,9 @@ class LiveText {
         continue;
       }
       const signs = isWritten ? dim : hide;
-      out.push(signs.range(mark.from, mark.innerFrom), Decoration.mark(lookOf(mark, world)).range(mark.innerFrom, mark.innerTo), signs.range(mark.innerTo, mark.to));
+      if (isWeb) out.push(wholeLink(mark.target!).range(mark.from, mark.to));
+      out.push(Decoration.mark(lookOf(mark, world)).range(mark.innerFrom, mark.innerTo));
+      for (const [start, end] of [[mark.from, mark.innerFrom], [mark.innerTo, mark.to]] as const) if (start < end) out.push(signs.range(start, end));
     }
   }
 
@@ -273,7 +328,8 @@ export const liveText = ViewPlugin.fromClass(LiveText, {
     },
     click: follow,
   },
-  provide: (plugin) =>
+  provide: (plugin) => [
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.chips ?? RangeSet.empty),
     ViewPlugin.define((view) => {
       const release = (): void => view.plugin(plugin)?.release(view);
       window.addEventListener("pointerup", release);
@@ -285,4 +341,5 @@ export const liveText = ViewPlugin.fromClass(LiveText, {
         },
       };
     }),
+  ],
 });

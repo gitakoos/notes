@@ -2,6 +2,9 @@
  * The icons a vault can have in Proton Pass, in the order of their numbers there (from 1). They are Proton's own, from
  * https://github.com/ProtonMail/WebClients (packages/icons, commit 321ec530), GPL-3.0, Copyright (c) Proton AG.
  */
+import type { Vault } from "../pass/model";
+import type { VaultShape } from "../pass/widget";
+
 const SHAPES: readonly string[] = [
   // home
   '<path d="M8.341 0.134C8.149 -0.045 7.851 -0.045 7.659 0.134L0.159 7.134C-0.043 7.323 -0.054 7.639 0.134 7.841C0.323 8.043 0.639 8.054 0.841 7.866L8 1.184L15.159 7.866C15.361 8.054 15.677 8.043 15.866 7.841C16.054 7.639 16.043 7.323 15.841 7.134L8.341 0.134Z"/><path d="M3 8.5C3 8.224 2.776 8 2.5 8C2.224 8 2 8.224 2 8.5V15.5C2 15.776 2.224 16 2.5 16H6.5C6.776 16 7 15.776 7 15.5V12H9V15.5C9 15.776 9.224 16 9.5 16H13.5C13.776 16 14 15.776 14 15.5V8.5C14 8.224 13.776 8 13.5 8C13.224 8 13 8.224 13 8.5V15H10V11.5C10 11.224 9.776 11 9.5 11H6.5C6.224 11 6 11.224 6 11.5V15H3V8.5Z"/>',
@@ -69,3 +72,9 @@ export const VAULT_ICONS = SHAPES.length;
 
 /** The icon with this number, drawn in the colour of its place. */
 export const vaultIcon = (number: number): string => `<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">${SHAPES[number - 1] ?? ""}</svg>`;
+
+/** The icon of a vault for a widget, which the phone draws by itself; without one its first letter. */
+export const vaultShape = ({ name, icon, color }: Pick<Vault, "name" | "icon" | "color">): VaultShape => {
+  const paths = [...(SHAPES[(icon ?? 0) - 1] ?? "").matchAll(/ d="([^"]+)"/g)].map(([, d]) => d!);
+  return { paths, letter: paths.length ? "" : ([...name.trim()][0]?.toLocaleUpperCase() ?? ""), color: color ?? 0 };
+};

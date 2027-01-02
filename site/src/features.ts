@@ -27,7 +27,7 @@ const pair = (onPhone: string, onDesktop: string, alt: string): Picture[] => [ph
 
 /** From the sign-in to the second device. */
 export const way: string[] = [
-  "Sign in with your Proton account in the browser. Notes never sees your password.",
+  "Sign in with your Proton account in the browser. Notes never sees your Proton password.",
   "Pick a vault. Notes shows the notes in it, not your logins or cards.",
   "Write. Every change is encrypted and saved on your device immediately.",
   "Changes sync to Proton 30 seconds after you stop typing, or when you leave the note or close the app.",
@@ -42,7 +42,8 @@ export const groups: Group[] = [
     pictures: pair("writing", "writing", "A formatted note"),
     features: [
       both("Formatting", "Headings, bold, italic, underline, strikethrough, lists, quotes, code and highlighting"),
-      both("Quick menu", "Type / to add a heading, list, table, date, field or file"),
+      both("Formatting bar", "Above selected text on desktop, and above the keyboard on Android"),
+      both("Quick menu", "Type / to add a heading, list, table, date, reminder, field or file"),
       both("Checklists", "Tick items off without switching to edit mode"),
       both("Tables", "Add and delete rows and columns from the menu. On desktop, Tab and Enter move between cells"),
       both("Images", "Paste an image or show an attached one in the text"),
@@ -61,6 +62,7 @@ export const groups: Group[] = [
     pictures: pair("graph", "graph", "The graph of a vault"),
     features: [
       both("Note links", "Type @ or [[ and pick a note. Links to missing notes create them when opened"),
+      both("Web links", "Type or paste an address, or paste it over selected text. Links open in your browser"),
       both("Backlinks", "Every note lists the notes that link to it"),
       both("Automatic updates", "Links stay correct when you rename or move a note or folder"),
       both("Graph", "All notes in a vault and the links between them"),
@@ -78,9 +80,10 @@ export const groups: Group[] = [
       both("Folders", "Create, rename and move folders and subfolders, or delete empty ones, from the menu of a folder"),
       desktop("Drag and drop", "Drag notes and folders into another folder"),
       both("Multi-select", "Move or delete several notes at once"),
-      desktop("Home page", "Up to eight recent notes and all vaults"),
+      both("Home page", "Your recent notes and all vaults"),
       both("Previews", "The list shows how each note starts. You can turn this off in the settings"),
       both("Sorting", "By last change, creation date or title"),
+      android("Date groups", "Notes grouped by today, yesterday, last 7 days, last 30 days and month"),
       both("Trash", "Deleted notes go to the trash in Proton Pass and can be restored there"),
     ],
   },
@@ -110,7 +113,7 @@ export const groups: Group[] = [
       both("Wi-Fi QR code", "Show a saved network as a QR code and join it with a phone camera"),
       both("Attachments", "Add several files at once, up to 100 MB each. Requires a paid Proton plan"),
       both("File preview", "Images, PDF, text, audio and video open in the app. An encrypted copy makes them open faster next time"),
-      both("Other files", "Open a file from your device without uploading it"),
+      both("Other files", "Open a file from your device without uploading it. On Android, also from another app with Open with"),
     ],
   },
   {
@@ -140,6 +143,22 @@ export const groups: Group[] = [
     ],
   },
   {
+    id: "widgets",
+    title: "Reminders and widgets",
+    lead: "Get a notification at a set time, and keep notes on your home screen.",
+    pictures: [{ name: "widget", width: 720, height: 1153, alt: "Widgets with a note, the search and a vault on an Android home screen" }],
+    features: [
+      both("Reminders", "Type /reminder and a time such as \"tomorrow 9\", or select a date in the text. On Linux, Notes has to be running"),
+      both("Reminder notifications", "Open the note or remind you again in 10 minutes. They show only the time. You can allow the text in the settings, but not with app lock on"),
+      android("Note widget", "A note on your home screen. Tick its to-dos without opening the app"),
+      android("Vault widget", "The latest notes of a vault, and a button for a new one"),
+      android("Search widget", "Search and daily note. Each widget can use its own vault and folder"),
+      android("Widgets with app lock", "Note and vault widgets only show names while app lock is on, unless you allow more"),
+      android("Saving notification", "Shows when changes are still being saved after you leave the app"),
+      desktop("System tray", "On Windows, the close button can keep Notes beside the clock, where it finishes saving and then sleeps"),
+    ],
+  },
+  {
     id: "import",
     title: "Import and export",
     lead: "Import an Obsidian vault or any folder of Markdown files, and export back to Markdown. Import is in beta.",
@@ -157,19 +176,6 @@ export const groups: Group[] = [
       desktop("Long notes", "Notes over 25,000 characters can be split at their headings, into as few notes as possible or one per heading"),
       desktop("Obsidian features", "Plugins, canvas and embedded notes are not supported. Properties are kept as a code block"),
       desktop("Export", "Saves a vault as Markdown files with folders, images and attachments. Hidden fields and TOTP keys are not exported"),
-    ],
-  },
-  {
-    id: "android",
-    title: "Android app",
-    lead: "For Android 8 and newer.",
-    pictures: [phone("vaults", "The home page"), { name: "widget", width: 1080, height: 500, alt: "The widget on the home screen" }],
-    features: [
-      android("Home page", "Your four most recent notes and all vaults"),
-      android("Widget", "Search and daily note on your home screen. Each widget can use its own vault and folder"),
-      android("Formatting bar", "Undo and formatting above the keyboard"),
-      android("Date groups", "Notes grouped by today, yesterday, last 7 days, last 30 days and month"),
-      android("Open with", "Open PDFs, images, text, audio and video from other apps in Notes"),
     ],
   },
   {

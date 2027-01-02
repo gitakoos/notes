@@ -1,5 +1,6 @@
 package eu.akoos.notes
 
+import android.app.AlertDialog
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -33,7 +34,16 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     webView.settings.setSupportZoom(false)
     page = webView
+    if (isTooOld(webView)) tellTooOld()
   }
+
+  private fun tellTooOld() {
+    val told = AlertDialog.Builder(this).setMessage(R.string.old_webview).setPositiveButton(android.R.string.ok, null).show()
+    // (the colour of the theme for it is the one of the window)
+    told.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(getColor(R.color.widget_ink))
+  }
+
+  private fun isTooOld(webView: WebView) = Regex("Chrome/(\\d+)").find(webView.settings.userAgentString)?.let { it.groupValues[1].toInt() < OLDEST_CHROME } == true
 
   override fun onPause() {
     if (!isAskingOwner) hidePage()
@@ -101,6 +111,8 @@ class MainActivity : TauriActivity() {
   }
 
   private companion object {
+    /** The page needs what Chrome knows since this version; an older one leaves it empty. */
+    const val OLDEST_CHROME = 111
     const val HIDDEN_MS = 3_000L
     const val FRESH_FRAMES = 4
     const val SEEN_THROUGH = 0.004f

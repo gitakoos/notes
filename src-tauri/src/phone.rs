@@ -44,6 +44,7 @@ pub struct Errand {
     widget: i32,
     share_id: Option<String>,
     folder_id: Option<String>,
+    note_id: Option<String>,
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -70,6 +71,13 @@ fn remembered<T: DeserializeOwned>(cell: &'static OnceLock<T>, command: &str) ->
     }
     let fresh = ask(command, ())?;
     Ok(cell.get_or_init(|| fresh))
+}
+
+/// Takes the places and the keys from a widget, which works without the window. What is known already stays.
+pub fn know(asked: &str) -> Result<(), String> {
+    let _ = PLACES.set(serde_json::from_str(asked).map_err(|e| e.to_string())?);
+    let _ = KEYS.set(serde_json::from_str(asked).map_err(|e| e.to_string())?);
+    Ok(())
 }
 
 pub fn places() -> Result<&'static Places, String> {
@@ -118,8 +126,8 @@ pub fn share_text(text: &str) -> Result<(), String> {
 }
 
 /// Keeps the app and its network awake in the background while something is being saved.
-pub fn stay_awake(is_saving: bool) -> Result<(), String> {
-    ask("stayAwake", json!({ "isSaving": is_saving }))
+pub fn stay_awake(is_saving: bool, is_saved: Option<bool>) -> Result<(), String> {
+    ask("stayAwake", json!({ "isSaving": is_saving, "isSaved": is_saved }))
 }
 
 pub fn sign_in_over() -> Result<(), String> {
@@ -146,9 +154,39 @@ pub fn set_widget_place(widget: i32, share_id: &str, folder_id: Option<&str>, na
     ask("setWidgetPlace", json!({ "widget": widget, "shareId": share_id, "folderId": folder_id, "name": name }))
 }
 
-/// Deletes the places of the widgets and the copies of picked files.
+/// The widgets with something of the notes, and the ticks made on them, as JSON for the page.
+pub fn content_widgets() -> Result<Option<serde_json::Value>, String> {
+    ask_value("contentWidgets", ())
+}
+
+/// What widgets show from now on, sealed on the phone.
+pub fn show_widgets(views: &str, seen: i32) -> Result<(), String> {
+    ask("showWidgets", json!({ "views": views, "seen": seen }))
+}
+
+/// Asks the launcher for a new widget; false when it cannot do that.
+pub fn pin_widget(view: &str) -> Result<bool, String> {
+    Ok(ask_value("pinWidget", json!({ "view": view }))?.unwrap_or(false))
+}
+
+/// Deletes the widgets' places and contents, and the copies of picked files.
 pub fn forget_kept() -> Result<(), String> {
     ask("forgetKept", ())
+}
+
+/// Android keeps these reminders, sealed, and shows a notification for each, also when the app is closed.
+pub fn set_reminders(reminders: &[crate::reminders::Reminder], labels: &crate::reminders::Labels) -> Result<(), String> {
+    ask("setReminders", json!({ "reminders": serde_json::to_string(reminders).map_err(|e| e.to_string())?, "soon": labels.soon() }))
+}
+
+/// Whether the app may show notifications; asks the user when Android wants that.
+pub fn may_notify() -> Result<bool, String> {
+    Ok(ask_value("mayNotify", ())?.unwrap_or(false))
+}
+
+/// The note of a notification that was tapped, if there is one that was not taken yet.
+pub fn take_reminder() -> Result<Option<String>, String> {
+    ask_value("takeReminder", ())
 }
 
 pub fn show_keyboard() -> Result<(), String> {

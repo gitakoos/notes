@@ -32,6 +32,11 @@ export class SaveQueue {
     this.waiting.set(id, setTimeout(() => void this.flush(id), time));
   }
 
+  /** Whether a save of the note is on its way or comes later. */
+  isBusy(id: string): boolean {
+    return this.waiting.has(id) || this.running.has(id);
+  }
+
   /** Saves the note now if it waits, and resolves when nothing of it is on its way. */
   flush(id: string): Promise<void> {
     if (!this.waiting.has(id)) return this.running.get(id) ?? Promise.resolve();

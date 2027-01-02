@@ -3,7 +3,7 @@ import type { Model } from "../assistant/answer";
 import { findParts, flowing, type Licences, type Part } from "../licences";
 import { assistantError, hasKey, isKeyTaken, listModels, setKey } from "../assistant/ask";
 import { ICONS } from "../icons";
-import { isPhone } from "../phone";
+import { IS_WINDOWS, isPhone } from "../phone";
 import { applyLook, changeAssistant, changeSettings, languageCodes, LANGUAGES, LOCAL_URL, settings, type Service, type Theme } from "../settings";
 import type { ItemKind } from "../pass/model";
 import { showKinds } from "../reading";
@@ -14,6 +14,7 @@ import { aboutRows, accessRows } from "./about-page";
 import type { Actions } from "./actions";
 import { button, el, icon, iconButton, takeWordsAsTyped } from "./dom";
 import { rightsRows } from "./ask-rights";
+import { tellReminders } from "../reminders";
 import { lockSettings } from "./lock-settings";
 import { logRows } from "./log-page";
 import { play } from "./motion";
@@ -37,6 +38,22 @@ function itemSettings(): HTMLElement {
   };
   return group(TEXT.otherItems, [row("custom", TEXT.customItems, TEXT.customItemsHint), row("ssh-key", TEXT.sshKeys), row("wifi", TEXT.wifiNetworks), el("p", "hint", [TEXT.otherItemsHint])]);
 }
+
+const traySettings = (): HTMLElement =>
+  group(null, [
+    choiceRow(TEXT.toTray, [["off", TEXT.off], ["on", TEXT.on]], settings().toTray ? "on" : "off", (value) => changeSettings({ toTray: value === "on" })),
+    el("p", "hint", [TEXT.toTrayHint]),
+  ]);
+
+/** Whether a notification says what it is about. */
+const reminderSettings = (): HTMLElement =>
+  group(TEXT.reminders, [
+    choiceRow(TEXT.reminderText, [["off", TEXT.off], ["on", TEXT.on]], settings().reminderText ? "on" : "off", (value) => {
+      changeSettings({ reminderText: value === "on" });
+      void tellReminders();
+    }),
+    el("p", "hint", [[TEXT.reminderTextHint, IS_WINDOWS && TEXT.reminderTextWindows].filter(Boolean).join(" ")]),
+  ]);
 
 /** Who the assistant is: nobody, Lumo with a key, or a model of the user's own. */
 function assistantSettings(menu: ContextMenu, openRights: () => void): HTMLElement {
@@ -279,7 +296,9 @@ export class SettingsPage {
         choiceRow(TEXT.previews, [["off", TEXT.off], ["on", TEXT.on]], notePreviews ? "on" : "off", (value) => changeSettings({ notePreviews: value === "on" })),
       ]),
       itemSettings(),
+      reminderSettings(),
       group(null, [assistantSettings(this.menu, () => this.enter(TEXT.assistantRights, rightsRows()))]),
+      ...(IS_WINDOWS ? [traySettings()] : []),
       lockSettings(this.menu),
       group(TEXT.account, [
         wayRow(TEXT.sync, "", () => this.enter(TEXT.sync, this.syncRows())),

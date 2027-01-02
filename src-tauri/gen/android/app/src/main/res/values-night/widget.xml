@@ -1,7 +1,21 @@
 <resources>
     <color name="widget_back">#171717</color>
     <color name="widget_part">#2A2A2A</color>
+    <color name="widget_page">#171717</color>
+    <color name="widget_row">#242424</color>
     <color name="widget_press">#1AFFFFFF</color>
     <color name="widget_ink">#D6D6D6</color>
     <color name="widget_ink_dim">#A6A6A6</color>
+    <array name="widget_vault_colors">
+        <item>#A779FF</item>
+        <item>#F29292</item>
+        <item>#F7D775</item>
+        <item>#91C799</item>
+        <item>#92B3F2</item>
+        <item>#EB8DD6</item>
+        <item>#CD5A6F</item>
+        <item>#E4A367</item>
+        <item>#E6E6E6</item>
+        <item>#9EE2E6</item>
+    </array>
 </resources>

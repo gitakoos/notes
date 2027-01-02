@@ -28,15 +28,24 @@ const TYPING_MS = 80;
 /** Where the search looks: everywhere, only in titles, only in texts, or in the open note. */
 export type Scope = "all" | "title" | "text" | "note";
 
+/** In place of opening what is found, one note is picked. */
+export interface Pick {
+  question: string;
+  run(note: Note): void;
+}
+
 /** The search over the window: without a word the last notes, the new notes and the vaults, with one what has it, the titles first. On a phone it is a page with one plain list. */
-export function openPalette(state: AppState, actions: Actions, menu: ContextMenu, firstScope: Scope, reveal: (range: Range) => void): void {
+export function openPalette(state: AppState, actions: Actions, menu: ContextMenu, firstScope: Scope, reveal: (range: Range) => void, pick?: Pick): void {
+  const openFound = (note: Note): void => (pick ? pick.run(note) : actions.openNote(note.id));
   const open = isPhone ? undefined : openNote(state);
   const scopes: { scope: Scope; label: string; ask: string }[] = [
-    { scope: "all", label: TEXT.scopeAll, ask: TEXT.searchAll },
+    { scope: "all", label: TEXT.scopeAll, ask: pick?.question ?? TEXT.searchAll },
     { scope: "title", label: TEXT.scopeTitle, ask: TEXT.searchTitles },
     { scope: "text", label: TEXT.scopeText, ask: TEXT.searchTexts },
     ...(open ? [{ scope: "note" as const, label: TEXT.scopeNote, ask: TEXT.searchNote }] : []),
   ];
+  // (a widget shows notes Proton has, and nothing of the other kinds)
+  const isOffered = (note: Note): boolean => !pick || (!note.kind && note.itemId !== null);
   let scope = firstScope;
   let current = 0;
   /** How many rows each group shows. */
@@ -64,7 +73,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
 
   const noteRow = (note: Note): HTMLElement => {
     const title = note.title || TEXT.untitled;
-    const open = run(() => actions.openNote(note.id));
+    const open = run(() => openFound(note));
     if (!isPhone) return row(icon(noteIcon(note)), title, placeOf(state, note), open);
     const b = row(icon(noteIcon(note)), el("span", "choice-two", [el("span", "choice-name", [title]), el("span", "choice-text", [placeOf(state, note)])]), "", open);
     b.classList.add("is-tall");
@@ -78,7 +87,8 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
       name,
       isPhone ? "" : placeOf(state, note),
       run(() => {
-        actions.openNote(note.id);
+        openFound(note);
+        if (pick) return;
         const range = snippet && findRanges(wholeText(note), snippet.hit)[0];
         if (range) reveal(range);
       }),
@@ -103,7 +113,7 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
 
   const start = (): HTMLElement[] => {
     if (scope === "note") return [];
-    if (isPhone) return lastNotes(state, LAST_NOTES).map(noteRow);
+    if (isPhone) return lastNotes(state, pick ? STEP : LAST_NOTES).filter(isOffered).map(noteRow);
     const recent = state.recent.map((id) => findNote(state, id)).filter((note) => note !== undefined);
     const write = isRead(state) ? [row(icon(ICONS.noteAdd), TEXT.newNote, el("kbd", "", ["Ctrl+N"]), run(() => actions.newNote())), row(icon(ICONS.today), TEXT.dailyNote, el("kbd", "", ["Ctrl+D"]), run(() => actions.dailyNote()))] : [];
     return [
@@ -115,12 +125,12 @@ export function openPalette(state: AppState, actions: Actions, menu: ContextMenu
   };
   const found = (query: string): HTMLElement[] => {
     if (scope === "note" && open) return findInNote(wholeText(open), query, MAX_HITS).map(({ from, to, snippet }) => row(null, shown(snippet), "", run(() => reveal({ from, to }))));
-    const notes = allNotes(state).sort((a, b) => Number(b.shareId === state.vaultId) - Number(a.shareId === state.vaultId));
+    const notes = allNotes(state).filter(isOffered).sort((a, b) => Number(b.shareId === state.vaultId) - Number(a.shareId === state.vaultId));
     if (scope === "text") return group(TEXT.inText, findInTexts(notes, query), textRow);
     const { inTitle, inText } = findNotes(notes, query);
     const titles = group(TEXT.inTitle, inTitle, noteRow);
     if (scope === "title") return titles;
-    const vaults = group(TEXT.vaults, findVaults(state.vaults, query), vaultRow, MAX_VAULTS);
+    const vaults = pick ? [] : group(TEXT.vaults, findVaults(state.vaults, query), vaultRow, MAX_VAULTS);
     return [...(isPhone ? [vaults, titles] : [titles, vaults]).flat(), ...group(TEXT.inText, inText, textRow)];
   };
 

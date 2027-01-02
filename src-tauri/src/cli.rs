@@ -5,9 +5,8 @@ use serde_json::{Value, json};
 use std::io::{Read, Write};
 #[cfg(not(target_os = "android"))]
 use std::path::PathBuf;
-use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-#[cfg(target_os = "android")]
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -297,15 +296,33 @@ fn read_bytes(mut out: impl Read) -> Vec<u8> {
     bytes
 }
 
+/// Reads an item and sends what `change` makes of it, with no other call of the app between the two. Without a change only the first runs.
+#[cfg(target_os = "android")]
+pub fn read_and_change(view: Vec<String>, limit: Duration, change: impl FnOnce(CliResult) -> Result<Option<(Vec<String>, String)>, String>) -> Result<Option<CliResult>, String> {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let told = |args: Vec<String>, feed: Option<Feed>| {
+        let started = Instant::now();
+        let result = talk_in_turn(&args, feed, read_bytes, limit).map(|end| end.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()));
+        crate::log::called(&args, started, &result);
+        result
+    };
+    let Some((args, words)) = change(told(view, None)?)? else { return Ok(None) };
+    told(args, Some(Box::new(move |pipe| pipe.write_all(words.as_bytes()).map_err(|e| e.to_string())))).map(Some)
+}
+
 fn run_quietly(args: &[String], stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
     let feed = stdin.map(|text| -> Feed { Box::new(move |pipe| pipe.write_all(text.as_bytes()).map_err(|e| e.to_string())) });
     Ok(talk(args, feed, read_bytes, limit)?.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 fn talk<T: Send + 'static>(args: &[String], feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
-    let _call = Call::start()?;
     #[cfg(target_os = "android")]
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    talk_in_turn(args, feed, take, limit)
+}
+
+fn talk_in_turn<T: Send + 'static>(args: &[String], feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
+    let _call = Call::start()?;
     let mut command = program()?;
     command.args(args);
     converse(command, feed, take, limit)
@@ -347,7 +364,33 @@ fn sign_in_page(line: &str) -> Option<&str> {
     line.split_whitespace().find(|word| word.starts_with("https://account.proton.me/"))
 }
 
-/// Ends the sign-in that is waiting for the browser.
+/// The line with which the CLI asks for the extra password of Proton Pass, each time anew after a wrong one.
+const EXTRA_PASSWORD_WANTED: &str = "Extra password needed";
+const MAX_PASSWORD_BYTES: usize = 10_000;
+
+/// Where the sign-in that waits for the extra password takes it.
+static EXTRA_PASSWORD: Mutex<Option<ChildStdin>> = Mutex::new(None);
+
+fn put_extra_password(pipe: Option<ChildStdin>) {
+    *EXTRA_PASSWORD.lock().unwrap_or_else(PoisonError::into_inner) = pipe;
+}
+
+fn password_line(password: &str) -> Result<String, String> {
+    if password.is_empty() || password.len() > MAX_PASSWORD_BYTES || password.contains(['\r', '\n']) {
+        return Err("invalid password".into());
+    }
+    Ok(format!("{password}\n"))
+}
+
+/// Gives the extra password to the sign-in that asked for it, through its standard input. It is kept and logged nowhere.
+pub fn give_extra_password(password: &str) -> Result<(), String> {
+    let line = password_line(password)?;
+    let mut pipe = EXTRA_PASSWORD.lock().unwrap_or_else(PoisonError::into_inner);
+    let pipe = pipe.as_mut().ok_or("the sign-in stopped")?;
+    pipe.write_all(line.as_bytes()).and_then(|()| pipe.flush()).map_err(|_| "the sign-in stopped".into())
+}
+
+/// Ends the sign-in that is waiting for the browser or for the extra password.
 pub fn give_up_sign_in() {
     SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
 }
@@ -376,21 +419,33 @@ fn signed_in(child: &mut Child, limit: Duration) -> Result<bool, String> {
     }
 }
 
-/// The web sign-in: the CLI only prints the address of the page, which is opened for it here, and waits.
-pub fn sign_in(limit: Duration) -> Result<bool, String> {
-    use std::io::{BufRead, BufReader};
+/// The web sign-in: the CLI only prints the address of the page, which is opened for it here, and waits. `on_extra_password` is called when it asks for the extra password.
+pub fn sign_in(limit: Duration, on_extra_password: impl Fn() + Send + 'static) -> Result<bool, String> {
     SIGN_IN_GIVEN_UP.store(false, Ordering::Relaxed);
     let Some(_turn) = SignIn::start()? else {
         return Ok(false);
     };
     let mut command = program()?;
-    command.arg("login").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.arg("login");
+    let result = sign_in_with(command, limit, on_extra_password);
+    #[cfg(target_os = "android")]
+    crate::phone::sign_in_over()?;
+    result
+}
+
+fn sign_in_with(mut command: Command, limit: Duration, on_extra_password: impl Fn() + Send + 'static) -> Result<bool, String> {
+    use std::io::{BufRead, BufReader};
+    command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     quiet(&mut command);
     let mut child = command.spawn().map_err(|e| format!("pass-cli did not start: {e}"))?;
+    put_extra_password(child.stdin.take());
     let lines = BufReader::new(child.stdout.take().ok_or("no output")?).lines();
     let reader = thread::spawn(move || {
         let mut opened = Ok(());
         for line in lines.map_while(Result::ok) {
+            if line == EXTRA_PASSWORD_WANTED {
+                on_extra_password();
+            }
             if let Some(page) = sign_in_page(&line) {
                 opened = open_sign_in(page);
                 if opened.is_err() {
@@ -401,10 +456,8 @@ pub fn sign_in(limit: Duration) -> Result<bool, String> {
         opened
     });
     let result = signed_in(&mut child, limit);
-    let opened = reader.join().map_err(|_| "the sign-in stopped");
-    #[cfg(target_os = "android")]
-    crate::phone::sign_in_over()?;
-    opened??;
+    put_extra_password(None);
+    reader.join().map_err(|_| "the sign-in stopped")??;
     result
 }
 
@@ -862,8 +915,12 @@ mod tests {
         assert!(!end.ok && started.elapsed() < Duration::from_secs(4));
     }
 
+    /// The tests that touch the state of the one sign-in take turns.
+    static ONE_SIGN_IN: Mutex<()> = Mutex::new(());
+
     #[test]
     fn no_call_runs_during_a_sign_in_and_a_sign_in_waits_for_the_calls() {
+        let _turn = ONE_SIGN_IN.lock().unwrap_or_else(PoisonError::into_inner);
         let call = Call::start().unwrap();
         SIGN_IN_GIVEN_UP.store(true, Ordering::Relaxed);
         assert!(SignIn::start().unwrap().is_none());
@@ -913,6 +970,32 @@ mod tests {
     fn a_sign_in_that_never_ended_is_known_from_having_none() {
         assert!(is_half_signed_in("Error: This operation requires an authenticated client. If no login is in progress, run 'pass-cli logout' and log in again"));
         assert!(!is_half_signed_in("Error: This operation requires an authenticated client"));
+    }
+
+    #[test]
+    fn an_extra_password_is_one_line() {
+        assert_eq!(password_line(" a b ").unwrap(), " a b \n");
+        assert!(password_line("").is_err());
+        assert!(password_line("a\nb").is_err());
+        assert!(password_line(&"a".repeat(MAX_PASSWORD_BYTES + 1)).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_sign_in_asks_for_the_extra_password_until_it_is_right() {
+        let _turn = ONE_SIGN_IN.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut command = Command::new("sh");
+        command.args(["-c", "for n in 1 2 3; do echo 'Extra password needed'; IFS= read -r given; [ \"$given\" = ' a b ' ] && exit 0; echo 'Incorrect extra password'; done; exit 1"]);
+        let (asked, asks) = std::sync::mpsc::channel();
+        let answers = thread::spawn(move || {
+            asks.recv().unwrap();
+            give_extra_password("wrong").unwrap();
+            asks.recv().unwrap();
+            give_extra_password(" a b ").unwrap();
+        });
+        assert_eq!(sign_in_with(command, Duration::from_secs(10), move || asked.send(()).unwrap()), Ok(true));
+        answers.join().unwrap();
+        assert!(give_extra_password("late").is_err());
     }
 
     #[test]

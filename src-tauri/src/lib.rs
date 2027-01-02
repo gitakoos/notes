@@ -16,10 +16,15 @@ mod linux;
 mod phone;
 #[cfg(windows)]
 mod move_window;
+mod reminders;
 #[cfg(windows)]
 mod single;
 mod storage;
+#[cfg(any(target_os = "android", test))]
+mod tick;
 mod store;
+#[cfg(windows)]
+mod tray;
 mod updates;
 #[cfg(windows)]
 mod webview;
@@ -161,12 +166,14 @@ async fn pass_info() -> Result<CliResult, String> {
     blocking(|| cli::account(CALL_LIMIT)).await
 }
 
-/// The web sign-in in the browser. Nothing it prints is passed on (it can carry the sign-in link).
+/// The web sign-in in the browser. Nothing it prints is passed on (it can carry the sign-in link), only that it asks for the extra password, every time it does.
 #[tauri::command]
-async fn pass_login() -> Result<bool, String> {
+async fn pass_login(on_extra_password: Channel<()>) -> Result<bool, String> {
     blocking(|| {
         let started = Instant::now();
-        let result = cli::sign_in(LOGIN_LIMIT);
+        let result = cli::sign_in(LOGIN_LIMIT, move || {
+            let _ = on_extra_password.send(());
+        });
         log::ended("proton", "sign_in", started, &result);
         if !matches!(result, Ok(true)) {
             let _ = cli::account(CALL_LIMIT);
@@ -174,6 +181,11 @@ async fn pass_login() -> Result<bool, String> {
         result
     })
     .await
+}
+
+#[tauri::command]
+async fn pass_login_extra_password(password: String) -> Result<(), String> {
+    blocking(move || cli::give_extra_password(&password)).await
 }
 
 #[tauri::command]
@@ -631,6 +643,39 @@ async fn set_widget_place(widget: i32, share_id: String, folder_id: Option<Strin
     }
 }
 
+/// The widgets of the phone with something of the notes, and the ticks made on them; a computer has none.
+#[tauri::command]
+async fn content_widgets() -> Result<Option<serde_json::Value>, String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::content_widgets).await;
+    #[cfg(not(target_os = "android"))]
+    Ok(None)
+}
+
+/// What widgets show from now on, as a JSON list.
+#[tauri::command]
+async fn show_widgets(views: String, seen: i32) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::show_widgets(&views, seen)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (views, seen);
+        Ok(())
+    }
+}
+
+/// Asks the home screen of the phone for a new widget.
+#[tauri::command]
+async fn pin_widget(view: String) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::pin_widget(&view)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = view;
+        Ok(false)
+    }
+}
+
 /// Shows the keyboard of the phone for the field that has the cursor.
 #[tauri::command]
 async fn show_keyboard() -> Result<(), String> {
@@ -647,13 +692,63 @@ async fn hide_app() -> Result<(), String> {
     Ok(())
 }
 
-/// Keeps a phone from stopping the app in the background while something is being saved.
+/// Gives the system the reminders that come next, in the place of the ones it has.
 #[tauri::command]
-async fn stay_awake(is_saving: bool) -> Result<(), String> {
+async fn reminders_set(app: AppHandle, reminders: Vec<reminders::Reminder>, labels: reminders::Labels) -> Result<(), String> {
+    blocking(move || {
+        let (started, count) = (Instant::now(), reminders.len());
+        let result = reminders::set(&app, reminders, labels);
+        log::note("reminders", "set", &[("count", count.into())]);
+        if result.is_err() {
+            log::ended("reminders", "set", started, &result);
+        }
+        result
+    })
+    .await
+}
+
+/// Whether the system shows notifications of the app. A phone asks the user for it first.
+#[tauri::command]
+async fn reminders_allowed(app: AppHandle) -> Result<bool, String> {
     #[cfg(target_os = "android")]
-    blocking(move || phone::stay_awake(is_saving)).await?;
+    {
+        let _ = app;
+        blocking(phone::may_notify).await
+    }
     #[cfg(not(target_os = "android"))]
-    let _ = is_saving;
+    blocking(move || reminders::allowed(&app)).await
+}
+
+/// The note of a notification that was clicked, if there is one that was not taken yet.
+#[tauri::command]
+async fn take_reminder() -> Result<Option<String>, String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::take_reminder).await;
+    #[cfg(not(target_os = "android"))]
+    Ok(reminders::take_clicked())
+}
+
+/// Hides the window; an icon beside the clock brings it back.
+#[cfg(windows)]
+#[tauri::command]
+async fn tray_hide(app: AppHandle, labels: tray::Labels) -> Result<(), String> {
+    blocking(move || tray::hide(&app, &labels)).await
+}
+
+/// The page is done with its work in the tray, and sleeps until the window is back.
+#[cfg(windows)]
+#[tauri::command]
+async fn tray_sleep(app: AppHandle) -> Result<(), String> {
+    blocking(move || tray::sleep(&app)).await
+}
+
+/// Keeps a phone from stopping the app in the background while something is being saved. At its end a notification tells whether all of it `is_saved`, if that is given.
+#[tauri::command]
+async fn stay_awake(is_saving: bool, is_saved: Option<bool>) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    blocking(move || phone::stay_awake(is_saving, is_saved)).await?;
+    #[cfg(not(target_os = "android"))]
+    let _ = (is_saving, is_saved);
     Ok(())
 }
 
@@ -661,6 +756,12 @@ async fn stay_awake(is_saving: bool) -> Result<(), String> {
 #[tauri::command]
 async fn open_page(page: pages::WebPage) -> Result<(), String> {
     blocking(move || pages::open(page)).await
+}
+
+/// Opens the page of a link in a note in the browser, when the link is clicked.
+#[tauri::command]
+async fn open_link(address: String) -> Result<(), String> {
+    blocking(move || pages::open_link(&address)).await
 }
 
 fn store_file(app: &AppHandle, account: &str) -> Result<PathBuf, String> {
@@ -1142,6 +1243,16 @@ pub fn run() {
             if let WindowEvent::DragDrop(event) = event {
                 pass_on_files(window, event);
             }
+            #[cfg(windows)]
+            if tray::is_resting() {
+                match event {
+                    // (the page sleeps and could not answer)
+                    WindowEvent::CloseRequested { .. } => window.app_handle().exit(0),
+                    // (Notes was started again, which shows the window of this one)
+                    WindowEvent::Focused(true) => tray::wake(window.app_handle(), false),
+                    _ => {}
+                }
+            }
         })
         .setup(|app| {
             #[cfg(not(target_os = "android"))]
@@ -1165,12 +1276,17 @@ pub fn run() {
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_download(|_, _| false)
                 .build()?;
+            #[cfg(windows)]
+            if reminders::listen(app.handle()).is_err() {
+                log::note("reminders", "not_listening", &[]);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             move_window,
             pass_info,
             pass_login,
+            pass_login_extra_password,
             pass_login_give_up,
             pass_logout,
             pass_vaults,
@@ -1222,7 +1338,15 @@ pub fn run() {
             set_look,
             hide_app,
             stay_awake,
+            #[cfg(windows)]
+            tray_hide,
+            #[cfg(windows)]
+            tray_sleep,
+            reminders_set,
+            reminders_allowed,
+            take_reminder,
             open_page,
+            open_link,
             newest_version,
             log_note,
             log_text,
@@ -1238,6 +1362,9 @@ pub fn run() {
             lock_show_page,
             take_errand,
             set_widget_place,
+            content_widgets,
+            show_widgets,
+            pin_widget,
             show_keyboard,
             store_read,
             store_write,

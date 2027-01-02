@@ -2,8 +2,10 @@ import { history, historyKeymap, isolateHistory, indentWithTab, standardKeymap, 
 import { Compartment, EditorSelection, EditorState, Transaction, type Extension } from "@codemirror/state";
 import { EditorView, keymap, placeholder } from "@codemirror/view";
 import { fitsNote, MAX_ITEM_BYTES } from "../pass/lengths";
-import { formatAtCursor, nextLineSign, parseLines, plainText, snapToMarks, toggleFormat } from "../pass/markdown";
+import { formatAtCursor, nextLineSign, parseLines, plainText, snapToMarks, toggleFormat, type Edit } from "../pass/markdown";
 import type { Range } from "../pass/search";
+import { nextInLink, pasteLink, toggleWebLink } from "../pass/web-link";
+import { reminderMark } from "../pass/reminders";
 import { cellAt, EMPTY_TABLE, rowBelow, type TableEdit } from "../pass/table";
 import { fitIn } from "../assistant/answer";
 import { isPhone } from "../phone";
@@ -40,6 +42,15 @@ function continueList(view: EditorView): boolean {
   return true;
 }
 
+/** Enter and Tab go through the link that is written: from its words to its address, then out of it. */
+function goOnInLink(view: EditorView): boolean {
+  const { main } = view.state.selection;
+  const next = view.state.readOnly || !main.empty ? null : nextInLink(view.state.doc.toString(), main.head);
+  if (next === null) return false;
+  view.dispatch({ selection: { anchor: next }, scrollIntoView: true });
+  return true;
+}
+
 /** A selected part of the text: where it was, as it is in the text, and as it is read. */
 export interface Picked {
   from: number;
@@ -54,8 +65,8 @@ export interface EditorEvents extends MenuSource {
   edit(): void;
   /** Escape while writing. */
   done(): void;
-  /** Text was selected with the mouse, wherever the button was let go. On a phone: the text is being written. */
-  selected(x: number, y: number): void;
+  /** Text was selected with the mouse, wherever the button was let go, from `y` down to `bottom`. On a phone: the text is being written. */
+  selected(x: number, y: number, bottom: number): void;
   /** The text is not written any more; only told on a phone. */
   unselected(): void;
   /** The assistant was called at this place of the text; null where it cannot be. */
@@ -109,6 +120,7 @@ export class Editor {
           lengthLimit(events.room, () => events.tooLong()),
           typingMenu(events),
           world ? textWorld.of(world) : [],
+          keymap.of([{ key: "Enter", run: goOnInLink }, { key: "Tab", run: goOnInLink }]),
           tableKeys,
           keymap.of([{ key: "Enter", run: continueList }, indentWithTab, ...historyKeymap, ...standardKeymap]),
           EditorState.tabSize.of(2),
@@ -250,6 +262,20 @@ export class Editor {
     this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
   }
 
+  /** Puts a reminder in the place of the selection, as a word of its own. */
+  remind(at: Date): void {
+    const { state } = this.view;
+    const { main } = state.selection;
+    const words = state.sliceDoc(main.from, main.to);
+    const from = main.from + (words.length - words.trimStart().length);
+    const to = from + words.trim().length;
+    const isBeside = /[\p{L}\p{N}_/]$/u.test(state.sliceDoc(Math.max(0, from - 1), from));
+    const isOpen = /^(?:$|[\p{L}\p{N}_:]|\n)/u.test(state.sliceDoc(to, to + 1));
+    const insert = `${isBeside ? " " : ""}${reminderMark(at)}${isOpen ? " " : ""}`;
+    this.view.focus();
+    this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
+  }
+
   /** Draws again what the text shows from outside of it. */
   drawAgain(): void {
     drawAgain(this.view);
@@ -299,9 +325,28 @@ export class Editor {
       return this.view.focus();
     }
     if (format === "link") return this.link(from, to);
-    const edit = from === to ? formatAtCursor(this.text, from, format) : toggleFormat(this.text, ...snapToMarks(this.text, from, to), format);
-    if (edit.text === this.text) return;
-    this.view.dispatch({ changes: difference(this.text, edit.text), selection: EditorSelection.range(edit.start, edit.end), userEvent: "input.format" });
+    if (format === "reminder") return;
+    if (format === "web") {
+      this.view.focus();
+      return this.apply(toggleWebLink(this.text, from, to), "input.format");
+    }
+    this.apply(from === to ? formatAtCursor(this.text, from, format) : toggleFormat(this.text, ...snapToMarks(this.text, from, to), format), "input.format");
+  }
+
+  private apply({ text, start, end }: Edit, userEvent: string): void {
+    if (text !== this.text) this.view.dispatch({ changes: difference(this.text, text), selection: EditorSelection.range(start, end), userEvent });
+  }
+
+  /** Puts a text from the clipboard in the place of the selection; an address makes a link of the selected words. */
+  paste(text: string): void {
+    if (!this.linkSelected(text)) this.insert(text);
+  }
+
+  private linkSelected(pasted: string): boolean {
+    const { from, to } = this.view.state.selection.main;
+    const edit = pasteLink(this.text, from, to, pasted);
+    if (edit) this.apply(edit, "input.paste");
+    return edit !== null;
   }
 
   /** Makes a link of the selected words, or starts one, which brings the list of the notes. */
@@ -312,8 +357,12 @@ export class Editor {
     this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: "input.link" });
   }
 
-  /** Pictures from the clipboard; when there are words too, as from a table program, those are meant. */
+  /** An address over selected words, or pictures; when there are words with them, as from a table program, those are meant. */
   private onPaste(event: ClipboardEvent): boolean {
+    if (this.isEditing && this.linkSelected(event.clipboardData?.getData("text/plain") ?? "")) {
+      event.preventDefault();
+      return true;
+    }
     const files = [...(event.clipboardData?.files ?? [])].filter(({ type }) => type.startsWith("image/"));
     if (!this.isEditing || !files.length || event.clipboardData?.getData("text/plain").trim()) return false;
     event.preventDefault();
@@ -354,7 +403,7 @@ export class Editor {
 
   /** On a phone the tools stay while the text is written, with a selection or without one. */
   private followWriting(): void {
-    if (this.isEditing && this.view.hasFocus) this.events.selected(0, 0);
+    if (this.isEditing && this.view.hasFocus) this.events.selected(0, 0, 0);
     else this.events.unselected();
   }
 
@@ -363,6 +412,6 @@ export class Editor {
     if (main.empty || !this.view.state.sliceDoc(main.from, main.to).trim()) return;
     const end = this.view.coordsAtPos(main.to, -1);
     const start = this.view.coordsAtPos(main.from, 1) ?? end;
-    if (start) this.events.selected(start.top === end?.top ? (start.left + end.right) / 2 : start.left, start.top);
+    if (start) this.events.selected(start.top === end?.top ? (start.left + end.right) / 2 : start.left, start.top, (end ?? start).bottom);
   }
 }

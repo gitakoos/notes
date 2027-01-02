@@ -505,6 +505,9 @@ Var H
   ${If} $UpdateMode <> 1
     DeleteRegValue HKCU "${NO_REPORTS}" "${MAINBINARYNAME}.exe"
     DeleteRegValue HKCU "${NO_REPORTS}" "notes-pass.exe"
+    ; What Windows knows of the notifications (reminders.rs)
+    DeleteRegKey HKCU "Software\Classes\AppUserModelId\eu.akoos.notes.reminders"
+    DeleteRegKey HKCU "Software\Classes\CLSID\{7C0B1E5D-3A52-4F0E-9D6B-52F4A1C8E730}"
     ${If} $DeleteAppDataCheckboxState = 1
       RMDir /r "$INSTDIR\notes-data"
       RMDir /r "$INSTDIR\notes-data-earlier"

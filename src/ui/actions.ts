@@ -21,6 +21,7 @@ export interface Sharing {
 export interface Actions {
   signIn(): void;
   giveUpSignIn(): void;
+  giveExtraPassword(password: string): Promise<void>;
   /** Refuses while something is not in Proton. A note whose vault is gone can never get there: with `mayLose` it is given up. */
   signOut(mayLose: boolean): Promise<void>;
   reload(): void;
@@ -99,6 +100,9 @@ export interface Actions {
   /** Deletes an attached file, for good. */
   detach(id: string, file: Attachment): void;
   openShare(id: string): void;
+  /** Puts a note or a vault on the home screen of the phone. */
+  pinNote(id: string): void;
+  pinVault(shareId: string): void;
   openWifiCode(id: string): void;
   sharing: Sharing;
   /** The older versions of a note. */

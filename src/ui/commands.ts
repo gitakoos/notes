@@ -9,13 +9,15 @@ const HEADINGS = ["# ", "## ", "### "];
 
 const asCommand = ({ label, icon = "", run }: MenuItem, words: string): Command => ({ label, icon, words, run });
 
-/** What `/` offers in a text: what a line can be, a table, a link and the date, then the fields and files of the note. In a table its rows and columns come first. */
-export function textCommands(editor: Editor, tableItems: readonly MenuItem[], noteItems: readonly MenuItem[]): Command[] {
+/** What `/` offers in a text: what a line can be, a table, a link, the date and a reminder, then the fields and files of the note. In a table its rows and columns come first. */
+export function textCommands(editor: Editor, tableItems: readonly MenuItem[], noteItems: readonly MenuItem[], remind: () => void): Command[] {
   const line = (label: string, icon: string, words: string, sign: string): Command => ({ label, icon, words, run: () => editor.signLine(sign) });
   const today = dailyTitle(new Date());
   const inLine: Command[] = [
     { label: TEXT.fmtLink, icon: ICONS.link, words: "link note", run: () => editor.format("link") },
+    { label: TEXT.fmtWeb, icon: ICONS.web, words: "link web page address url", run: () => editor.format("web") },
     { label: TEXT.todaysDate, icon: ICONS.today, words: "today date", hint: today, run: () => editor.insert(today) },
+    { label: TEXT.reminder, icon: ICONS.bell, words: "reminder alarm timer notification", run: remind },
   ];
   const ofNote = noteItems.map((item) => asCommand(item, "field file"));
   if (editor.isInTable) return [...tableItems.map((item) => asCommand(item, "table row column")), ...inLine, ...ofNote];

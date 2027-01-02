@@ -14,6 +14,7 @@ export interface Typed {
 }
 
 /** (only as a word of its own, so an address or "and/or" opens nothing) */
+const REMINDER = /^\d{4}-\d\d-\d\d \d\d:\d\d/;
 const CALL = /(?:^|[\s(])([@/])((?![\s@/])[^@/]*)$/;
 
 /** What is being typed before the cursor in a text. In code nothing is. */
@@ -21,7 +22,8 @@ export function typedAt(text: string, at: number): Typed | null {
   const start = text.lastIndexOf("\n", at - 1) + 1;
   const before = text.slice(start, at);
   const link = typedLink(before, before.length);
-  const call = CALL.exec(before);
+  const called = CALL.exec(before);
+  const call = called?.[1] === "@" && REMINDER.test(called[2]!) ? null : called;
   if (!link && !call) return null;
   const isInCode = call !== null && before.slice(0, call.index).split("`").length % 2 === 0;
   if (!link && isInCode) return null;

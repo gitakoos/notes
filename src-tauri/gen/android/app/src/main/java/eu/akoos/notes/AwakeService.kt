@@ -1,5 +1,6 @@
 package eu.akoos.notes
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -11,6 +12,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 
 private const val NOTIFICATION = 1
+private const val OUTCOME = 3
+private const val SAVED_MS = 8_000L
 
 /** What the app does while it is not on the screen; the name of each is its notification channel. */
 enum class Work(val title: Int, val text: Int?, val channel: Int) {
@@ -27,16 +30,9 @@ class AwakeService : Service() {
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     val work = Work.entries.find { it.name == intent?.action } ?: Work.SAVING
-    val channel = NotificationChannelCompat.Builder(work.name, NotificationManagerCompat.IMPORTANCE_LOW).setName(getString(work.channel)).build()
-    NotificationManagerCompat.from(this).createNotificationChannel(channel)
-    val back = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-    val notification = NotificationCompat.Builder(this, work.name)
-      .setSmallIcon(R.drawable.ic_note)
-      .setContentTitle(getString(work.title))
-      .setContentText(work.text?.let(::getString))
-      .setContentIntent(back)
-      .setOngoing(true)
-      .build()
+    forgetOutcome(this)
+    // (Android would show it only after ten seconds, when most of the work is over)
+    val notification = notification(this, work, work.title, work.text).setOngoing(true).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).build()
     try {
       ServiceCompat.startForeground(this, NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     } catch (_: IllegalStateException) {
@@ -53,6 +49,27 @@ class AwakeService : Service() {
   companion object {
     /** What it runs for now, the latest last; one that ends must not stop it under another. */
     private val works = LinkedHashSet<Work>()
+
+    private fun notification(context: Context, work: Work, title: Int, text: Int?): NotificationCompat.Builder {
+      val channel = NotificationChannelCompat.Builder(work.name, NotificationManagerCompat.IMPORTANCE_LOW).setName(context.getString(work.channel)).build()
+      NotificationManagerCompat.from(context).createNotificationChannel(channel)
+      val back = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+      return NotificationCompat.Builder(context, work.name)
+        .setSmallIcon(R.drawable.ic_note)
+        .setContentTitle(context.getString(title))
+        .setContentText(text?.let(context::getString))
+        .setContentIntent(back)
+    }
+
+    /** Tells how the saving ended while the app was away. That all is saved goes away by itself. */
+    @SuppressLint("MissingPermission")
+    fun tellOutcome(context: Context, isSaved: Boolean) {
+      if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+      val notification = if (isSaved) notification(context, Work.SAVING, R.string.saved_notes, null).setTimeoutAfter(SAVED_MS) else notification(context, Work.SAVING, R.string.unsaved_notes, R.string.unsaved_back)
+      NotificationManagerCompat.from(context).notify(OUTCOME, notification.setAutoCancel(true).build())
+    }
+
+    fun forgetOutcome(context: Context) = NotificationManagerCompat.from(context).cancel(OUTCOME)
 
     fun start(context: Context, work: Work) {
       works.remove(work)

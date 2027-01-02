@@ -31,7 +31,7 @@
       <section aria-labelledby="works">
         <h2 id="works">How it works</h2>
         <ol class="steps">
-          <li>You sign in on Proton's page in your browser. Proton gives the session to <code>pass-cli</code>, not your password.</li>
+          <li>You sign in on Proton's page in your browser. Proton gives the session to <code>pass-cli</code>, not your password. If your account has an extra password for Proton Pass, Notes asks for it and passes it to <code>pass-cli</code> without saving it.</li>
           <li>For everything it reads or saves, Notes runs <code>pass-cli</code> with one of a fixed list of commands. Note text and attachments are passed between the two in memory.</li>
           <li><code>pass-cli</code> encrypts and decrypts on your device with Proton's own code and connects to Proton's servers.</li>
           <li>Your notes are ordinary Proton Pass items. You can open and edit them in Proton Pass at any time.</li>

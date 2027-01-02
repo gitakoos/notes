@@ -45,7 +45,7 @@ function place(node: HTMLElement, x: number, y: number, above: boolean, from = 0
   node.style.left = "0px";
   node.style.top = "0px";
   const { offsetWidth: width, offsetHeight: height } = node;
-  const left = Math.max(from + MARGIN, Math.min(x - (above ? width / 2 : 0), window.innerWidth - width - MARGIN));
+  const left = Math.max(MARGIN, Math.min(Math.max(from + MARGIN, x - (above ? width / 2 : 0)), window.innerWidth - width - MARGIN));
   const top = above ? Math.max(MARGIN, y - height - MARGIN) : Math.max(MARGIN, Math.min(y, window.innerHeight - height - MARGIN));
   node.style.left = snap(left);
   node.style.top = snap(top);
@@ -63,6 +63,8 @@ export class ContextMenu {
   /** Finds the row the menu is about, also after the list was drawn again. */
   private owner: (() => HTMLElement | null) | null = null;
   private marked: HTMLElement | null = null;
+  /** Runs when what `showContent` opened is closed. */
+  private closed: (() => void) | null = null;
 
   constructor() {
     this.node.hidden = this.shade.hidden = this.arm.hidden = true;
@@ -84,7 +86,8 @@ export class ContextMenu {
     if (isPhone) return;
     // (the arm would stay behind)
     document.addEventListener("scroll", ({ target }) => !this.arm.hidden && (target as Node).contains(this.marked) && this.hide(), true);
-    window.addEventListener("blur", () => this.hide());
+    // (the calendar of a field in it can take the focus of the window)
+    window.addEventListener("blur", () => !this.node.contains(document.activeElement) && this.hide());
     window.addEventListener("resize", () => this.hide());
   }
 
@@ -183,6 +186,14 @@ export class ContextMenu {
     place(this.node, x, y, false);
   }
 
+  /** Opens something of its own at a place of the window. */
+  showContent(x: number, y: number, content: HTMLElement, closed: () => void): void {
+    this.show(x, y, []);
+    this.node.append(content);
+    place(this.node, x, y, false);
+    this.closed = closed;
+  }
+
   /** Opens another list where the last one was. */
   again(items: readonly MenuItem[]): void {
     const { owner } = this;
@@ -234,10 +245,14 @@ export class ContextMenu {
   }
 
   hide(): void {
+    if (this.node.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.node.hidden = this.shade.hidden = this.arm.hidden = true;
     this.about(null);
     this.anchor?.setAttribute("aria-expanded", "false");
     this.anchor = null;
+    const { closed } = this;
+    this.closed = null;
+    closed?.();
   }
 }
 
@@ -249,10 +264,12 @@ export interface TextTools {
   undo: (() => void) | null;
   /** The assistant, if there is one. */
   ask: { label: string; run: () => void } | null;
+  /** Makes a reminder of the selected words, when they are a time. */
+  remind: { label: string; run: () => void } | null;
 }
 
 /** The order of the marks on a phone, where the end of the bar is off the screen: what a list or a quick note needs comes first. */
-const PHONE_ORDER: readonly Tool[] = ["task", "list", "mark", "bold", "heading", "link", "quote", "italic", "underline", "strike", "table", "code", "codeblock"];
+const PHONE_ORDER: readonly Tool[] = ["task", "list", "mark", "bold", "heading", "reminder", "link", "web", "quote", "italic", "underline", "strike", "table", "code", "codeblock"];
 
 /** The bar that pops up over selected text: the marks, and copy. On a phone it stands above the keyboard while a note is written, with undo in the place of copy. */
 export class FormatBar {
@@ -263,10 +280,17 @@ export class FormatBar {
     this.hide();
     this.tools?.ask?.run();
   });
+  private readonly remindLabel = el("span", "context-label");
+  /** Stands under the selected words; on a phone it is the first tool. */
+  private readonly remindTool = button(isPhone ? "pill" : "context-item", [icon(ICONS.bell), this.remindLabel], () => {
+    this.hide();
+    this.tools?.remind?.run();
+  });
+  private readonly offer = el("div", "context-menu remind-offer", isPhone ? [] : [this.remindTool]);
 
   constructor() {
-    this.node.hidden = true;
-    this.node.addEventListener("mousedown", (event) => event.preventDefault());
+    this.node.hidden = this.offer.hidden = true;
+    for (const node of [this.node, this.offer]) node.addEventListener("mousedown", (event) => event.preventDefault());
     const marks = (isPhone ? FORMATS : toolsFor(true)).map(({ format, label, icon: glyph }) => {
       const b = iconButton(label, glyph, () => {
         if (!isPhone) this.hide();
@@ -276,7 +300,7 @@ export class FormatBar {
       return { format, b };
     });
     if (isPhone) {
-      this.node.append(this.undoTool, el("span", "fmt-sep"), ...PHONE_ORDER.map((format) => marks.find((mark) => mark.format === format)!.b), this.askTool);
+      this.node.append(this.undoTool, this.remindTool, el("span", "fmt-sep"), ...PHONE_ORDER.map((format) => marks.find((mark) => mark.format === format)!.b), this.askTool);
       document.body.append(this.node);
       return;
     }
@@ -289,26 +313,30 @@ export class FormatBar {
       }),
       this.askTool,
     );
-    document.body.append(this.node);
+    document.body.append(this.node, this.offer);
     document.addEventListener("mousedown", (event) => {
-      if (!this.node.contains(event.target as Node)) this.hide();
+      if (!this.node.contains(event.target as Node) && !this.offer.contains(event.target as Node)) this.hide();
     });
     document.addEventListener("keydown", () => this.hide());
     window.addEventListener("scroll", () => this.hide(), true);
     window.addEventListener("resize", () => this.hide());
   }
 
-  /** Shows the bar above (x, y), not further left than `from`; on a phone at the bottom. */
-  show(x: number, y: number, from: number, tools: TextTools): void {
+  /** Shows the bar above (x, y), not further left than `from` while there is room, and what it offers for a time under `bottom`; on a phone both at the bottom. */
+  show(x: number, y: number, bottom: number, from: number, tools: TextTools): void {
     this.tools = tools;
     this.askTool.hidden = !tools.ask;
     this.askTool.textContent = tools.ask?.label ?? "";
     this.undoTool.disabled = !tools.undo;
+    this.remindTool.hidden = this.offer.hidden = !tools.remind;
+    this.remindLabel.textContent = tools.remind?.label ?? "";
     this.node.hidden = false;
-    if (!isPhone) place(this.node, x, y, true, from);
+    if (isPhone) return;
+    place(this.node, x, y, true, from);
+    if (tools.remind) place(this.offer, x - this.offer.offsetWidth / 2, bottom + ANCHOR_GAP, false, from);
   }
 
   hide(): void {
-    this.node.hidden = true;
+    this.node.hidden = this.offer.hidden = true;
   }
 }

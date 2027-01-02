@@ -1,6 +1,6 @@
 [package]
 name = "notes"
-version = "0.1.0"
+version = "0.2.0"
 description = "Notes, an unofficial client for the notes in Proton Pass"
 authors = ["Akoos"]
 license = "GPL-3.0-only"
@@ -25,10 +25,12 @@ codegen-units = 1
 strip = true
 
 [target."cfg(windows)".dependencies]
+tauri = { version = "=2.12.5", features = ["tray-icon"] }
 webview2-com = "=0.39.1"
-windows = { version = "=0.62.2", features = ["Security_Credentials_UI", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Com", "Win32_System_WinRT"] }
+windows = { version = "=0.62.2", features = ["Data_Xml_Dom", "Foundation_Collections", "Security_Credentials_UI", "UI_Notifications", "Win32_UI_Notifications", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Com", "Win32_System_WinRT"] }
+windows-core = "=0.62.2"
 windows-future = "=0.3.2"
-windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Memory", "Win32_Security", "Win32_Networking_WinHttp", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_Memory", "Win32_System_Registry", "Win32_Security", "Win32_Networking_WinHttp", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target."cfg(windows)".dependencies.rfd]
 version = "=0.18.0"
@@ -44,3 +46,7 @@ rfd = { version = "=0.18.0", default-features = false, features = ["xdg-portal"]
 [target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
 aes-gcm = "=0.11.1"
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# (the one Tauri itself uses)
+jni = "=0.21.1"

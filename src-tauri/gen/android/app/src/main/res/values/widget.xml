@@ -2,9 +2,23 @@
 <resources>
     <color name="widget_back">#ECECEC</color>
     <color name="widget_part">#FAFAFA</color>
+    <color name="widget_page">#FAFAFA</color>
+    <color name="widget_row">#ECECEC</color>
     <color name="widget_press">#1A000000</color>
     <color name="widget_ink">#2C2C2C</color>
     <color name="widget_ink_dim">#565656</color>
     <dimen name="widget_radius">24dp</dimen>
     <dimen name="widget_part_radius">16dp</dimen>
+    <array name="widget_vault_colors">
+        <item>#8849FF</item>
+        <item>#FF4949</item>
+        <item>#CC6200</item>
+        <item>#006678</item>
+        <item>#3B88FC</item>
+        <item>#DD11B0</item>
+        <item>#CB0126</item>
+        <item>#FF7A00</item>
+        <item>#757575</item>
+        <item>#149AA1</item>
+    </array>
 </resources>

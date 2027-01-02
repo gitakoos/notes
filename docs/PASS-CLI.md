@@ -1,6 +1,6 @@
 # The `pass-cli` in the app
 
-Notes talks to Proton only through [pass-cli](https://github.com/protonpass/pass-cli), Proton's own command line tool. The one in the packages is its version 2.8.2 (commit `45a4ae3b`) with the changes in [`pass-cli/notes.patch`](../pass-cli/notes.patch). The encryption is Proton's own code. The sign-in is too, except for the name it gives and one check, both below.
+Notes talks to Proton only through [pass-cli](https://github.com/protonpass/pass-cli), Proton's own command line tool. The one in the packages is its version 2.8.2 (commit `45a4ae3b`) with the changes in [`pass-cli/notes.patch`](../pass-cli/notes.patch). The encryption is Proton's own code. The sign-in is too, except for the name it gives, one check and how it asks for the extra password, all below.
 
 Proton did not make or check this version. It is under the GPL-3.0 like the original.
 
@@ -34,6 +34,7 @@ This keeps other programs from using the one in the app to read logins and cards
 - `note shared`: the links to a note, who can open it and who is invited, in one answer. `note invite` and `note uninvite` share it through Proton's own code and take an invitation back.
 - It tells Proton its own name, `external-pass-notes`. `external-…` is the form Proton's SDK gives to programs that are not Proton's.
 - After a sign-in Proton's own asks two things: whether Proton's switch `PassCanUseCli` is on, and whether your plan includes the CLI. The switch does not seem to be on for the name of Notes, so this version leaves that question out. It still signs out when the plan does not include the CLI. Proton can refuse the name at any time.
+- The extra password of Proton Pass, if the account has one, is asked through pipes. It prints the line `Extra password needed` and takes the answer as one line of the standard input, up to three times. Proton's own asks on a terminal, which an app does not have, or takes it from the environment or a file.
 - Its key in the system's store is named `eu.akoos.notes`, so it shares nothing with a `pass-cli` you have installed. The name does not depend on the folder of the session: Proton's own signs out when that folder moves.
 - `info`: works for an account whose data comes from Proton without an `Email` field. Without this, 2.8.2 stops with "missing field `Email`".
 - `vault list`: the JSON also has the numbers of the icon and the colour a vault has in Proton Pass. `vault update` changes them with `--icon` and `--color`, with or without a new name. A vault somebody else shares has `access`: `view`, or `edit` for one who may make, change and trash items but not share them. A vault without it can be shared too.
