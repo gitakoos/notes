@@ -34,7 +34,7 @@ You need Flatpak, `flatpak-builder` and the Flathub repository. In the folder of
 
 ```sh
 flatpak-builder --user --install-deps-from=flathub --force-clean --repo=../notes-repo ../notes-build flatpak/eu.akoos.notes.yml
-flatpak build-bundle ../notes-repo Notes-0.1.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak build-bundle ../notes-repo Notes-0.2.0-x86_64.flatpak eu.akoos.notes --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
 `flatpak/eu.akoos.notes.yml` gets the source of `pass-cli` by its commit, applies `pass-cli/notes.patch` and builds it with the OpenSSL of the GNOME runtime. Only the x86-64 package has been built and tried.

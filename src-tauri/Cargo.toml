@@ -1,6 +1,6 @@
 [package]
 name = "notes"
-version = "0.1.0"
+version = "0.2.0"
 description = "Notes, an unofficial client for the notes in Proton Pass"
 authors = ["Akoos"]
 license = "GPL-3.0-only"
