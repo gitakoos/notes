@@ -18,7 +18,7 @@ You need a Proton account with a plan that includes `pass-cli`. Take the file fo
 
 - **Windows 10 and 11:** run `Notes_*_x64-setup.exe`. No administrator rights needed. The installer is not signed, so Windows may show an unknown publisher warning.
 - **Linux:** `flatpak install --user Notes-*-x86_64.flatpak`. Requires a keyring such as GNOME Keyring or KWallet.
-- **Android 8 and newer:** open `Notes-*-arm64.apk`.
+- **Android 8 and newer, with an up-to-date Android System WebView:** open `Notes-*-arm64.apk`.
 
 To update, install the new version over the old one.
 

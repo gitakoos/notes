@@ -1,6 +1,6 @@
 # The Android app
 
-The same page and Rust host as on Windows, with the changed `pass-cli` of the app packed inside ([PASS-CLI.md](PASS-CLI.md)). Android 8 or newer, 64-bit.
+The same page and Rust host as on Windows, with the changed `pass-cli` of the app packed inside ([PASS-CLI.md](PASS-CLI.md)). Android 8 or newer, 64-bit, with an Android System WebView of version 111 or newer. With an older one the app says that it has to be updated.
 
 ## How it runs `pass-cli`
 

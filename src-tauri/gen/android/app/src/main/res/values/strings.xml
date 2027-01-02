@@ -31,4 +31,5 @@
     <string name="widget_sample_3">Washing-up liquid</string>
     <string name="widget_sample_4">Paint colours</string>
     <string name="widget_sample_5">Living room, warm white</string>
+    <string name="old_webview">Notes needs a newer Android System WebView. Update it in the app store, then open Notes again.</string>
 </resources>

@@ -29,4 +29,5 @@
     <string name="widget_sample_3">Lavavajillas</string>
     <string name="widget_sample_4">Colores de pintura</string>
     <string name="widget_sample_5">Salón, blanco cálido</string>
+    <string name="old_webview">Notes necesita una versión más reciente de Android System WebView. Actualízala en la tienda de aplicaciones y vuelve a abrir Notes.</string>
 </resources>

@@ -29,4 +29,5 @@
     <string name="widget_sample_3">Spülmittel</string>
     <string name="widget_sample_4">Wandfarben</string>
     <string name="widget_sample_5">Wohnzimmer, warmweiß</string>
+    <string name="old_webview">Notes braucht ein neueres Android System WebView. Aktualisiere es im App-Store und öffne Notes dann erneut.</string>
 </resources>

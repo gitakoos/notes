@@ -29,4 +29,5 @@
     <string name="widget_sample_3">Mosogatószer</string>
     <string name="widget_sample_4">Festékszínek</string>
     <string name="widget_sample_5">Nappali, törtfehér</string>
+    <string name="old_webview">A Noteshoz újabb Android System WebView kell. Frissítsd az alkalmazásboltban, majd nyisd meg újra a Notest.</string>
 </resources>
