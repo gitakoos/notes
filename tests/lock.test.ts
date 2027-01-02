@@ -5,7 +5,7 @@ vi.mock("../src/pass/api", () => ({ lockHost: host, localStore: {}, OfflineError
 vi.mock("../src/phone", () => ({ isPhone: false }));
 
 const { store } = await import("../src/app-store");
-const { askOwner, comeBack, drawn, Idle, leaveApp, unlock, watchLock, whenUnlocked } = await import("../src/lock");
+const { askOwner, comeBack, drawn, Idle, leaveApp, setLock, unlock, watchLock, whenLockChanges, whenUnlocked } = await import("../src/lock");
 const { changeSettings, settings } = await import("../src/settings");
 
 const MINUTE = 60_000;
@@ -144,6 +144,20 @@ describe("a question that is refused while the app is open", () => {
   it("locks nothing when the lock comes only with minimizing", async () => {
     changeSettings({ lockAfter: 0 });
     expect(await askedAfter(60)).toBe(false);
+  });
+});
+
+describe("setLock", () => {
+  it("covers the widgets again and tells everyone who asked", () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    whenLockChanges(first);
+    whenLockChanges(second);
+    changeSettings({ widgetsPastLock: true });
+    host.hidePreview.mockResolvedValue(undefined);
+    setLock(true);
+    expect(settings().widgetsPastLock).toBe(false);
+    expect(first).toHaveBeenCalledOnce();
+    expect(second).toHaveBeenCalledOnce();
   });
 });
 

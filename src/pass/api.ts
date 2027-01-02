@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { version } from "../../package.json";
 import { rest, TOO_MANY } from "../refusals";
+import type { WidgetView } from "./widget";
 import type { AssistantSettings, Service } from "../settings";
 import type { ChatMessage } from "../assistant/question";
 import type { Tool } from "../assistant/tools";
@@ -319,13 +320,14 @@ export const readPicked = async (fileId: number): Promise<Uint8Array<ArrayBuffer
 /** A file another app asked the app to open, once. */
 export const takeOpened = async (): Promise<PickedFile | null> => (inApp() ? invoke<PickedFile | null>("take_opened_file") : null);
 
-/** What a widget on the phone's home screen asks for: the search, today's note, or where that one belongs. */
+/** What a widget on the phone's home screen asks for: the search, today's note or where that one belongs, which note or vault to show, or to open one or write a new note there. */
 export interface Errand {
-  kind: "search" | "daily" | "place";
+  kind: "search" | "daily" | "place" | "choose-note" | "choose-vault" | "note" | "vault" | "new";
   widget: number;
-  /** Where the widget puts today's notes; null until it was chosen. */
+  /** Where the widget puts today's notes, or what it shows; null until it was chosen. */
   shareId: string | null;
   folderId: string | null;
+  noteId: string | null;
 }
 
 /** What a widget asked for, once. */
@@ -333,6 +335,34 @@ export const takeErrand = async (): Promise<Errand | null> => (inApp() ? invoke<
 
 /** Gives a widget the place of today's notes, and the name it shows for it. */
 export const setWidgetPlace = async (widget: number, shareId: string, folderId: string | null, name: string): Promise<void> => (inApp() ? invoke("set_widget_place", { widget, shareId, folderId, name }) : undefined);
+
+/** A widget on the home screen that shows a note or a vault; without ids until one was chosen. */
+export interface PlacedWidget {
+  widget: number;
+  kind: "note" | "vault";
+  shareId: string | null;
+  noteId: string | null;
+  /** It says that a tick was lost, until it is told again what to show. */
+  isStale: boolean;
+}
+
+/** A task ticked on a widget; `isSaved` once Proton has it. */
+export interface WidgetTick {
+  number: number;
+  shareId: string;
+  isSaved: boolean;
+}
+
+const NO_WIDGETS = { widgets: [], ticks: [] };
+
+/** The widgets with something of the notes, and the ticks made on them that the page has not taken over. */
+export const contentWidgets = async (): Promise<{ widgets: PlacedWidget[]; ticks: WidgetTick[] }> => ((inApp() ? await invoke<{ widgets: PlacedWidget[]; ticks: WidgetTick[] } | null>("content_widgets") : null) ?? NO_WIDGETS);
+
+/** What widgets show from now on. The notes were read after the ticks up to `seen`, so those are in it. */
+export const showWidgets = async (views: readonly ({ widget: number } & WidgetView)[], seen: number): Promise<void> => (inApp() ? invoke("show_widgets", { views: JSON.stringify(views), seen }) : undefined);
+
+/** Asks the home screen for a new widget; false when it cannot be asked. */
+export const pinWidget = async (view: WidgetView): Promise<boolean> => inApp() && invoke<boolean>("pin_widget", { view: JSON.stringify(view) });
 
 /** Shows the keyboard of the phone for the field that has the cursor: without a tap Android does not. */
 export const showKeyboard = async (): Promise<void> => (inApp() ? invoke("show_keyboard") : undefined);

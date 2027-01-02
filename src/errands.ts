@@ -1,13 +1,14 @@
 import { busy, message, notify, store } from "./app-store";
 import { hideApp, setWidgetPlace, showKeyboard, takeErrand, type Errand } from "./pass/api";
-import type { Vault } from "./pass/model";
+import type { Note, Vault } from "./pass/model";
 import { placeName, placeState } from "./pass/widget";
 import { readVault } from "./reading";
-import { canWrite } from "./state";
+import { canWrite, findNote } from "./state";
 import { TEXT } from "./text";
 import { vaultTile } from "./ui/dom";
 import type { MenuItem } from "./ui/popover";
 import { folderChoices } from "./ui/prompts";
+import { putNoteOn, putVaultOn } from "./widgets";
 
 /** What the window does for a widget. */
 export interface ErrandWindow {
@@ -18,6 +19,11 @@ export interface ErrandWindow {
   ask(question: string, choices: MenuItem[]): void;
   /** Opens a place and today's note in it. */
   writeDaily(shareId: string, folderId: string | null): void;
+  /** Lets the user look for a note. */
+  pickNote(question: string, run: (note: Note) => void): void;
+  openNote(id: string): void;
+  openVault(shareId: string): void;
+  newNote(shareId: string): void;
 }
 
 /** Does what the widgets on the home screen ask for, once the vaults are there. */
@@ -49,8 +55,47 @@ export class Errands {
   private async run(errand: Errand): Promise<void> {
     if (errand.kind === "place") return this.askVault(errand);
     if (errand.kind === "daily") return this.writeDaily(errand);
+    if (errand.kind === "choose-vault") return this.chooseVault(errand);
+    if (errand.kind === "choose-note") return this.chooseNote(errand);
+    if (errand.kind === "note") return this.openNote(errand);
+    if (errand.kind !== "search") return this.openVault(errand);
     this.window.search();
     await showKeyboard();
+  }
+
+  private chooseVault(errand: Errand): void {
+    const vaults = store.current.vaults.filter((vault) => !vault.local);
+    if (!vaults.length) return notify("error", TEXT.noVaults);
+    const show = async (vault: Vault): Promise<void> => {
+      await this.read(vault.shareId);
+      if (this.current !== errand) return;
+      if (await putVaultOn(errand.widget, vault)) await hideApp();
+    };
+    this.window.ask(
+      TEXT.widgetShowsVault,
+      vaults.map((vault) => ({ label: vault.name, lead: vaultTile(vault), current: vault.shareId === errand.shareId, run: () => void show(vault).catch((error) => notify("error", message(error))) })),
+    );
+  }
+
+  private chooseNote(errand: Errand): void {
+    const show = async (note: Note): Promise<void> => {
+      if (await putNoteOn(errand.widget, note)) await hideApp();
+    };
+    this.window.pickNote(TEXT.widgetShowsNote, (note) => void show(note).catch((error) => notify("error", message(error))));
+  }
+
+  /** One that was deleted since leaves the app where it is. */
+  private async openNote({ shareId, noteId }: Errand): Promise<void> {
+    if (!noteId) return;
+    if (shareId && !findNote(store.current, noteId)) await this.read(shareId);
+    if (findNote(store.current, noteId)) this.window.openNote(noteId);
+    else notify("error", TEXT.noteGone);
+  }
+
+  private openVault({ kind, shareId }: Errand): void {
+    if (!shareId || !store.current.vaults.some((vault) => vault.shareId === shareId)) return notify("error", TEXT.widgetVaultGone);
+    if (kind === "new") this.window.newNote(shareId);
+    else this.window.openVault(shareId);
   }
 
   private async writeDaily(errand: Errand): Promise<void> {

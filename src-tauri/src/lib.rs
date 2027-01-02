@@ -20,6 +20,8 @@ mod reminders;
 #[cfg(windows)]
 mod single;
 mod storage;
+#[cfg(any(target_os = "android", test))]
+mod tick;
 mod store;
 #[cfg(windows)]
 mod tray;
@@ -638,6 +640,39 @@ async fn set_widget_place(widget: i32, share_id: String, folder_id: Option<Strin
     {
         let _ = (widget, name);
         Ok(())
+    }
+}
+
+/// The widgets of the phone with something of the notes, and the ticks made on them; a computer has none.
+#[tauri::command]
+async fn content_widgets() -> Result<Option<serde_json::Value>, String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::content_widgets).await;
+    #[cfg(not(target_os = "android"))]
+    Ok(None)
+}
+
+/// What widgets show from now on, as a JSON list.
+#[tauri::command]
+async fn show_widgets(views: String, seen: i32) -> Result<(), String> {
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::show_widgets(&views, seen)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = (views, seen);
+        Ok(())
+    }
+}
+
+/// Asks the home screen of the phone for a new widget.
+#[tauri::command]
+async fn pin_widget(view: String) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    return blocking(move || phone::pin_widget(&view)).await;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = view;
+        Ok(false)
     }
 }
 
@@ -1327,6 +1362,9 @@ pub fn run() {
             lock_show_page,
             take_errand,
             set_widget_place,
+            content_widgets,
+            show_widgets,
+            pin_widget,
             show_keyboard,
             store_read,
             store_write,

@@ -100,6 +100,9 @@ export interface Actions {
   /** Deletes an attached file, for good. */
   detach(id: string, file: Attachment): void;
   openShare(id: string): void;
+  /** Puts a note or a vault on the home screen of the phone. */
+  pinNote(id: string): void;
+  pinVault(shareId: string): void;
   openWifiCode(id: string): void;
   sharing: Sharing;
   /** The older versions of a note. */

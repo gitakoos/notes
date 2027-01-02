@@ -46,3 +46,7 @@ rfd = { version = "=0.18.0", default-features = false, features = ["xdg-portal"]
 [target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
 aes-gcm = "=0.11.1"
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# (the one Tauri itself uses)
+jni = "=0.21.1"

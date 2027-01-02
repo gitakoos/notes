@@ -33,13 +33,10 @@ import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import java.io.File
 import java.io.IOException
-import java.security.SecureRandom
 import kotlin.concurrent.thread
 import org.json.JSONArray
+import org.json.JSONObject
 
-private const val KEY_BYTES = 32
-/** Where `phone.rs` lets the CLI keep its session. */
-private const val CLI_FOLDER = "session"
 private const val MAX_STEM_CHARS = 100
 /** What can be the ending of a file's name; a date or a number after a dot is not one. */
 private val ENDING = Regex("[A-Za-z][A-Za-z0-9]{0,9}")
@@ -117,6 +114,19 @@ class RemindersArgs {
   lateinit var soon: String
 }
 
+@InvokeArg
+class WidgetsArgs {
+  /** A JSON list of what each widget shows. */
+  lateinit var views: String
+  /** The last tick the page has read the notes after. */
+  var seen: Int = 0
+}
+
+@InvokeArg
+class PinArgs {
+  lateinit var view: String
+}
+
 /** What the Rust host (`phone.rs`) asks of Android. The page cannot call it. */
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = NOTIFICATIONS)])
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
@@ -140,11 +150,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   @Command
   fun keys(invoke: Invoke) = answer(invoke) {
-    val bytes = readKeys() ?: makeKeys()
-    val hex = { from: Int -> bytes.copyOfRange(from, from + KEY_BYTES).joinToString("") { "%02x".format(it) } }
+    val keys = PhoneKeys.get(activity)
     JSObject().apply {
-      put("store", hex(0))
-      put("cli", hex(KEY_BYTES))
+      put("store", keys.store)
+      put("cli", keys.cli)
     }
   }
 
@@ -205,7 +214,7 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     // (several come as a clip, a single one as the data)
     val clip = result.data?.clipData
     val uris = if (clip != null) List(clip.itemCount) { clip.getItemAt(it).uri } else listOfNotNull(result.data?.data)
-    answer(invoke) { JSObject().apply { put("value", org.json.JSONArray(copiesOf(uris))) } }
+    answer(invoke) { JSObject().apply { put("value", JSONArray(copiesOf(uris))) } }
   }
 
   /** What another app asked to open here, until the page takes it. */
@@ -213,6 +222,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
 
   /** What a widget asked for, with its number, until the page takes it. */
   @Volatile private var errand: Pair<Errand, Int>? = null
+  /** The note of a list it was asked for. */
+  @Volatile private var errandNote: String? = null
   private lateinit var page: WebView
 
   override fun onResume() = AwakeService.forgetOutcome(activity)
@@ -236,7 +247,10 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     if (intent.action == Intent.ACTION_VIEW) intent.data?.takeIf { it.scheme == "content" }?.let { opened = it }
     if (intent.action == Reminders.OPEN_REMINDER) remindedOf = intent.getStringExtra(Reminders.NOTE)
     val widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-    Errand.of(intent)?.takeIf { NoteWidget.isOurs(activity, widget) }?.let { errand = it to widget }
+    Errand.of(intent)?.takeIf { NoteWidget.isOurs(activity, widget) || Content.of(activity, widget) != null }?.let {
+      errandNote = intent.getStringExtra(Errand.NOTE_ID)
+      errand = it to widget
+    }
   }
 
   @Command
@@ -245,11 +259,13 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     errand = null
     activity.intent = Intent(Intent.ACTION_MAIN)
     val place = NoteWidget.placeOf(activity, widget)
+    val view = WidgetStore.view(activity, widget)
     val answer = JSObject().apply {
       put("kind", asked.word)
       put("widget", widget)
-      put("shareId", place?.shareId ?: org.json.JSONObject.NULL)
-      put("folderId", place?.folderId ?: org.json.JSONObject.NULL)
+      put("shareId", place?.shareId ?: view?.getString("shareId") ?: JSONObject.NULL)
+      put("folderId", place?.folderId ?: JSONObject.NULL)
+      put("noteId", errandNote ?: view?.optString("noteId")?.ifEmpty { null } ?: JSONObject.NULL)
     }
     invoke.resolve(JSObject().apply { put("value", answer) })
   }
@@ -289,9 +305,48 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     invoke.resolve()
   }
 
+  /** The widgets on the screen with what was chosen for them, and the ticks the page has not seen yet. */
+  @Command
+  fun contentWidgets(invoke: Invoke) {
+    answer(invoke) {
+      TickJob.resume(activity)
+      val chosen = WidgetStore.placed(activity).toMap()
+      val widgets = ContentWidget.placed(activity).map { (widget, content) ->
+        val view = chosen[widget]
+        JSONObject().put("widget", widget).put("kind", content.word).put("shareId", view?.getString("shareId") ?: JSONObject.NULL).put("noteId", view?.optString("noteId")?.ifEmpty { null } ?: JSONObject.NULL).put("isStale", view?.optBoolean("isStale") == true)
+      }
+      JSObject().apply { put("value", JSONObject().put("widgets", JSONArray(widgets)).put("ticks", WidgetStore.ticksForPage(activity))) }
+    }
+  }
+
+  @Command
+  fun showWidgets(invoke: Invoke) {
+    val args = invoke.parseArgs(WidgetsArgs::class.java)
+    answer(invoke) {
+      WidgetStore.forgetTicks(activity, args.seen)
+      val views = JSONArray(args.views)
+      for (at in 0 until views.length()) {
+        val view = views.getJSONObject(at)
+        val widget = view.getInt("widget")
+        if (Content.of(activity, widget)?.word != view.getString("kind")) continue
+        WidgetStore.show(activity, widget, view)
+        ContentWidget.draw(activity, widget)
+      }
+      null
+    }
+  }
+
+  @Command
+  fun pinWidget(invoke: Invoke) {
+    val view = invoke.parseArgs(PinArgs::class.java).view
+    answer(invoke) { JSObject().apply { put("value", ContentWidget.pin(activity, JSONObject(view))) } }
+  }
+
   @Command
   fun forgetKept(invoke: Invoke) {
     NoteWidget.forgetPlaces(activity)
+    WidgetStore.clear(activity)
+    ContentWidget.drawAll(activity)
     pickedFolder.deleteRecursively()
     invoke.resolve()
   }
@@ -486,27 +541,5 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     val stem = (if (own == null) clean else clean.dropLast(own.length + 1)).take(MAX_STEM_CHARS)
     val whole = if (ending == null) stem else "$stem.$ending"
     return if (whole.isBlank() || whole.all { it == '.' }) "file" else whole
-  }
-
-  private val keysFile get() = File(activity.noBackupFilesDir, "keys.bin")
-
-  /** The kept keys, or null when there are none yet, or when the key store has lost what opens them. */
-  @Synchronized
-  private fun readKeys(): ByteArray? = if (keysFile.exists()) Sealing.open(keysFile.readBytes()) else null
-
-  @Synchronized
-  private fun makeKeys(): ByteArray {
-    readKeys()?.let { return it }
-    // (a session of the CLI encrypted with lost keys would only fail at every call)
-    File(activity.filesDir, CLI_FOLDER).deleteRecursively()
-    Sealing.renew()
-    val bytes = ByteArray(2 * KEY_BYTES).also { SecureRandom().nextBytes(it) }
-    val fresh = File(keysFile.path + ".new")
-    fresh.outputStream().use {
-      it.write(Sealing.seal(bytes))
-      it.fd.sync()
-    }
-    check(fresh.renameTo(keysFile)) { "the keys could not be kept" }
-    return bytes
   }
 }

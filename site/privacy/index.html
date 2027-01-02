@@ -94,7 +94,7 @@
           <li><strong>Log</strong> of the last 1,000 events, such as "note saved, 742 ms" or "offline", encrypted. It contains no names, note text, email addresses or IDs. It leaves your device only if you copy or save it yourself, under Settings, Log.</li>
           <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted. They contain nothing about your notes or account, only the address of your own model if you entered one.</li>
           <li><strong>Reminders</strong>: your system shows the notifications. By default they contain only the time. If you turn on note text for reminders in the settings, they also show the line and the title of the note, and Windows then stores that text unencrypted until you dismiss the notification. On Linux and Android the reminders are encrypted.</li>
-          <li><strong>Widgets</strong>: the name and ID of the chosen vault and folder, encrypted. The names are also visible on your home screen.</li>
+          <li><strong>Widgets</strong>: the names and IDs of the vaults, folders and notes you chose, and for a note or vault widget the text it shows, encrypted. Everything on a widget is visible on your home screen. With app lock on, these widgets only show names unless you allow more in the settings. Hidden fields are never shown.</li>
           <li><strong>App lock on Linux</strong>: a value derived from the password, encrypted. The password itself is not stored. On Windows and Android the system checks your PIN, face or fingerprint and only tells Notes the result.</li>
           <li><strong>Proton session</strong>, encrypted, with its key in the Windows credential store, your Linux keyring or your phone's key store.</li>
         </ul>
@@ -133,6 +133,7 @@
           <li><strong>Internet</strong>, for the connections listed above.</li>
           <li><strong>Foreground service</strong>, to keep the connection open while you sign in or while your last changes are being saved.</li>
           <li><strong>Alarms and start after a reboot</strong>, to show your reminders on time, also after the phone was restarted.</li>
+          <li><strong>Network state</strong>, to save a to-do you ticked on a widget once you are online.</li>
           <li><strong>Notifications</strong>, only for reminders, while you sign in, and to show that your changes are being saved. Android 13 and newer asks you first.</li>
         </ul>
         <p>Android grants the others automatically. Notes does not ask for access to your files, camera, contacts or location. It can only read files you choose. Android backup and device transfer are turned off, so you sign in again on a new phone. On Android 13 and newer, the app's content is hidden in the list of recent apps. On older versions it is hidden only while app lock is on.</p>

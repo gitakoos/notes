@@ -426,17 +426,22 @@ function wordsIn(src: string, from: number, to: number): Words[] {
 
 const withoutSigns = (src: string, from: number, to: number): string => wordsIn(src, from, to).map(({ text }) => text).join("");
 
-/** The text of a note without its marks. */
-export function plainText(src: string): string {
-  return parseLines(src)
-    .filter(({ kind }) => kind !== "fence" && kind !== "rule" && kind !== "columns")
-    .map((line) => {
-      if (line.kind === "code") return src.slice(line.from, line.to);
-      if (line.row) return line.row.cells.map(({ from, to }) => withoutSigns(src, from, to)).join("\t");
-      return withoutSigns(src, line.contentFrom, line.to);
-    })
-    .join("\n");
+const hasWords = ({ kind }: Line): boolean => kind !== "fence" && kind !== "rule" && kind !== "columns";
+
+/** The words of one line without its marks. */
+export function lineWords(src: string, line: Line): string {
+  if (!hasWords(line)) return "";
+  if (line.kind === "code") return src.slice(line.from, line.to);
+  if (line.row) return line.row.cells.map(({ from, to }) => withoutSigns(src, from, to)).join("\t");
+  return withoutSigns(src, line.contentFrom, line.to);
 }
+
+/** The text of a note without its marks. */
+export const plainText = (src: string): string =>
+  parseLines(src)
+    .filter(hasWords)
+    .map((line) => lineWords(src, line))
+    .join("\n");
 
 /** A line of the start of a note; a task has its box. */
 export interface PreviewLine {

@@ -30,7 +30,7 @@ const parts: Part[] = [
   },
   {
     title: "On your phone too",
-    text: "Recent notes, all your vaults, and a widget for search and the daily note.",
+    text: "Recent notes, all your vaults, and widgets for search, a note or a vault.",
     has: [
       ["today", "Daily note from the home screen"],
       ["lock", "Screen lock"],

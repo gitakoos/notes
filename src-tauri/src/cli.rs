@@ -296,15 +296,33 @@ fn read_bytes(mut out: impl Read) -> Vec<u8> {
     bytes
 }
 
+/// Reads an item and sends what `change` makes of it, with no other call of the app between the two. Without a change only the first runs.
+#[cfg(target_os = "android")]
+pub fn read_and_change(view: Vec<String>, limit: Duration, change: impl FnOnce(CliResult) -> Result<Option<(Vec<String>, String)>, String>) -> Result<Option<CliResult>, String> {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let told = |args: Vec<String>, feed: Option<Feed>| {
+        let started = Instant::now();
+        let result = talk_in_turn(&args, feed, read_bytes, limit).map(|end| end.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()));
+        crate::log::called(&args, started, &result);
+        result
+    };
+    let Some((args, words)) = change(told(view, None)?)? else { return Ok(None) };
+    told(args, Some(Box::new(move |pipe| pipe.write_all(words.as_bytes()).map_err(|e| e.to_string())))).map(Some)
+}
+
 fn run_quietly(args: &[String], stdin: Option<String>, limit: Duration) -> Result<CliResult, String> {
     let feed = stdin.map(|text| -> Feed { Box::new(move |pipe| pipe.write_all(text.as_bytes()).map_err(|e| e.to_string())) });
     Ok(talk(args, feed, read_bytes, limit)?.told(|bytes| String::from_utf8_lossy(&bytes).into_owned()))
 }
 
 fn talk<T: Send + 'static>(args: &[String], feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
-    let _call = Call::start()?;
     #[cfg(target_os = "android")]
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    talk_in_turn(args, feed, take, limit)
+}
+
+fn talk_in_turn<T: Send + 'static>(args: &[String], feed: Option<Feed>, take: impl FnOnce(ChildStdout) -> T + Send + 'static, limit: Duration) -> Result<End<T>, String> {
+    let _call = Call::start()?;
     let mut command = program()?;
     command.args(args);
     converse(command, feed, take, limit)

@@ -175,7 +175,9 @@ The window's own buttons stand over the note, with the tabs at their left; an em
 
 ### Widget
 
-One widget with two parts, the search and today's note, each with an icon and words; under "today's note" stands the place it goes to. Four cells wide and one high: beside each other. From 120 dp of height: under each other. Its colours are `--bg` for the frame, `--surface` (light) or `--menu` (dark) for the parts, `--fg` and `--fg-dim` for the words, after the system's theme; the corners are the system's, 24 and 16 dp before Android 12. The values are in `res/values/widget.xml` and `values-night`.
+The search and today's note: two parts, the search and today's note, each with an icon and words; under "today's note" stands the place it goes to. Four cells wide and one high: beside each other. From 120 dp of height: under each other. Its colours are `--bg` for the frame, `--surface` (light) or `--menu` (dark) for the parts, `--fg` and `--fg-dim` for the words, after the system's theme; the corners are the system's, 24 and 16 dp before Android 12. The values are in `res/values/widget.xml` and `values-night`.
+
+A note and a vault each have a widget that is one surface, `--surface` (light) or `--bg` (dark), with 8 dp around. The head is 40 dp high: the name in 17 sp medium, at its right one 40 dp button with 12 dp corners (a pencil, or a plus for a new note), for a vault its 32 dp tile before the name. Under it the lines of the note: a task has a 22 dp box and is at least 40 dp high, a ticked one is dimmed and struck through, a heading is medium, other text dimmed. The notes of a vault are rows with 12 dp corners and 6 dp between them, the title and one line of the text. Under 110 dp of height only the head is left, under 180 dp of width a note has no pencil. What there is to say (nothing chosen, the app lock, a tick that was not saved) is one dimmed line under the name.
 
 ## Website
 

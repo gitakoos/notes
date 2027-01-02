@@ -13,4 +13,20 @@
     <string name="widget_search">Buscar</string>
     <string name="widget_daily">Nota de hoy</string>
     <string name="widget_no_place">Elegir un lugar</string>
+    <string name="widget_note_name">Nota</string>
+    <string name="widget_note_about">Una nota con tareas que puedes marcar</string>
+    <string name="widget_vault_name">Bóveda</string>
+    <string name="widget_vault_about">Nota nueva y las notas de una bóveda</string>
+    <string name="widget_choose_note">Toca para elegir una nota</string>
+    <string name="widget_choose_vault">Toca para elegir una bóveda</string>
+    <string name="widget_covered">El bloqueo de la aplicación está activado. Toca para abrir.</string>
+    <string name="widget_stale">La última marca no se guardó. Abre Notes para actualizar.</string>
+    <string name="widget_edit">Editar</string>
+    <string name="widget_new">Nota nueva</string>
+    <string name="widget_sample_title">Compra</string>
+    <string name="widget_sample_1">Leche</string>
+    <string name="widget_sample_2">Pan</string>
+    <string name="widget_sample_3">Lavavajillas</string>
+    <string name="widget_sample_4">Colores de pintura</string>
+    <string name="widget_sample_5">Salón, blanco cálido</string>
 </resources>

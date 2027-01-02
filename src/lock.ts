@@ -93,16 +93,16 @@ export const drawn = (): Promise<void> => {
   return Promise.race([seen, new Promise<void>((resolve) => setTimeout(resolve, within))]);
 };
 
-let onLock = (): void => undefined;
+const onLock: (() => void)[] = [];
 
 /** Runs when the lock was turned on or off. */
-export const whenLockChanges = (run: () => void): void => void (onLock = run);
+export const whenLockChanges = (run: () => void): void => void onLock.push(run);
 
-/** Turns the lock on or off. */
+/** Turns the lock on or off. Either way the widgets get covered by it again. */
 export function setLock(on: boolean): void {
-  changeSettings({ lock: on });
+  changeSettings({ lock: on, widgetsPastLock: false });
   void lockHost.hidePreview(on);
-  onLock();
+  for (const run of onLock) run();
 }
 
 /** Signing out takes everything with it, the lock and its password too. */

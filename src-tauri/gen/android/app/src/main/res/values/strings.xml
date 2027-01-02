@@ -15,4 +15,20 @@
     <string name="widget_search">Search</string>
     <string name="widget_daily">Today\'s note</string>
     <string name="widget_no_place">Choose a place</string>
+    <string name="widget_note_name">Note</string>
+    <string name="widget_note_about">One note, with to-dos you can tick</string>
+    <string name="widget_vault_name">Vault</string>
+    <string name="widget_vault_about">New note and the notes of a vault</string>
+    <string name="widget_choose_note">Tap to choose a note</string>
+    <string name="widget_choose_vault">Tap to choose a vault</string>
+    <string name="widget_covered">The app lock is on. Tap to open.</string>
+    <string name="widget_stale">The last tick was not saved. Open Notes to update.</string>
+    <string name="widget_edit">Edit</string>
+    <string name="widget_new">New note</string>
+    <string name="widget_sample_title">Shopping</string>
+    <string name="widget_sample_1">Milk</string>
+    <string name="widget_sample_2">Bread</string>
+    <string name="widget_sample_3">Washing-up liquid</string>
+    <string name="widget_sample_4">Paint colours</string>
+    <string name="widget_sample_5">Living room, warm white</string>
 </resources>

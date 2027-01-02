@@ -23,7 +23,12 @@ private const val NEW_MS = 5_000L
 enum class Errand(val word: String) {
   SEARCH("search"),
   DAILY("daily"),
-  PLACE("place");
+  PLACE("place"),
+  CHOOSE_NOTE("choose-note"),
+  CHOOSE_VAULT("choose-vault"),
+  NOTE("note"),
+  VAULT("vault"),
+  NEW("new");
 
   fun intent(context: Context, widget: Int): Intent =
     Intent(context, MainActivity::class.java)
@@ -33,6 +38,8 @@ enum class Errand(val word: String) {
 
   companion object {
     private const val ACTIONS = "eu.akoos.notes."
+    /** The extra with the note that was tapped in a list. */
+    const val NOTE_ID = "note"
 
     fun of(intent: Intent?): Errand? = entries.find { ACTIONS + it.name == intent?.action }
   }
@@ -53,6 +60,13 @@ class NoteWidget : AppWidgetProvider() {
     private fun places(context: Context) = context.getSharedPreferences(PLACES, Context.MODE_PRIVATE)
 
     fun isOurs(context: Context, widget: Int): Boolean = AppWidgetManager.getInstance(context).getAppWidgetInfo(widget)?.provider == ComponentName(context, NoteWidget::class.java)
+
+    /** Remembers when a widget was first seen. */
+    fun keepAge(context: Context, widget: Int) {
+      if (!places(context).contains(SINCE + widget)) places(context).edit().putLong(SINCE + widget, System.currentTimeMillis()).apply()
+    }
+
+    fun forgetAge(context: Context, widgets: IntArray) = places(context).edit().apply { widgets.forEach { remove(SINCE + it) } }.apply()
 
     /** Whether the launcher is still putting the widget on the screen. */
     fun isNew(context: Context, widget: Int): Boolean = System.currentTimeMillis() - places(context).getLong(SINCE + widget, 0) in 0 until NEW_MS
@@ -95,7 +109,7 @@ class NoteWidget : AppWidgetProvider() {
     }
 
     fun draw(context: Context, widget: Int) {
-      if (!places(context).contains(SINCE + widget)) places(context).edit().putLong(SINCE + widget, System.currentTimeMillis()).apply()
+      keepAge(context, widget)
       sealOld(context, widget)
       val manager = AppWidgetManager.getInstance(context)
       val isTall = manager.getAppWidgetOptions(widget).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= TALL_DP

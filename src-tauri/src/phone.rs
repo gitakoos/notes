@@ -44,6 +44,7 @@ pub struct Errand {
     widget: i32,
     share_id: Option<String>,
     folder_id: Option<String>,
+    note_id: Option<String>,
 }
 
 pub fn plugin() -> TauriPlugin<Wry> {
@@ -70,6 +71,13 @@ fn remembered<T: DeserializeOwned>(cell: &'static OnceLock<T>, command: &str) ->
     }
     let fresh = ask(command, ())?;
     Ok(cell.get_or_init(|| fresh))
+}
+
+/// Takes the places and the keys from a widget, which works without the window. What is known already stays.
+pub fn know(asked: &str) -> Result<(), String> {
+    let _ = PLACES.set(serde_json::from_str(asked).map_err(|e| e.to_string())?);
+    let _ = KEYS.set(serde_json::from_str(asked).map_err(|e| e.to_string())?);
+    Ok(())
 }
 
 pub fn places() -> Result<&'static Places, String> {
@@ -146,7 +154,22 @@ pub fn set_widget_place(widget: i32, share_id: &str, folder_id: Option<&str>, na
     ask("setWidgetPlace", json!({ "widget": widget, "shareId": share_id, "folderId": folder_id, "name": name }))
 }
 
-/// Deletes the places of the widgets and the copies of picked files.
+/// The widgets with something of the notes, and the ticks made on them, as JSON for the page.
+pub fn content_widgets() -> Result<Option<serde_json::Value>, String> {
+    ask_value("contentWidgets", ())
+}
+
+/// What widgets show from now on, sealed on the phone.
+pub fn show_widgets(views: &str, seen: i32) -> Result<(), String> {
+    ask("showWidgets", json!({ "views": views, "seen": seen }))
+}
+
+/// Asks the launcher for a new widget; false when it cannot do that.
+pub fn pin_widget(view: &str) -> Result<bool, String> {
+    Ok(ask_value("pinWidget", json!({ "view": view }))?.unwrap_or(false))
+}
+
+/// Deletes the widgets' places and contents, and the copies of picked files.
 pub fn forget_kept() -> Result<(), String> {
     ask("forgetKept", ())
 }

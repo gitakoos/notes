@@ -437,6 +437,12 @@ export class App {
     openPalette(this.state, this.actions, this.menu, scope, ({ from, to }: Range) => this.note?.view.reveal(from, to));
   }
 
+  /** Lets the user look for a note, to do something else with it than open it. */
+  pickNote(question: string, run: (note: Note) => void): void {
+    if (this.state?.phase !== "ready") return;
+    openPalette(this.state, this.actions, this.menu, "all", () => undefined, { question, run });
+  }
+
   private onKey(event: KeyboardEvent): void {
     if (isDialogOpen() || isNaming() || event.defaultPrevented) return;
     if (this.settings.isOpen) return this.settings.onKey(event);
@@ -527,7 +533,8 @@ export class App {
   /** At the right of the path: one button that shows the mode and changes it, on a phone the end of the writing; then the versions, sharing and the menu of the note. */
   /** What is done with the open note. */
   private itemsOf(note: Note): MenuItem[] {
-    return noteItems(this.actions, note, openContent(this.state!), this.menu, () => this.note?.view.renameTitle());
+    // (a new note gets its Proton id while it is open)
+    return noteItems(this.actions, findNote(this.state!, note.id) ?? note, openContent(this.state!), this.menu, () => this.note?.view.renameTitle());
   }
 
   private noteTools(state: AppState, note: Note): HTMLElement {

@@ -169,7 +169,8 @@ export const groups: Group[] = [
     pictures: [phone("vaults", "The home page"), { name: "widget", width: 1080, height: 500, alt: "The widget on the home screen" }],
     features: [
       android("Home page", "Your four most recent notes and all vaults"),
-      android("Widget", "Search and daily note on your home screen. Each widget can use its own vault and folder"),
+      android("Search widget", "Search and daily note on your home screen. Each widget can use its own vault and folder"),
+      android("Note and vault widgets", "Tick to-dos without opening the app, or keep a vault with its notes on your home screen. With app lock on, they only show names unless you allow more"),
       android("Formatting bar", "Undo and formatting above the keyboard"),
       android("Date groups", "Notes grouped by today, yesterday, last 7 days, last 30 days and month"),
       android("Open with", "Open PDFs, images, text, audio and video from other apps in Notes"),

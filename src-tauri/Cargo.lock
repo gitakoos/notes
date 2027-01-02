@@ -2101,6 +2101,7 @@ dependencies = [
  "gio",
  "glib",
  "gtk",
+ "jni",
  "rfd",
  "ring",
  "serde",

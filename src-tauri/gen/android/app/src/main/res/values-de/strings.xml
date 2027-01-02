@@ -13,4 +13,20 @@
     <string name="widget_search">Suchen</string>
     <string name="widget_daily">Heutige Notiz</string>
     <string name="widget_no_place">Ort wählen</string>
+    <string name="widget_note_name">Notiz</string>
+    <string name="widget_note_about">Eine Notiz mit Aufgaben zum Abhaken</string>
+    <string name="widget_vault_name">Tresor</string>
+    <string name="widget_vault_about">Neue Notiz und die Notizen eines Tresors</string>
+    <string name="widget_choose_note">Tippe, um eine Notiz zu wählen</string>
+    <string name="widget_choose_vault">Tippe, um einen Tresor zu wählen</string>
+    <string name="widget_covered">Die App-Sperre ist aktiv. Tippe zum Öffnen.</string>
+    <string name="widget_stale">Das letzte Häkchen wurde nicht gespeichert. Öffne Notes zum Aktualisieren.</string>
+    <string name="widget_edit">Bearbeiten</string>
+    <string name="widget_new">Neue Notiz</string>
+    <string name="widget_sample_title">Einkauf</string>
+    <string name="widget_sample_1">Milch</string>
+    <string name="widget_sample_2">Brot</string>
+    <string name="widget_sample_3">Spülmittel</string>
+    <string name="widget_sample_4">Wandfarben</string>
+    <string name="widget_sample_5">Wohnzimmer, warmweiß</string>
 </resources>

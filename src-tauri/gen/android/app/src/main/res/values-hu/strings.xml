@@ -13,4 +13,20 @@
     <string name="widget_search">Keresés</string>
     <string name="widget_daily">Mai jegyzet</string>
     <string name="widget_no_place">Válassz helyet</string>
+    <string name="widget_note_name">Jegyzet</string>
+    <string name="widget_note_about">Egy jegyzet, a teendői kipipálhatók</string>
+    <string name="widget_vault_name">Széf</string>
+    <string name="widget_vault_about">Új jegyzet és egy széf jegyzetei</string>
+    <string name="widget_choose_note">Koppints egy jegyzet kiválasztásához</string>
+    <string name="widget_choose_vault">Koppints egy széf kiválasztásához</string>
+    <string name="widget_covered">Az alkalmazászár be van kapcsolva. Koppints a megnyitáshoz.</string>
+    <string name="widget_stale">Az utolsó pipa nem mentődött. Nyisd meg a Notest a frissítéshez.</string>
+    <string name="widget_edit">Szerkesztés</string>
+    <string name="widget_new">Új jegyzet</string>
+    <string name="widget_sample_title">Bevásárlás</string>
+    <string name="widget_sample_1">Tej</string>
+    <string name="widget_sample_2">Kenyér</string>
+    <string name="widget_sample_3">Mosogatószer</string>
+    <string name="widget_sample_4">Festékszínek</string>
+    <string name="widget_sample_5">Nappali, törtfehér</string>
 </resources>

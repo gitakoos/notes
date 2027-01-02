@@ -32,6 +32,7 @@ import { canShare, canWrite, countUnsaved, findNote, folderBeside, homelessNotes
 import { besideTab, tabAfter, tabNotes, withNote } from "./tabs";
 import { TEXT } from "./text";
 import { watchTray } from "./tray";
+import { pinNote, pinVault, stopWidgets, watchWidgets } from "./widgets";
 import { App } from "./ui/app";
 import { showCutNames } from "./ui/whole-names";
 import { openGraph } from "./ui/graph";
@@ -340,7 +341,13 @@ const actions: ConstructorParameters<typeof App>[1] = {
     // (without the password of the lock there is no way to the notes, so what cannot be saved must not hold back the sign-out)
     if (isUnsaved && !store.current.locked) throw new Error(TEXT.signOutUnsaved);
     if ((isUnsaved || homeless) && !mayLose) throw new LossError(isUnsaved ? TEXT.signOutStuck : TEXT.signOutLost);
-    await signOut();
+    await stopWidgets(true);
+    try {
+      await signOut();
+    } catch (error) {
+      await stopWidgets(false);
+      throw error;
+    }
     const left = await Promise.allSettled([forgetReminders(), forgetKept(), setKey(""), forgetLock(), forgetLast(), logHost.clear()]);
     const failed = left.find((result) => result.status === "rejected");
     if (failed) throw failed.reason;
@@ -586,6 +593,20 @@ const actions: ConstructorParameters<typeof App>[1] = {
     const hasTwin = note && shownFiles(note, store.current.files[id]).list.some(({ id: other, name }) => other !== file.id && name.toLowerCase() === file.name.toLowerCase());
     if (!hasTwin) takeOutPicture(id, file.name);
   },
+  pinNote(id) {
+    app.commit();
+    const note = findNote(store.current, id);
+    if (note) pinNote(note);
+  },
+  pinVault(shareId) {
+    const vault = store.current.vaults.find((one) => one.shareId === shareId);
+    if (!vault) return;
+    const isKnown = store.current.contents[shareId] ? Promise.resolve() : busy(TEXT.loadingNotes, () => readVault(shareId));
+    void Promise.resolve(isKnown).then(
+      () => pinVault(vault),
+      (error) => notify("error", message(error)),
+    );
+  },
   openShare(id) {
     app.commit();
     const note = findNote(store.current, id);
@@ -700,7 +721,12 @@ const errands = new Errands({
   search: () => app.search("all"),
   ask: (question, choices) => app.choose(question, choices),
   writeDaily: (shareId, folderId) => void openDailyIn(shareId, folderId),
+  pickNote: (question, run) => app.pickNote(question, run),
+  openNote: (id) => actions.openNote(id),
+  openVault: (shareId) => actions.openVault(shareId),
+  newNote: (shareId) => actions.newNoteIn(shareId),
 });
+watchWidgets();
 
 if (isPhone) {
   // (for the reminders, and for what is saved after the app was left; Android asks twice at most)
