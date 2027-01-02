@@ -166,7 +166,7 @@ export const groups: Group[] = [
     id: "android",
     title: "Android app",
     lead: "For Android 8 and newer.",
-    pictures: [phone("vaults", "The home page"), { name: "widget", width: 1080, height: 500, alt: "The widget on the home screen" }],
+    pictures: [phone("vaults", "The home page"), { name: "widget", width: 720, height: 1153, alt: "Widgets with a note, the search and a vault on the home screen" }],
     features: [
       android("Home page", "Your four most recent notes and all vaults"),
       android("Search widget", "Search and daily note on your home screen. Each widget can use its own vault and folder"),

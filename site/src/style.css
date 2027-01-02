@@ -18,6 +18,7 @@
   --footer: 7rem;
   --side: 13rem;
   --phone-shot: 16rem;
+  --phone-pair: 40rem;
   --part-words: 22rem;
   --part-gap: 5rem;
   --frame: 30rem;
@@ -469,6 +470,11 @@ td {
 .group-shots picture {
   flex: var(--ratio) 1 0;
   min-width: 0;
+}
+
+/* (without a wide one they would fill the whole page) */
+.group-shots:not(:has(.is-wide-shot)) {
+  max-width: var(--phone-pair);
 }
 
 .group-shots img {

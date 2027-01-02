@@ -45,6 +45,10 @@ To update, install the new version over the old one.
   <img src="docs/images/phones.png" width="720" alt="The home page, a note, and a note with a hidden value and a one-time code on a phone">
 </p>
 
+<p align="center">
+  <img src="docs/images/widgets.png" width="300" alt="Widgets with a note, the search and a vault on the Android home screen">
+</p>
+
 ## Your data
 
 You sign in on Proton's page, so the app never sees your Proton password. If your account has an extra password for Proton Pass, the app asks for it once and does not save it. The sign-in is for the whole Pass account, but the included `pass-cli` gives out no logins, cards, aliases or identities. There is no server in between and no tracking. The local copy is encrypted and deleted when you sign out. The settings show what is stored and how big it is. See the [privacy page](https://www.notesforproton.eu/privacy/) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details.
