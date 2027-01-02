@@ -88,10 +88,15 @@ export function signInFailure(complaint: string): Error {
   return new Error(reason || error.message, { cause: error.cause });
 }
 
-/** The web sign-in; false when it was given up. */
-export async function signIn(): Promise<boolean> {
+/** Gives the sign-in the extra password it asked for. */
+export const giveExtraPassword = async (password: string): Promise<void> => (inApp() ? invoke("pass_login_extra_password", { password }) : undefined);
+
+/** The web sign-in; false when it was given up. `askExtra` is called when it wants the extra password of Proton Pass, again after a wrong one. */
+export async function signIn(askExtra: () => void): Promise<boolean> {
   if (!inApp()) return true;
-  return invoke<boolean>("pass_login").catch((error: unknown) => {
+  const onExtraPassword = new Channel<null>();
+  onExtraPassword.onmessage = askExtra;
+  return invoke<boolean>("pass_login", { onExtraPassword }).catch((error: unknown) => {
     throw typeof error === "string" ? signInFailure(error) : error;
   });
 }

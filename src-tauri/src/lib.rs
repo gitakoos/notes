@@ -161,12 +161,14 @@ async fn pass_info() -> Result<CliResult, String> {
     blocking(|| cli::account(CALL_LIMIT)).await
 }
 
-/// The web sign-in in the browser. Nothing it prints is passed on (it can carry the sign-in link).
+/// The web sign-in in the browser. Nothing it prints is passed on (it can carry the sign-in link), only that it asks for the extra password, every time it does.
 #[tauri::command]
-async fn pass_login() -> Result<bool, String> {
+async fn pass_login(on_extra_password: Channel<()>) -> Result<bool, String> {
     blocking(|| {
         let started = Instant::now();
-        let result = cli::sign_in(LOGIN_LIMIT);
+        let result = cli::sign_in(LOGIN_LIMIT, move || {
+            let _ = on_extra_password.send(());
+        });
         log::ended("proton", "sign_in", started, &result);
         if !matches!(result, Ok(true)) {
             let _ = cli::account(CALL_LIMIT);
@@ -174,6 +176,11 @@ async fn pass_login() -> Result<bool, String> {
         result
     })
     .await
+}
+
+#[tauri::command]
+async fn pass_login_extra_password(password: String) -> Result<(), String> {
+    blocking(move || cli::give_extra_password(&password)).await
 }
 
 #[tauri::command]
@@ -1177,6 +1184,7 @@ pub fn run() {
             move_window,
             pass_info,
             pass_login,
+            pass_login_extra_password,
             pass_login_give_up,
             pass_logout,
             pass_vaults,

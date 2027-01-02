@@ -4428,6 +4428,10 @@ textarea.field-input {
   text-wrap: balance;
 }
 
+.welcome-words > .hint + .password-line {
+  margin-top: var(--space-3);
+}
+
 .welcome-words .pill {
   margin-top: var(--space-4);
   padding: 0 var(--space-5);

@@ -5,6 +5,7 @@ import { TEXT } from "../text";
 import type { Actions } from "./actions";
 import { button, el, icon } from "./dom";
 import { play } from "./motion";
+import { passwordLine } from "./password-line";
 
 const WAITING: ReadonlySet<Stage> = new Set(["browser", "proton", "vaults"]);
 
@@ -22,19 +23,26 @@ export class WelcomePage {
 
   render(state: AppState): void {
     const stage = stageOf(state);
-    const key = `${stage} ${state.error}`;
+    const key = `${stage} ${state.extraPassword} ${state.error}`;
     if (key === this.shown) return;
     this.shown = key;
     this.mark.classList.toggle("is-waiting", WAITING.has(stage));
-    this.words.replaceChildren(...this.wordsOf(stage, state.error));
+    this.words.replaceChildren(...this.wordsOf(stage, state));
     play(this.words);
+    if (stage === "extra-password") this.words.querySelector("input")?.focus();
   }
 
-  private wordsOf(stage: Stage, error: string): HTMLElement[] {
+  private wordsOf(stage: Stage, { error, extraPassword }: AppState): HTMLElement[] {
     const title = (words: string): HTMLElement => el("h1", "place-title", [words]);
     const hint = (words: string): HTMLElement => el("p", "hint", [words]);
     if (stage === "sign-in") return [title(TEXT.signInTitle), hint(TEXT.signInHint), button("pill pill-strong", TEXT.signIn, () => this.actions.signIn())];
-    if (stage === "browser") return [title(TEXT.signingIn), hint(isPhone ? TEXT.signingInPhone : TEXT.signingInHint), button("pill", TEXT.cancel, () => this.actions.giveUpSignIn())];
+    const cancel = (): HTMLElement => button("pill", TEXT.cancel, () => this.actions.giveUpSignIn());
+    if (stage === "browser") return [title(TEXT.signingIn), hint(isPhone ? TEXT.signingInPhone : TEXT.signingInHint), cancel()];
+    if (stage === "extra-password") {
+      const field = passwordLine((password) => this.actions.giveExtraPassword(password).then(() => ""), extraPassword === "wrong" ? TEXT.wrongPassword : "", TEXT.signIn);
+      return [title(TEXT.extraPassword), hint(TEXT.extraPasswordHint), field, cancel()];
+    }
+    if (stage === "proton" && extraPassword === "given") return [title(TEXT.connecting), cancel()];
     if (stage === "error") return [title(TEXT.noConnect), el("p", "hint is-error", [error]), button("pill pill-strong", TEXT.retry, () => this.actions.reload())];
     return [title(stage === "vaults" ? TEXT.loadingVaults : TEXT.connecting)];
   }

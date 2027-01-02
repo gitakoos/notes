@@ -21,6 +21,7 @@ export interface Sharing {
 export interface Actions {
   signIn(): void;
   giveUpSignIn(): void;
+  giveExtraPassword(password: string): Promise<void>;
   /** Refuses while something is not in Proton. A note whose vault is gone can never get there: with `mayLose` it is given up. */
   signOut(mayLose: boolean): Promise<void>;
   reload(): void;

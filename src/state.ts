@@ -50,6 +50,8 @@ export interface AppState {
   files: Record<string, Files>;
   /** The sign-in waits for the browser, or it is done and the vaults are on their way. */
   signingIn: "browser" | "done" | null;
+  /** The sign-in asks for the extra password of Proton Pass: for the first time, after a wrong one, or it has it and checks it. */
+  extraPassword: "wanted" | "wrong" | "given" | null;
   /** The vaults whose notes are read for the first time in this round; empty when it is over. */
   indexing: ReadonlySet<string>;
   refreshing: boolean;
@@ -88,6 +90,7 @@ export const INITIAL_STATE: AppState = {
   expanded: new Set(),
   files: {},
   signingIn: null,
+  extraPassword: null,
   indexing: new Set(),
   refreshing: false,
   refreshedAt: null,
@@ -100,10 +103,11 @@ export const INITIAL_STATE: AppState = {
 };
 
 /** What the page before the vaults is about: the sign-in, what is waited for, or what went wrong. */
-export type Stage = "sign-in" | "browser" | "proton" | "vaults" | "error";
+export type Stage = "sign-in" | "browser" | "extra-password" | "proton" | "vaults" | "error";
 
-export function stageOf({ phase, signingIn, account }: Pick<AppState, "phase" | "signingIn" | "account">): Stage {
+export function stageOf({ phase, signingIn, extraPassword, account }: Pick<AppState, "phase" | "signingIn" | "extraPassword" | "account">): Stage {
   if (phase === "error") return "error";
+  if (signingIn === "browser" && extraPassword) return extraPassword === "given" ? "proton" : "extra-password";
   if (signingIn) return signingIn === "browser" ? "browser" : "vaults";
   if (phase === "login") return "sign-in";
   return account ? "vaults" : "proton";

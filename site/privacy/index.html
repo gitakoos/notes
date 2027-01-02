@@ -32,7 +32,7 @@
         <h2 id="summary">Summary</h2>
         <ul>
           <li>Your notes are stored in your Proton Pass account. Notes reads and writes them through <code>pass-cli</code>, Proton's open source command line tool, <a href="/pass-cli/">modified for notes</a>. They are encrypted before they leave your device.</li>
-          <li>You sign in on Proton's page in your browser. Notes never sees your Proton password.</li>
+          <li>You sign in on Proton's page in your browser. Notes never sees your Proton password. If your account has an extra password for Proton Pass, Notes asks for it, passes it to the included <code>pass-cli</code> for the sign-in, and does not save it.</li>
           <li>Signing in gives access to your whole Proton Pass account, because Proton has no sign-in for notes only. The included <code>pass-cli</code> decrypts the items of a vault in memory to find the notes. It never passes on logins, cards, aliases or identities, and its commands for exporting or reading passwords are removed.</li>
           <li>There are no ads, no analytics and no crash reports. The usage statistics of <code>pass-cli</code> are turned off.</li>
           <li>Notes has no server of its own. The developer does not receive any of your data.</li>

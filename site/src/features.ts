@@ -27,7 +27,7 @@ const pair = (onPhone: string, onDesktop: string, alt: string): Picture[] => [ph
 
 /** From the sign-in to the second device. */
 export const way: string[] = [
-  "Sign in with your Proton account in the browser. Notes never sees your password.",
+  "Sign in with your Proton account in the browser. Notes never sees your Proton password.",
   "Pick a vault. Notes shows the notes in it, not your logins or cards.",
   "Write. Every change is encrypted and saved on your device immediately.",
   "Changes sync to Proton 30 seconds after you stop typing, or when you leave the note or close the app.",

@@ -32,7 +32,7 @@ const KNOWN: readonly (readonly [RegExp, string])[] = [
   [/the waiting file is gone|the kept file is damaged/, TEXT.fileGone],
   [/the file cannot be read/, TEXT.notShown],
   [/Cannot open file/, TEXT.fileNotRead],
-  [/extra password/, TEXT.extraPassword],
+  [/too many incorrect extra password attempts/i, TEXT.extraPasswordFailed],
   [/too many files/, TEXT.tooManyFiles],
   [/the file could not be written|the folder could not be made/, TEXT.fileNotWritten],
   [/^the clipboard/, TEXT.clipboardFailed],

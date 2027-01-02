@@ -6,7 +6,7 @@ import { listAgain, loadFiles } from "./attached";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { closeOpened, copySecret, createLink, deleteLink, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { closeOpened, copySecret, createLink, deleteLink, giveExtraPassword, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { createHands } from "./hands";
 import { ICONS } from "./icons";
@@ -312,8 +312,8 @@ async function writeIn(shareId: string, write: () => void): Promise<void> {
 
 const actions: ConstructorParameters<typeof App>[1] = {
   signIn() {
-    store.set({ phase: "login", signingIn: "browser", error: "" });
-    void signIn().then(
+    store.set({ phase: "login", signingIn: "browser", extraPassword: null, error: "" });
+    void signIn(() => store.set({ extraPassword: store.current.extraPassword ? "wrong" : "wanted" })).then(
       (ok) => {
         if (ok) void connectSignedIn();
         else store.set({ signingIn: null });
@@ -322,6 +322,10 @@ const actions: ConstructorParameters<typeof App>[1] = {
     );
   },
   giveUpSignIn: () => void giveUpSignIn(),
+  async giveExtraPassword(password) {
+    store.set({ extraPassword: "given" });
+    await giveExtraPassword(password).catch(giveUpSignIn);
+  },
   async signOut(mayLose) {
     app.stopAsking();
     app.commit();

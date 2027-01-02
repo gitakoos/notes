@@ -4083,15 +4083,6 @@
    "within": "pass-cli"
   },
   {
-   "name": "rpassword",
-   "version": "7.5.5",
-   "licence": "Apache-2.0",
-   "texts": [
-    145
-   ],
-   "within": "pass-cli"
-  },
-  {
    "name": "rsa",
    "version": "0.10.0",
    "licence": "MIT OR Apache-2.0",
@@ -4106,15 +4097,6 @@
    "licence": "MIT OR Apache-2.0",
    "texts": [
     6
-   ],
-   "within": "pass-cli"
-  },
-  {
-   "name": "rtoolbox",
-   "version": "0.0.6",
-   "licence": "Apache-2.0",
-   "texts": [
-    145
    ],
    "within": "pass-cli"
   },

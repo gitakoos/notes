@@ -42,21 +42,31 @@ describe("lastNotes", () => {
 
 describe("stageOf", () => {
   it("waits for Proton until the account is known, then for the vaults", () => {
-    expect(stageOf({ phase: "loading", signingIn: null, account: null })).toBe("proton");
-    expect(stageOf({ phase: "loading", signingIn: null, account })).toBe("vaults");
+    expect(stageOf({ phase: "loading", signingIn: null, extraPassword: null, account: null })).toBe("proton");
+    expect(stageOf({ phase: "loading", signingIn: null, extraPassword: null, account })).toBe("vaults");
   });
 
   it("asks for a sign-in again when the session of a known account is over", () => {
-    expect(stageOf({ phase: "login", signingIn: null, account })).toBe("sign-in");
+    expect(stageOf({ phase: "login", signingIn: null, extraPassword: null, account })).toBe("sign-in");
   });
 
   it("waits for the browser, and for the vaults once it is done", () => {
-    expect(stageOf({ phase: "login", signingIn: "browser", account: null })).toBe("browser");
-    expect(stageOf({ phase: "login", signingIn: "done", account: null })).toBe("vaults");
+    expect(stageOf({ phase: "login", signingIn: "browser", extraPassword: null, account: null })).toBe("browser");
+    expect(stageOf({ phase: "login", signingIn: "done", extraPassword: null, account: null })).toBe("vaults");
+  });
+
+  it("asks for the extra password, again after a wrong one, and waits while it is checked", () => {
+    expect(stageOf({ phase: "login", signingIn: "browser", extraPassword: "wanted", account: null })).toBe("extra-password");
+    expect(stageOf({ phase: "login", signingIn: "browser", extraPassword: "wrong", account: null })).toBe("extra-password");
+    expect(stageOf({ phase: "login", signingIn: "browser", extraPassword: "given", account: null })).toBe("proton");
+  });
+
+  it("goes on to the vaults after the extra password", () => {
+    expect(stageOf({ phase: "login", signingIn: "done", extraPassword: "given", account: null })).toBe("vaults");
   });
 
   it("shows what went wrong", () => {
-    expect(stageOf({ phase: "error", signingIn: null, account: null })).toBe("error");
+    expect(stageOf({ phase: "error", signingIn: null, extraPassword: null, account: null })).toBe("error");
   });
 });
 

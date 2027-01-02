@@ -31,6 +31,7 @@ describe("message", () => {
 
   it("has words for a CLI that still signs in or is not in the plan", () => {
     expect(message(signInFailure("CLI access is not included in your current plan"))).toBe(TEXT.notInPlan);
+    expect(message(signInFailure("Too many incorrect extra password attempts\nMake sure the password you entered is the right one.\nError: Error in extra password flow"))).toBe(TEXT.extraPasswordFailed);
     expect(message("signing in")).toBe(TEXT.signingInNow);
     expect(message("the folder could not be checked")).toBe(TEXT.folderNotChecked);
   });
