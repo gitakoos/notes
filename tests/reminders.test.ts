@@ -64,13 +64,20 @@ describe("remindersOf", () => {
 describe("nextReminders", () => {
   const now = new Date(2027, 0, 5, 12, 0);
 
-  it("has the next one first, and none that is over for more than a day", () => {
-    const notes = [note("a", "late @2027-01-09 08:00"), note("b", "old @2027-01-04 11:59"), note("c", "soon @2027-01-05 12:30\nput off @2027-01-05 11:50")];
+  it("has the next one first, and none that is over for more than a month", () => {
+    const notes = [note("a", "late @2027-01-09 08:00"), note("b", "old @2026-12-06 11:59"), note("c", "soon @2027-01-05 12:30\nput off @2027-01-05 11:50")];
     expect(nextReminders(notes, now).map(({ words }) => words)).toEqual(["put off", "soon", "late"]);
   });
 
   it("keeps the nearest 200", () => {
     const notes = Array.from({ length: 201 }, (_, at) => note(String(at), `n @${clockTime(new Date(2027, 1, 1 + at))}`));
     expect(nextReminders(notes, now)).toHaveLength(200);
+  });
+
+  it("leaves room for the ones to come after many that are over", () => {
+    const old = Array.from({ length: 300 }, (_, at) => note(`o${at}`, `old @${clockTime(new Date(2027, 0, 5, 11, 0 - at))}`));
+    const next = nextReminders([...old, note("n", "next @2027-01-06 08:00")], now);
+    expect(next).toHaveLength(51);
+    expect(next.at(-1)!.words).toBe("next");
   });
 });

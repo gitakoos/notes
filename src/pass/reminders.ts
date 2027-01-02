@@ -58,14 +58,18 @@ export function remindersOf(note: Note): Reminder[] {
 
 /** The system keeps no more than this many; the later ones come when it has room. */
 const MAX_KEPT = 200;
-const DAY_MS = 86_400_000;
+/** A notification stays on the screen as long as its reminder is among them. */
+const MAX_OVER = 50;
+const OVER_MS = 30 * 86_400_000;
 
-/** The reminders the system has to know, the next one first. The ones of the last day are among them, since one of those can have been put off. */
+/** The reminders the system has to know, the next one first. Those of the last month are among them, since one can still be on the screen or have been put off. */
 export function nextReminders(notes: readonly Note[], now: Date): Reminder[] {
-  const from = clockTime(new Date(now.getTime() - DAY_MS));
-  return notes
+  const from = clockTime(new Date(now.getTime() - OVER_MS));
+  const all = notes
     .flatMap(remindersOf)
     .filter(({ at }) => at >= from)
-    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-    .slice(0, MAX_KEPT);
+    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+  const over = all.filter(({ at }) => at <= clockTime(now)).length;
+  const first = Math.max(0, over - MAX_OVER);
+  return all.slice(first, first + MAX_KEPT);
 }
