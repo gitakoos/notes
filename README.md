@@ -29,24 +29,23 @@ To update, install the new version over the old one.
 - Home page with your recent notes and vaults, and several notes open in tabs on desktop.
 - Sections under a note, each with its own title.
 - `[[Links]]` between notes, backlinks and a graph. Web links open in your browser.
+- Reminders: type `/reminder` and a time such as "tomorrow 9", or select a date in your text, and your device notifies you.
 - Version history. Restore a whole version or a single deleted field.
 - Hidden fields, two-factor codes and attachments. Add several files at once, and open images, PDF, audio and video in the app.
 - Share by secure link or email invitation, and show a Wi-Fi network as a QR code.
 - Optional: API credentials, databases, servers, SSH keys and Wi-Fi networks from Proton Pass beside your notes.
 - Offline mode. Changes are encrypted on your device and sync when you are back online.
 - Import from Obsidian or any Markdown folder (beta), and export to Markdown (desktop).
-- Reminders: type `/reminder` and a time such as "tomorrow 9", or select a date in your text, and your device notifies you.
-- Daily note, and home screen widgets on Android for search, a note or a vault.
+- Daily note, with the date as its title.
+- Home screen widgets on Android: a note with to-dos you can tick, a vault, or search and the daily note.
+- On Windows, Notes can close to the system tray.
 - App lock with Windows Hello, your phone's screen lock, or a password on Linux.
 - Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server. If you allow it, it can search, create, edit and move notes in the vaults you choose.
 - English, German, Spanish, French, Hungarian, Dutch and Polish.
 
 <p align="center">
-  <img src="docs/images/phones.png" width="720" alt="The home page, a note, and a note with a hidden value and a one-time code on a phone">
-</p>
-
-<p align="center">
-  <img src="docs/images/widgets.png" width="300" alt="Widgets with a note, the search and a vault on the Android home screen">
+  <img src="docs/images/phones.png" width="550" alt="The home page, a note, and a note with a hidden value and a one-time code on a phone">
+  <img src="docs/images/widgets.png" width="222" alt="Widgets with a note, the search and a vault on the Android home screen">
 </p>
 
 ## Your data

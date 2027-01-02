@@ -18,7 +18,7 @@
   --footer: 7rem;
   --side: 13rem;
   --phone-shot: 16rem;
-  --phone-pair: 40rem;
+  --phone-alone: 22rem;
   --part-words: 22rem;
   --part-gap: 5rem;
   --frame: 30rem;
@@ -472,9 +472,9 @@ td {
   min-width: 0;
 }
 
-/* (without a wide one they would fill the whole page) */
-.group-shots:not(:has(.is-wide-shot)) {
-  max-width: var(--phone-pair);
+/* (one alone would fill the whole page) */
+.group-shots .is-phone-shot:only-child {
+  max-width: var(--phone-alone);
 }
 
 .group-shots img {

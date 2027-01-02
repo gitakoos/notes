@@ -30,15 +30,15 @@ const parts: Part[] = [
   },
   {
     title: "On your phone too",
-    text: "Recent notes, all your vaults, and widgets for search, a note or a vault.",
+    text: "The same notes and vaults, with widgets for a note, a vault and search on your home screen.",
     has: [
-      ["today", "Daily note from the home screen"],
+      ["task", "To-dos you can tick on the home screen"],
       ["lock", "Screen lock"],
       ["refresh", "Works offline"],
     ],
     pictures: [
       { name: "phone-vaults", ...PHONE, alt: "The home page on Android" },
-      { name: "phone-fields", ...PHONE, alt: "A note on Android" },
+      { name: "widget", width: 720, height: 1153, alt: "Widgets on the Android home screen" },
     ],
   },
   {
