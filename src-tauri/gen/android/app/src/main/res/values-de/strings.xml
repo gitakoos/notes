@@ -4,6 +4,9 @@
     <string name="sign_in_back">Wenn du dort fertig bist, tippe hier, um zurückzukehren.</string>
     <string name="saving">Speichern</string>
     <string name="saving_notes">Deine Notizen werden gespeichert</string>
+    <string name="saved_notes">Deine Notizen sind gespeichert</string>
+    <string name="unsaved_notes">Einige Änderungen sind noch nicht bei Proton gespeichert</string>
+    <string name="unsaved_back">Öffne Notes, um es erneut zu versuchen</string>
     <string name="reminders">Erinnerungen</string>
     <string name="widget_name">Suche und heutige Notiz</string>
     <string name="widget_about">Notizen durchsuchen und die heutige Notiz schreiben</string>

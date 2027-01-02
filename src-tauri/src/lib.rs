@@ -691,13 +691,13 @@ async fn take_reminder() -> Result<Option<String>, String> {
     Ok(reminders::take_clicked())
 }
 
-/// Keeps a phone from stopping the app in the background while something is being saved.
+/// Keeps a phone from stopping the app in the background while something is being saved. At its end a notification tells whether all of it `is_saved`, if that is given.
 #[tauri::command]
-async fn stay_awake(is_saving: bool) -> Result<(), String> {
+async fn stay_awake(is_saving: bool, is_saved: Option<bool>) -> Result<(), String> {
     #[cfg(target_os = "android")]
-    blocking(move || phone::stay_awake(is_saving)).await?;
+    blocking(move || phone::stay_awake(is_saving, is_saved)).await?;
     #[cfg(not(target_os = "android"))]
-    let _ = is_saving;
+    let _ = (is_saving, is_saved);
     Ok(())
 }
 

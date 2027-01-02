@@ -57,6 +57,8 @@ class PageArgs {
 @InvokeArg
 class AwakeArgs {
   var isSaving: Boolean = false
+  /** At the end of the saving, when the app is not on the screen: whether all of it is in Proton. */
+  var isSaved: Boolean? = null
 }
 
 @InvokeArg
@@ -182,7 +184,9 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   @Command
   fun stayAwake(invoke: Invoke) {
     try {
-      if (invoke.parseArgs(AwakeArgs::class.java).isSaving) AwakeService.start(activity, Work.SAVING) else AwakeService.stop(activity, Work.SAVING)
+      val args = invoke.parseArgs(AwakeArgs::class.java)
+      if (args.isSaving) AwakeService.start(activity, Work.SAVING) else AwakeService.stop(activity, Work.SAVING)
+      args.isSaved?.let { AwakeService.tellOutcome(activity, it) }
       invoke.resolve()
     } catch (_: IllegalStateException) {
       invoke.reject("already in the background")
@@ -210,6 +214,8 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   /** What a widget asked for, with its number, until the page takes it. */
   @Volatile private var errand: Pair<Errand, Int>? = null
   private lateinit var page: WebView
+
+  override fun onResume() = AwakeService.forgetOutcome(activity)
 
   override fun load(webView: WebView) {
     page = webView

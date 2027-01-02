@@ -4,6 +4,9 @@
     <string name="sign_in_back">Gdy tam skończysz, dotknij tutaj, aby wrócić.</string>
     <string name="saving">Zapisywanie</string>
     <string name="saving_notes">Zapisywanie notatek</string>
+    <string name="saved_notes">Notatki są zapisane</string>
+    <string name="unsaved_notes">Niektóre zmiany nie są jeszcze zapisane w Proton</string>
+    <string name="unsaved_back">Otwórz Notes, aby spróbować ponownie</string>
     <string name="reminders">Przypomnienia</string>
     <string name="widget_name">Szukanie i dzisiejsza notatka</string>
     <string name="widget_about">Szukaj w notatkach i pisz dzisiejszą notatkę</string>

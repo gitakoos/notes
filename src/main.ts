@@ -6,7 +6,7 @@ import { listAgain, loadFiles } from "./attached";
 import { readKeyState, setKey } from "./assistant/ask";
 import { backgroundDone, wouldBeCutOff } from "./background";
 import { forgetKept, keepNow } from "./keeping";
-import { closeOpened, copySecret, createLink, deleteLink, giveExtraPassword, giveUpSignIn, invite, keepPasted, logHost, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
+import { closeOpened, copySecret, createLink, deleteLink, giveExtraPassword, giveUpSignIn, invite, keepPasted, logHost, mayNotify, noteHistory, pickFiles, readOpened, readShared, removePerson, saveFile, saveOpened, sendText, showKeyboard, signIn, signOut, takeOpened, type PickedFile } from "./pass/api";
 import { Errands } from "./errands";
 import { createHands } from "./hands";
 import { ICONS } from "./icons";
@@ -700,6 +700,16 @@ const errands = new Errands({
   ask: (question, choices) => app.choose(question, choices),
   writeDaily: (shareId, folderId) => void openDailyIn(shareId, folderId),
 });
+
+if (isPhone) {
+  // (for the reminders, and for what is saved after the app was left; Android asks twice at most)
+  let wasAsked = false;
+  store.subscribe(({ phase }) => {
+    if (phase !== "ready" || wasAsked) return;
+    wasAsked = true;
+    whenUnlocked(() => void mayNotify().catch(() => undefined));
+  });
+}
 
 watchLock({ before: () => app.commit(), cover: (on) => app.cover(on), ask: () => app.askUnlock() });
 

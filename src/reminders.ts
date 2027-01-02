@@ -4,7 +4,6 @@ import { whenLockChanges, whenUnlocked } from "./lock";
 import { mayNotify, onReminder, setReminders, takeReminder, type SystemReminder } from "./pass/api";
 import { fromClockTime, nextReminders, type Reminder } from "./pass/reminders";
 import { readWhen } from "./pass/when";
-import { isPhone } from "./phone";
 import { settings } from "./settings";
 import { allNotes } from "./state";
 import { TEXT } from "./text";
@@ -28,7 +27,6 @@ let told = "";
 let isOver = false;
 /** One list after the other, so that the last one stays. */
 let sending: Promise<void> = Promise.resolve();
-let wasAsked = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 const send = (...list: Parameters<typeof setReminders>): Promise<void> => {
@@ -51,10 +49,6 @@ export async function tellReminders(): Promise<void> {
   told = words;
   // (a system that refuses is asked again at the next change)
   await send(reminders, labels).catch(() => void (told = ""));
-  // (one written on the computer: the phone was not asked for the right to show it yet)
-  if (!isPhone || wasAsked || !reminders.length) return;
-  wasAsked = true;
-  whenUnlocked(() => void mayNotify().catch(() => undefined));
 }
 
 /** Asks the system for the right to show notifications, and tells when there is none. */

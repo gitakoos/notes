@@ -449,9 +449,9 @@ export const setLook = (background: string, isDark: boolean): Promise<void> => i
 /** Puts the app in the background, as Android's back does at the first page of an app. */
 export const hideApp = async (): Promise<void> => (inApp() ? invoke("hide_app") : undefined);
 
-/** Keeps a phone from stopping the app in the background while something is being saved. When Android does not allow it, that goes at the next start. */
-export const stayAwake = async (isSaving: boolean): Promise<void> => {
-  if (inApp()) await invoke("stay_awake", { isSaving }).catch(() => undefined);
+/** Keeps a phone from stopping the app in the background while something is being saved. When Android does not allow it, that goes at the next start. With `isSaved` a notification tells how it ended. */
+export const stayAwake = async (isSaving: boolean, isSaved?: boolean): Promise<void> => {
+  if (inApp()) await invoke("stay_awake", { isSaving, isSaved }).catch(() => undefined);
 };
 
 /** The pages the app can open in the browser. */

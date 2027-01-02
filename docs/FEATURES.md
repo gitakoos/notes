@@ -75,6 +75,7 @@
 - A widget for the home screen with the search and today's note. The search opens with the keyboard up. Today's note is the one in the vault and folder chosen for that widget; it asks at the first tap, and from Android 12 the widget's settings (a long press) change it. On an older Android, remove the widget and add it again. Every widget has its own place.
 - "Search in this note" takes the place of the path: it marks every match, counts them and steps between them.
 - A long press on a row opens its menu from the bottom. Android's back closes what is open, then goes one step up; the arrow and the name at the top list where to go.
+- When the app is left with changes on their way, a notification shows that they are being saved, and then that they are saved, or that some are not yet.
 - While a note is written, undo and the marks stand above the keyboard. Without a selection a mark goes on the word at the cursor, a list or a quote on its line. Copy and paste are in Android's own menu.
 - "Select" in the menu of a note chooses several, to move or trash them together.
 - No dragging; "Move" does it.

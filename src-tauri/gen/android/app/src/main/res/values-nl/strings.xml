@@ -4,6 +4,9 @@
     <string name="sign_in_back">Tik hier om terug te gaan als je daar klaar bent.</string>
     <string name="saving">Opslaan</string>
     <string name="saving_notes">Je notities worden opgeslagen</string>
+    <string name="saved_notes">Je notities zijn opgeslagen</string>
+    <string name="unsaved_notes">Sommige wijzigingen zijn nog niet in Proton opgeslagen</string>
+    <string name="unsaved_back">Open Notes om het opnieuw te proberen</string>
     <string name="reminders">Herinneringen</string>
     <string name="widget_name">Zoeken en notitie van vandaag</string>
     <string name="widget_about">Notities doorzoeken en de notitie van vandaag schrijven</string>

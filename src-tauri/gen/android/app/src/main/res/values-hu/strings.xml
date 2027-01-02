@@ -4,6 +4,9 @@
     <string name="sign_in_back">Ha ott kész vagy, koppints ide a visszatéréshez.</string>
     <string name="saving">Mentés</string>
     <string name="saving_notes">A jegyzetek mentése</string>
+    <string name="saved_notes">A jegyzetek mentve</string>
+    <string name="unsaved_notes">Néhány módosítás még nincs a Protonban</string>
+    <string name="unsaved_back">Nyisd meg a Notest az újrapróbáláshoz</string>
     <string name="reminders">Emlékeztetők</string>
     <string name="widget_name">Keresés és mai jegyzet</string>
     <string name="widget_about">Keresés a jegyzetekben és a mai jegyzet</string>

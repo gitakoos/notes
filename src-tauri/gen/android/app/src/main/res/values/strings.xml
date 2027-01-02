@@ -6,6 +6,9 @@
     <string name="sign_in_back">When you are done there, tap here to go back.</string>
     <string name="saving">Saving</string>
     <string name="saving_notes">Saving your notes</string>
+    <string name="saved_notes">Your notes are saved</string>
+    <string name="unsaved_notes">Some changes are not saved to Proton yet</string>
+    <string name="unsaved_back">Open Notes to try again</string>
     <string name="reminders">Reminders</string>
     <string name="widget_name">Search and today\'s note</string>
     <string name="widget_about">Search your notes and write today\'s note</string>

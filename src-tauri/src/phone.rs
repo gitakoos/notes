@@ -118,8 +118,8 @@ pub fn share_text(text: &str) -> Result<(), String> {
 }
 
 /// Keeps the app and its network awake in the background while something is being saved.
-pub fn stay_awake(is_saving: bool) -> Result<(), String> {
-    ask("stayAwake", json!({ "isSaving": is_saving }))
+pub fn stay_awake(is_saving: bool, is_saved: Option<bool>) -> Result<(), String> {
+    ask("stayAwake", json!({ "isSaving": is_saving, "isSaved": is_saved }))
 }
 
 pub fn sign_in_over() -> Result<(), String> {
