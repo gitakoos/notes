@@ -16,6 +16,8 @@ export interface TextWorld {
   /** Follows a link out of the app. */
   openAddress(address: string): void;
   copyAddress(address: string): void;
+  /** Changes the reminder that stands at a place of the text, or takes it out. */
+  openReminder(view: EditorView, from: number, at: string, chip: HTMLElement): void;
 }
 
 export const textWorld = Facet.define<TextWorld, TextWorld | null>({ combine: ([first]) => first ?? null });

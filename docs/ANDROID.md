@@ -6,7 +6,7 @@ The same page and Rust host as on Windows, with the changed `pass-cli` of the ap
 
 - Android starts programs only from the folder of an app's native libraries. The CLI is in the APK as `libpasscli.so` and is unpacked at installation (`useLegacyPackaging`).
 - `src-tauri/src/phone.rs` tells it where to write (`PROTON_PASS_SESSION_DIR`, the app's private files) and the key it encrypts its session with (`PROTON_PASS_ENCRYPTION_KEY`).
-- It prints the sign-in page, and `PhonePlugin.kt` opens it as a normal tab of the default browser, only on `https://account.proton.me`. The page does not send the user back: the CLI asks Proton every ten seconds whether the sign-in is done. Android cuts the network of an app in the background, so a foreground service (`AwakeService.kt`) runs until the sign-in ends. Its notification shows only up to Android 12, because the app does not ask for the right to notify.
+- It prints the sign-in page, and `PhonePlugin.kt` opens it as a normal tab of the default browser, only on `https://account.proton.me`. The page does not send the user back: the CLI asks Proton every ten seconds whether the sign-in is done. Android cuts the network of an app in the background, so a foreground service (`AwakeService.kt`) runs until the sign-in ends. From Android 13 its notification shows only when the app may notify, which it asks for with the first reminder.
 - No other call runs during the sign-in: one that finds nobody signed in deletes the session the sign-in is working on.
 - It cannot lock its session file on Android, so the host runs one call at a time. A large attachment on its way holds up the saving of notes until it is done.
 
@@ -19,6 +19,7 @@ The same page and Rust host as on Windows, with the changed `pass-cli` of the ap
 - A file that was picked or opened from another app lies in the app's cache until it is done, at the latest until the next start.
 - For each widget the ids of its vault and folder and their names, sealed with the same key of the Android Keystore (`Sealing.kt`). The launcher gets the names, because they stand on the home screen.
 - The ids of the account and of the vaults used last, encrypted the same way. Only the settings of the page, such as the theme and the language, are not encrypted.
+- The next reminders, sealed with the same key of the Android Keystore (`Reminders.kt`). Android gets only the time of the next one.
 - A copied hidden value is marked as sensitive, so Android does not show it, and is taken off after a minute. When Android has closed the app by then, an alarm does it, usually within two minutes.
 
 ## What is different
@@ -30,6 +31,7 @@ The same page and Rust host as on Windows, with the changed `pass-cli` of the ap
 - Android's web view cannot show a PDF, so the page draws it with [pdf.js](https://mozilla.github.io/pdf.js/) and asks for the password of a protected one. A tap enlarges it.
 - Notes is in the "open with" list of other apps for PDF, pictures, text, sound and video. The file is copied to the cache, up to 100 MB, and the copy is deleted when it is closed and no longer being saved or attached. This works without a sign-in too.
 - The widget (`NoteWidget.kt`) only opens the app and says what for; it reads no notes. `WidgetSetupActivity.kt` answers the launcher when the widget's settings are opened, and the app then asks for the place.
+- Reminders: an alarm wakes `ReminderAlarm` at the time of the next one, also when the app is closed, and it shows the notification. After a restart of the phone, an update of the app, or a change of the clock or the time zone it is set again. `USE_EXACT_ALARM` lets it come at the minute; Android gives that without a question, as it does `RECEIVE_BOOT_COMPLETED`. On a locked phone the words are hidden when Android is set to hide private ones.
 - Notes are saved when the app goes to the background, and the same foreground service keeps the app awake until they are in Proton. When the app is swiped away before that, the encrypted copy has the text and it is sent at the next start. A changed field and an attached or deleted file go on at the next start too. A rename, a move or a deletion of a note or folder that is under way when Android ends the app is not tried again.
 
 ## Build

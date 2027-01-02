@@ -151,6 +151,21 @@ pub fn forget_kept() -> Result<(), String> {
     ask("forgetKept", ())
 }
 
+/// Android keeps these reminders, sealed, and shows a notification for each, also when the app is closed.
+pub fn set_reminders(reminders: &[crate::reminders::Reminder], labels: &crate::reminders::Labels) -> Result<(), String> {
+    ask("setReminders", json!({ "reminders": serde_json::to_string(reminders).map_err(|e| e.to_string())?, "soon": labels.soon() }))
+}
+
+/// Whether the app may show notifications; asks the user when Android wants that.
+pub fn may_notify() -> Result<bool, String> {
+    Ok(ask_value("mayNotify", ())?.unwrap_or(false))
+}
+
+/// The note of a notification that was tapped, if there is one that was not taken yet.
+pub fn take_reminder() -> Result<Option<String>, String> {
+    ask_value("takeReminder", ())
+}
+
 pub fn show_keyboard() -> Result<(), String> {
     ask("showKeyboard", ())
 }

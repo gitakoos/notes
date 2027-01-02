@@ -65,6 +65,12 @@ export function formatMoment(value: string, now = new Date()): string {
   return date ? `${inYearOf(date, now)} ${formatTime(date.getTime())}` : "";
 }
 
+/** A moment written out with the name of its day, such as "Tuesday, 5 Jan 14:30". */
+export function formatLongMoment(date: Date, now = new Date()): string {
+  const day = new Intl.DateTimeFormat(LOCALE, { weekday: "long", month: "short", day: "numeric", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) }).format(date);
+  return `${day} ${formatTime(date.getTime())}`;
+}
+
 /** When something was done: the time alone today, the date with it before. */
 export const formatWhen = (ms: number, now = new Date()): string => (new Date(ms).toDateString() === now.toDateString() ? formatTime(ms) : formatMoment(new Date(ms).toISOString(), now));
 

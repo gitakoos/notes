@@ -93,6 +93,7 @@
           <li><strong>Last used account and vaults, and open tabs</strong>, encrypted.</li>
           <li><strong>Log</strong> of the last 1,000 events, such as "note saved, 742 ms" or "offline", encrypted. It contains no names, note text, email addresses or IDs. It leaves your device only if you copy or save it yourself, under Settings, Log.</li>
           <li><strong>Settings</strong>, such as theme, language and sorting. These are not encrypted. They contain nothing about your notes or account, only the address of your own model if you entered one.</li>
+          <li><strong>Reminders</strong>: your system shows the notifications. By default they contain only the time. If you turn on note text for reminders in the settings, they also show the line and the title of the note, and Windows then stores that text unencrypted until you dismiss the notification. On Linux and Android the reminders are encrypted.</li>
           <li><strong>Widgets</strong>: the name and ID of the chosen vault and folder, encrypted. The names are also visible on your home screen.</li>
           <li><strong>App lock on Linux</strong>: a value derived from the password, encrypted. The password itself is not stored. On Windows and Android the system checks your PIN, face or fingerprint and only tells Notes the result.</li>
           <li><strong>Proton session</strong>, encrypted, with its key in the Windows credential store, your Linux keyring or your phone's key store.</li>
@@ -119,7 +120,7 @@
             </tr>
           </tbody>
         </table>
-        <p>All files Notes stores are in this one folder. Only keys are outside it, in the Windows credential store, your Linux keyring or your phone's key store. Settings, Storage shows what is in the folder and how big it is.</p>
+        <p>All files Notes stores are in this one folder. Only keys are outside it, in the Windows credential store, your Linux keyring or your phone's key store, and on Windows the scheduled notifications of your reminders, which Windows keeps. Settings, Storage shows what is in the folder and how big it is.</p>
         <p>When you sign out, unsaved changes are saved to Proton first. If that fails, you stay signed in. Only changes to a vault that no longer exists, or unsaved changes while the app is locked, can be deleted without saving, after you confirm. Then everything above except the settings is deleted from the device.</p>
         <p>On Windows the uninstaller signs you out and deletes all files of Notes if you tick its box. Without it the files stay. On Linux they stay unless you uninstall with <code>--delete-data</code>. Android deletes them with the app. Uninstalling does not save changes first.</p>
         <p>Earlier versions of a note are loaded from Proton when you open them and are not stored. Exported files are not encrypted. Hidden fields and two-factor keys are not exported.</p>
@@ -131,8 +132,10 @@
         <ul>
           <li><strong>Internet</strong>, for the connections listed above.</li>
           <li><strong>Foreground service</strong>, to keep the connection open while you sign in or while your last changes are being saved.</li>
+          <li><strong>Alarms and start after a reboot</strong>, to show your reminders on time, also after the phone was restarted.</li>
+          <li><strong>Notifications</strong>, only for reminders and while saving. Android 13 and newer asks you first, when you have a reminder.</li>
         </ul>
-        <p>Android grants these automatically. Notes does not ask for access to your files, camera, contacts or location. It can only read files you choose. Android backup and device transfer are turned off, so you sign in again on a new phone. On Android 13 and newer, the app's content is hidden in the list of recent apps. On older versions it is hidden only while app lock is on.</p>
+        <p>Android grants the others automatically. Notes does not ask for access to your files, camera, contacts or location. It can only read files you choose. Android backup and device transfer are turned off, so you sign in again on a new phone. On Android 13 and newer, the app's content is hidden in the list of recent apps. On older versions it is hidden only while app lock is on.</p>
       </section>
 
       <section aria-labelledby="contact">
@@ -149,7 +152,7 @@
         <p>Questions: <a href="mailto:contact@notesforproton.eu">contact@notesforproton.eu</a></p>
       </section>
 
-      <p class="updated">Last updated: 1 January 2027</p>
+      <p class="updated">Last updated: 2 January 2027</p>
     </main>
     <footer id="site-footer" class="site-footer"></footer>
     <script type="module" src="/src/privacy.ts"></script>

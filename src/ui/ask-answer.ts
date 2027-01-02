@@ -54,6 +54,7 @@ export class AskAnswer implements Audience, TalkView {
       // (a page could be told in its address what the model read, so an answer opens none)
       openAddress: events.copy,
       copyAddress: events.copy,
+      openReminder: () => undefined,
     };
   }
 

@@ -93,10 +93,16 @@ export const drawn = (): Promise<void> => {
   return Promise.race([seen, new Promise<void>((resolve) => setTimeout(resolve, within))]);
 };
 
+let onLock = (): void => undefined;
+
+/** Runs when the lock was turned on or off. */
+export const whenLockChanges = (run: () => void): void => void (onLock = run);
+
 /** Turns the lock on or off. */
 export function setLock(on: boolean): void {
   changeSettings({ lock: on });
   void lockHost.hidePreview(on);
+  onLock();
 }
 
 /** Signing out takes everything with it, the lock and its password too. */

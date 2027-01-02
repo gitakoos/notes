@@ -1,5 +1,5 @@
 import { message, notify, store } from "../app-store";
-import { formatMoment, formatNumber, formatSize } from "../format";
+import { formatLongMoment, formatMoment, formatNumber, formatSize } from "../format";
 import { ICONS } from "../icons";
 import { askLabel, isReady, shortName, writeHereLabel } from "../assistant/ask";
 import { HERE } from "../assistant/question";
@@ -15,6 +15,7 @@ import { columnRight, dropColumn, dropRow, rowBelow } from "../pass/table";
 import { fieldsOf, isMeant, shownFields, shownFiles, type ShownField } from "../pass/waiting";
 import { isPhone } from "../phone";
 import { openPictures, pictureOf, whenPictured } from "../pictures";
+import { askToNotify, whenFrom } from "../reminders";
 import { canWrite, type Files } from "../state";
 import { settings } from "../settings";
 import { TEXT } from "../text";
@@ -32,6 +33,7 @@ import { takeFiles } from "./file-drop";
 import type { Searched } from "./find-bar";
 import { textCommands } from "./commands";
 import { formatItems, type Tool } from "./formats";
+import { openReminderMenu, replaceReminder } from "./reminder-menu";
 import { noteIcon } from "./kinds";
 import type { ContextMenu, FormatBar, MenuItem } from "./popover";
 import type { TextWorld } from "./text-world";
@@ -39,6 +41,8 @@ import type { Command } from "./typing-menu";
 
 /** What is typed is taken over (not yet saved) this long after the last key. */
 const TYPING_PAUSE_MS = 400;
+/** Between the cursor or a reminder and the menu under it. */
+const CHIP_GAP_PX = 4;
 
 /** What can be done with the link that was clicked, if it is one. */
 function linkItems(target: Element, world: TextWorld): MenuItem[] {
@@ -118,13 +122,21 @@ export class NoteView implements Searched {
         else actions.copy(address);
       },
       copyAddress: (address) => actions.copy(address),
+      openReminder: (view, from, at, chip) => {
+        if (!this.isWritable) return;
+        const { left, bottom } = chip.getBoundingClientRect();
+        openReminderMenu(menu, left, bottom + CHIP_GAP_PX, (next) => {
+          replaceReminder(view, from, at, next);
+          if (next) askToNotify();
+        }, at);
+      },
     });
     this.editor = this.active = new Editor(note.text, {
       ...this.eventsOf(() => this.editor),
       call: (at) => this.openPill(at, CALL),
       room: () => this.room(),
       tooLong: () => this.tellRoom(),
-      commands: () => [...textCommands(this.editor, this.tableItems(this.editor), this.addItems()), ...this.callItems()],
+      commands: () => [...textCommands(this.editor, this.tableItems(this.editor), this.addItems(), () => this.askReminder(this.editor)), ...this.callItems()],
       callable: () => this.callItems(),
     }, world);
     this.listenTitle();
@@ -146,9 +158,9 @@ export class NoteView implements Searched {
       changed: () => this.takeOverSoon(),
       edit: () => this.actions.setEditing(true),
       done: () => this.actions.setEditing(false),
-      selected: (x, y) => {
+      selected: (x, y, bottom) => {
         this.active = of();
-        this.showBar(x, y);
+        this.showBar(x, y, bottom);
       },
       unselected: () => this.bar.hide(),
       pasted: (pictures) => void this.actions.addPictures(this.note.id, pictures).then((names) => this.showInText(names, of())),
@@ -173,7 +185,7 @@ export class NoteView implements Searched {
       call: null,
       room: () => MAX_ITEM_BYTES - this.weight() + bytesOf(text.value),
       tooLong: () => notify("error", `${TEXT.doesNotFit} ${TEXT.itemFull}`),
-      commands: () => textCommands(text.editor, this.tableItems(text.editor), []),
+      commands: () => textCommands(text.editor, this.tableItems(text.editor), [], () => this.askReminder(text.editor)),
       callable: () => [],
     };
     const text: FieldText = new FieldText(shown, events, this.world, {
@@ -617,17 +629,34 @@ export class NoteView implements Searched {
 
   private readonly format = (format: Tool): void => {
     if (isPhone && format === "table" && this.active.isInTable) return this.menu.show(0, 0, this.tableItems());
+    if (format === "reminder") return this.askReminder(this.active);
     this.active.format(format);
     this.takeOver();
   };
 
-  private showBar(x: number, y: number): void {
+  /** Asks when to remind, where the cursor is. */
+  private askReminder(editor: Editor): void {
+    this.actions.setEditing(true);
+    const { left = 0, bottom = 0 } = editor.view.coordsAtPos(editor.cursor) ?? {};
+    openReminderMenu(this.menu, left, bottom + CHIP_GAP_PX, (at) => (at ? this.remind(editor, at) : editor.view.focus()));
+  }
+
+  private remind(editor: Editor, at: Date): void {
+    editor.remind(at);
+    this.takeOver();
+    askToNotify();
+  }
+
+  private showBar(x: number, y: number, bottom: number): void {
     const { active } = this;
-    this.bar.show(x, y, this.node.getBoundingClientRect().left, {
+    const { raw = "", text = "" } = active.picked ?? {};
+    const moment = this.isWritable && !raw.includes("@") ? whenFrom(text) : null;
+    this.bar.show(x, y, bottom, this.node.getBoundingClientRect().left, {
       apply: this.format,
       copy: () => this.actions.copy(active.selected),
       undo: active.canUndo ? () => active.undo() : null,
       ask: active !== this.editor || settings().assistant.service === "off" ? null : { label: shortName(), run: this.askAbout },
+      remind: moment && { label: `${TEXT.reminder}: ${formatLongMoment(moment)}`, run: () => this.remind(active, moment) },
     });
   }
 

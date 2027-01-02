@@ -3,11 +3,12 @@ import { typedAddress } from "./address";
 /**
  * The markdown a note can carry, kept as plain characters in its text: ==highlight==, **bold**, *italic*, ~~strike~~,
  * <u>underline</u>, `code`, ``` fenced code ```, "> quote", "- list", "- [ ] task", "# heading", | tables |, [[links]] to
- * notes, ![[pictures]], [words](address), an address by itself or in <>, a line of "---", and indentation.
+ * notes, ![[pictures]], [words](address), an address by itself or in <>, @2027-01-05 14:30 for a reminder,
+ * a line of "---", and indentation.
  */
 
 export type InlineKind = "bold" | "italic" | "strike" | "underline" | "mark";
-export type MarkKind = InlineKind | "code" | "link" | "image" | "web";
+export type MarkKind = InlineKind | "code" | "link" | "image" | "web" | "reminder";
 export type Format = InlineKind | "code" | "codeblock" | "quote" | "list" | "task" | "heading";
 
 /** One mark in the text, with its signs from `from` to `to` and without them from `innerFrom` to `innerTo`. */
@@ -17,7 +18,7 @@ export interface Mark {
   to: number;
   innerFrom: number;
   innerTo: number;
-  /** What a link goes to: a note's title, a file's name or an address. */
+  /** What a link goes to: a note's title, a file's name or an address. Of a reminder its time, as "2027-01-05 14:30". */
   target?: string;
 }
 
@@ -93,13 +94,27 @@ function addressAt(src: string, at: number, to: number): Mark | null {
   return { kind: "web", from: at, to: innerTo + innerFrom - at, innerFrom, innerTo, target: /^www\./i.test(address) ? `https://${address}` : address };
 }
 
+const REMINDER = /@(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)(?![\d:])/y;
+
+/** The reminder that starts at a place of the text, if there is one and its day exists. */
+function reminderAt(src: string, at: number): Mark | null {
+  REMINDER.lastIndex = at;
+  const found = isWordSign(src[at - 1]) ? null : REMINDER.exec(src);
+  if (!found) return null;
+  const [year, month, day, hour, minute] = found.slice(1).map(Number) as [number, number, number, number, number];
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day || hour > 23 || minute > 59) return null;
+  const to = at + found[0].length;
+  return { kind: "reminder", from: at, to, innerFrom: at + 1, innerTo: to, target: found[0].slice(1) };
+}
+
 const isWordSign = (sign: string | undefined): boolean => sign !== undefined && /[\p{L}\p{N}_/]/u.test(sign);
 
 /** The marks of src[from, to), an outer one before the ones in it. A mark that is not closed is plain text. */
 export function parseMarks(src: string, from: number, to: number, out: Mark[] = []): Mark[] {
   let i = from;
   while (i < to) {
-    const link = LINK_START.test(src[i]!) ? linkAt(src, i, to) : null;
+    const link = src[i] === "@" ? reminderAt(src, i) : LINK_START.test(src[i]!) ? linkAt(src, i, to) : null;
     if (link && link.to <= to) {
       out.push(link);
       if (link.kind === "web" && link.innerFrom > link.from) out.push(...parseMarks(src, link.innerFrom, link.innerTo).filter(({ kind }) => kind !== "web"));

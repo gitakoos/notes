@@ -4,6 +4,7 @@
     <string name="sign_in_back">Wenn du dort fertig bist, tippe hier, um zurückzukehren.</string>
     <string name="saving">Speichern</string>
     <string name="saving_notes">Deine Notizen werden gespeichert</string>
+    <string name="reminders">Erinnerungen</string>
     <string name="widget_name">Suche und heutige Notiz</string>
     <string name="widget_about">Notizen durchsuchen und die heutige Notiz schreiben</string>
     <string name="widget_search">Suchen</string>

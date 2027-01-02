@@ -42,7 +42,8 @@ export const groups: Group[] = [
     pictures: pair("writing", "writing", "A formatted note"),
     features: [
       both("Formatting", "Headings, bold, italic, underline, strikethrough, lists, quotes, code and highlighting"),
-      both("Quick menu", "Type / to add a heading, list, table, date, field or file"),
+      both("Quick menu", "Type / to add a heading, list, table, date, reminder, field or file"),
+      both("Reminders", "Type a time such as \"tomorrow 9\", or select a date in the text, to get a notification. On Linux, Notes has to be running"),
       both("Checklists", "Tick items off without switching to edit mode"),
       both("Tables", "Add and delete rows and columns from the menu. On desktop, Tab and Enter move between cells"),
       both("Images", "Paste an image or show an attached one in the text"),

@@ -5,6 +5,7 @@ import { fitsNote, MAX_ITEM_BYTES } from "../pass/lengths";
 import { formatAtCursor, nextLineSign, parseLines, plainText, snapToMarks, toggleFormat, type Edit } from "../pass/markdown";
 import type { Range } from "../pass/search";
 import { nextInLink, pasteLink, toggleWebLink } from "../pass/web-link";
+import { reminderMark } from "../pass/reminders";
 import { cellAt, EMPTY_TABLE, rowBelow, type TableEdit } from "../pass/table";
 import { fitIn } from "../assistant/answer";
 import { isPhone } from "../phone";
@@ -64,8 +65,8 @@ export interface EditorEvents extends MenuSource {
   edit(): void;
   /** Escape while writing. */
   done(): void;
-  /** Text was selected with the mouse, wherever the button was let go. On a phone: the text is being written. */
-  selected(x: number, y: number): void;
+  /** Text was selected with the mouse, wherever the button was let go, from `y` down to `bottom`. On a phone: the text is being written. */
+  selected(x: number, y: number, bottom: number): void;
   /** The text is not written any more; only told on a phone. */
   unselected(): void;
   /** The assistant was called at this place of the text; null where it cannot be. */
@@ -261,6 +262,20 @@ export class Editor {
     this.view.dispatch(this.view.state.replaceSelection(text), { scrollIntoView: true, userEvent: "input.paste" });
   }
 
+  /** Puts a reminder in the place of the selection, as a word of its own. */
+  remind(at: Date): void {
+    const { state } = this.view;
+    const { main } = state.selection;
+    const words = state.sliceDoc(main.from, main.to);
+    const from = main.from + (words.length - words.trimStart().length);
+    const to = from + words.trim().length;
+    const isBeside = /[\p{L}\p{N}_/]$/u.test(state.sliceDoc(Math.max(0, from - 1), from));
+    const isOpen = /^(?:$|[\p{L}\p{N}_:]|\n)/u.test(state.sliceDoc(to, to + 1));
+    const insert = `${isBeside ? " " : ""}${reminderMark(at)}${isOpen ? " " : ""}`;
+    this.view.focus();
+    this.view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true, userEvent: "input.paste" });
+  }
+
   /** Draws again what the text shows from outside of it. */
   drawAgain(): void {
     drawAgain(this.view);
@@ -310,6 +325,7 @@ export class Editor {
       return this.view.focus();
     }
     if (format === "link") return this.link(from, to);
+    if (format === "reminder") return;
     if (format === "web") {
       this.view.focus();
       return this.apply(toggleWebLink(this.text, from, to), "input.format");
@@ -387,7 +403,7 @@ export class Editor {
 
   /** On a phone the tools stay while the text is written, with a selection or without one. */
   private followWriting(): void {
-    if (this.isEditing && this.view.hasFocus) this.events.selected(0, 0);
+    if (this.isEditing && this.view.hasFocus) this.events.selected(0, 0, 0);
     else this.events.unselected();
   }
 
@@ -396,6 +412,6 @@ export class Editor {
     if (main.empty || !this.view.state.sliceDoc(main.from, main.to).trim()) return;
     const end = this.view.coordsAtPos(main.to, -1);
     const start = this.view.coordsAtPos(main.from, 1) ?? end;
-    if (start) this.events.selected(start.top === end?.top ? (start.left + end.right) / 2 : start.left, start.top);
+    if (start) this.events.selected(start.top === end?.top ? (start.left + end.right) / 2 : start.left, start.top, (end ?? start).bottom);
   }
 }

@@ -26,6 +26,7 @@ import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./sa
 import { followBack, followKeys, followLook, followPress, isPhone } from "./phone";
 import { dropPicture, holdPicture, watchPictures } from "./pictures";
 import { isResting } from "./refusals";
+import { forgetReminders, watchReminders } from "./reminders";
 import { applyLook, changeSettings, settings } from "./settings";
 import { canShare, canWrite, countUnsaved, findNote, folderBeside, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault, type AppState } from "./state";
 import { besideTab, tabAfter, tabNotes, withNote } from "./tabs";
@@ -339,7 +340,7 @@ const actions: ConstructorParameters<typeof App>[1] = {
     if (isUnsaved && !store.current.locked) throw new Error(TEXT.signOutUnsaved);
     if ((isUnsaved || homeless) && !mayLose) throw new LossError(isUnsaved ? TEXT.signOutStuck : TEXT.signOutLost);
     await signOut();
-    const left = await Promise.allSettled([forgetKept(), setKey(""), forgetLock(), forgetLast(), logHost.clear()]);
+    const left = await Promise.allSettled([forgetReminders(), forgetKept(), setKey(""), forgetLock(), forgetLast(), logHost.clear()]);
     const failed = left.find((result) => result.status === "rejected");
     if (failed) throw failed.reason;
     location.reload();
@@ -738,6 +739,10 @@ if (inApp() && !isPhone) {
   });
 }
 
+watchReminders((noteId) => {
+  app.clear();
+  actions.openNote(noteId);
+});
 watchPictures(() => store.current.noteId);
 watchForLog();
 store.subscribe((state) => app.render(state));

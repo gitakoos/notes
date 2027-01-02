@@ -35,6 +35,7 @@ To update, install the new version over the old one.
 - Optional: API credentials, databases, servers, SSH keys and Wi-Fi networks from Proton Pass beside your notes.
 - Offline mode. Changes are encrypted on your device and sync when you are back online.
 - Import from Obsidian or any Markdown folder (beta), and export to Markdown (desktop).
+- Reminders: type `/reminder` and a time such as "tomorrow 9", or select a date in your text, and your device notifies you.
 - Daily note, with a home screen widget on Android.
 - App lock with Windows Hello, your phone's screen lock, or a password on Linux.
 - Optional assistant: [Lumo](https://proton.me/lumo/api) with your own API key, or your own model on your own server. If you allow it, it can search, create, edit and move notes in the vaults you choose.

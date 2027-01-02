@@ -337,6 +337,41 @@ export const setWidgetPlace = async (widget: number, shareId: string, folderId: 
 /** Shows the keyboard of the phone for the field that has the cursor: without a tap Android does not. */
 export const showKeyboard = async (): Promise<void> => (inApp() ? invoke("show_keyboard") : undefined);
 
+/** A reminder as the system keeps it: what its notification says, and when it comes. */
+export interface SystemReminder {
+  id: string;
+  noteId: string;
+  /** On the clock of the device, which can move to another zone, and as it is now. */
+  at: string;
+  ms: number;
+  title: string;
+  text: string;
+}
+
+/** What can be done with a notification, in the language of the app. */
+export interface ReminderLabels {
+  open: string;
+  later: string;
+  soon: string;
+  hour: string;
+}
+
+/** Gives the system the reminders that come next, in the place of the ones it has. */
+export const setReminders = async (reminders: readonly SystemReminder[], labels: ReminderLabels): Promise<void> => (inApp() ? invoke("reminders_set", { reminders, labels }) : undefined);
+
+/** Whether the system shows notifications of the app; a phone asks the user first. */
+export const mayNotify = async (): Promise<boolean> => !inApp() || invoke<boolean>("reminders_allowed");
+
+/** The note of a notification that was clicked, once. */
+export const takeReminder = async (): Promise<string | null> => (inApp() ? invoke<string | null>("take_reminder") : null);
+
+/** Tells when a notification was clicked while the app runs. */
+export function onReminder(clicked: () => void): void {
+  if (inApp()) void listen("reminder-opened", clicked);
+  // (on a phone it comes from `PhonePlugin.kt`)
+  window.addEventListener("reminder-opened", clicked);
+}
+
 /** The bytes of a chosen file, to show it. */
 export const readOpened = async (fileId: number): Promise<Uint8Array<ArrayBuffer>> => (inApp() ? readBytes("read_opened_file", { fileId }) : demo.readPicked(fileId));
 

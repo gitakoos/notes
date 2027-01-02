@@ -19,6 +19,10 @@ It puts `pass-cli` beside the app. These files are not in the repository, so put
 
 For a release set `RUSTFLAGS` with `--remap-path-prefix` for `CARGO_HOME` and `RUSTUP_HOME`, so that no local path gets into the exe.
 
+## Reminders
+
+Windows itself shows the notifications, so they come while Notes is closed too. A click starts Notes, or reaches the one that runs, through a COM class (`reminders.rs`). Notes writes what Windows needs for that into `HKCU\Software\Classes` when there is a reminder, and the uninstaller deletes it. Windows drops the first scheduled notification of a sender it does not know, so a silent one goes to it before and is taken away at once. It also drops one when the computer is off at its time and for 5 minutes after it.
+
 ## Your own `pass-cli`
 
 Notes does not use one that is installed on the computer, because that one does not know the `note` commands. The two are apart: the session of Notes is in `notes-data\session` beside the program, its key in the Windows credential store under `eu.akoos.notes`. Signing out in Notes leaves your `pass-cli` signed in.

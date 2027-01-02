@@ -1,8 +1,11 @@
 import { RangeSet, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { formatLongMoment, formatMoment } from "../format";
+import { ICONS } from "../icons";
 import { parseLines, parseMarks, type Cell, type Line, type Mark } from "../pass/markdown";
+import { fromClockTime } from "../pass/reminders";
 import { TEXT } from "../text";
-import { el } from "./dom";
+import { el, icon } from "./dom";
 import { drawAgain, isDrawAgain, textWorld, type Picture, type TextWorld } from "./text-world";
 
 class ListSign extends WidgetType {
@@ -83,6 +86,36 @@ class PictureBox extends WidgetType {
   }
 }
 
+/** A reminder, with its time as people write it. */
+class ReminderChip extends WidgetType {
+  private readonly isOver: boolean;
+
+  constructor(
+    private readonly at: string,
+    isDone: boolean,
+  ) {
+    super();
+    this.isOver = isDone || fromClockTime(at) <= new Date();
+  }
+
+  override eq(other: ReminderChip): boolean {
+    return other.at === this.at && other.isOver === this.isOver;
+  }
+
+  override toDOM(view: EditorView): HTMLElement {
+    const date = fromClockTime(this.at);
+    const chip = el("span", `md-reminder${this.isOver ? " is-over" : ""}`, [icon(ICONS.bell), formatMoment(date.toISOString())]);
+    chip.title = formatLongMoment(date);
+    chip.addEventListener("mousedown", (event) => event.preventDefault());
+    chip.addEventListener("click", () => view.state.facet(textWorld)?.openReminder(view, view.posAtDOM(chip), this.at, chip));
+    return chip;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
 /** A cell with nothing in it, not even a space. */
 class EmptyCell extends WidgetType {
   constructor(private readonly width: string) {
@@ -133,6 +166,8 @@ function follow(event: MouseEvent, view: EditorView): boolean {
  */
 class LiveText {
   decorations: DecorationSet = RangeSet.empty;
+  /** The reminders: the cursor goes over one as over a letter. */
+  chips: DecorationSet = RangeSet.empty;
   private lines: Line[];
   private isWriting = false;
   private pressed = false;
@@ -177,6 +212,7 @@ class LiveText {
       for (let index = first; index <= last; index++) this.drawLine(src, index, this.cursor, world, out);
     }
     this.decorations = Decoration.set(out.filter(({ from, to, value }) => from < to || value.spec.widget || value.spec.isLine), true);
+    this.chips = Decoration.set(out.filter(({ value }) => value.spec.widget instanceof ReminderChip), true);
   }
 
   private drawLine(src: string, index: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
@@ -220,11 +256,15 @@ class LiveText {
       const sign = line.kind === "bullet" ? "•" : src.slice(line.from, line.contentFrom).trim();
       out.push((showSign ? dim : Decoration.replace({ widget: new ListSign(sign) })).range(line.from, line.contentFrom));
     }
-    this.drawMarks(src, line.contentFrom, line.to, cursor, world, out);
+    this.drawMarks(src, line.contentFrom, line.to, cursor, world, out, line.isDone);
   }
 
-  private drawMarks(src: string, from: number, to: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[]): void {
+  private drawMarks(src: string, from: number, to: number, cursor: number, world: TextWorld | null, out: Range<Decoration>[], isDone = false): void {
     for (const mark of parseMarks(src, from, to)) {
+      if (mark.kind === "reminder") {
+        out.push(Decoration.replace({ widget: new ReminderChip(mark.target!, isDone) }).range(mark.from, mark.to));
+        continue;
+      }
       const isWeb = mark.kind === "web";
       const isWritten = (isWeb && this.isWriting) || (cursor >= mark.from && cursor <= mark.to);
       const picture = mark.kind === "image" ? (world?.picture(mark.target!) ?? null) : null;
@@ -288,7 +328,8 @@ export const liveText = ViewPlugin.fromClass(LiveText, {
     },
     click: follow,
   },
-  provide: (plugin) =>
+  provide: (plugin) => [
+    EditorView.atomicRanges.of((view) => view.plugin(plugin)?.chips ?? RangeSet.empty),
     ViewPlugin.define((view) => {
       const release = (): void => view.plugin(plugin)?.release(view);
       window.addEventListener("pointerup", release);
@@ -300,4 +341,5 @@ export const liveText = ViewPlugin.fromClass(LiveText, {
         },
       };
     }),
+  ],
 });

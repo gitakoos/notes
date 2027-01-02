@@ -16,6 +16,7 @@ mod linux;
 mod phone;
 #[cfg(windows)]
 mod move_window;
+mod reminders;
 #[cfg(windows)]
 mod single;
 mod storage;
@@ -654,6 +655,42 @@ async fn hide_app() -> Result<(), String> {
     Ok(())
 }
 
+/// Gives the system the reminders that come next, in the place of the ones it has.
+#[tauri::command]
+async fn reminders_set(app: AppHandle, reminders: Vec<reminders::Reminder>, labels: reminders::Labels) -> Result<(), String> {
+    blocking(move || {
+        let (started, count) = (Instant::now(), reminders.len());
+        let result = reminders::set(&app, reminders, labels);
+        log::note("reminders", "set", &[("count", count.into())]);
+        if result.is_err() {
+            log::ended("reminders", "set", started, &result);
+        }
+        result
+    })
+    .await
+}
+
+/// Whether the system shows notifications of the app. A phone asks the user for it first.
+#[tauri::command]
+async fn reminders_allowed(app: AppHandle) -> Result<bool, String> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = app;
+        blocking(phone::may_notify).await
+    }
+    #[cfg(not(target_os = "android"))]
+    blocking(move || reminders::allowed(&app)).await
+}
+
+/// The note of a notification that was clicked, if there is one that was not taken yet.
+#[tauri::command]
+async fn take_reminder() -> Result<Option<String>, String> {
+    #[cfg(target_os = "android")]
+    return blocking(phone::take_reminder).await;
+    #[cfg(not(target_os = "android"))]
+    Ok(reminders::take_clicked())
+}
+
 /// Keeps a phone from stopping the app in the background while something is being saved.
 #[tauri::command]
 async fn stay_awake(is_saving: bool) -> Result<(), String> {
@@ -1178,6 +1215,10 @@ pub fn run() {
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .on_download(|_, _| false)
                 .build()?;
+            #[cfg(windows)]
+            if reminders::listen(app.handle()).is_err() {
+                log::note("reminders", "not_listening", &[]);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1236,6 +1277,9 @@ pub fn run() {
             set_look,
             hide_app,
             stay_awake,
+            reminders_set,
+            reminders_allowed,
+            take_reminder,
             open_page,
             open_link,
             newest_version,

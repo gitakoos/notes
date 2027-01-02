@@ -1,5 +1,6 @@
 package eu.akoos.notes
 
+import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
@@ -18,11 +19,14 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.result.ActivityResult
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
@@ -31,6 +35,7 @@ import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 import kotlin.concurrent.thread
+import org.json.JSONArray
 
 private const val KEY_BYTES = 32
 /** Where `phone.rs` lets the CLI keep its session. */
@@ -40,6 +45,9 @@ private const val MAX_STEM_CHARS = 100
 private val ENDING = Regex("[A-Za-z][A-Za-z0-9]{0,9}")
 private const val MAX_OPENED_BYTES = 100_000_000L
 private const val SIGN_IN_HOST = "account.proton.me"
+private const val NOTIFICATIONS = "notifications"
+/** What the page of `reminders.ts` hears when a notification was tapped. */
+private const val TELL_PAGE = "window.dispatchEvent(new Event('reminder-opened'))"
 
 @InvokeArg
 class PageArgs {
@@ -100,8 +108,15 @@ class LookArgs {
   var isDark: Boolean = false
 }
 
+@InvokeArg
+class RemindersArgs {
+  /** A JSON list. */
+  lateinit var reminders: String
+  lateinit var soon: String
+}
+
 /** What the Rust host (`phone.rs`) asks of Android. The page cannot call it. */
-@TauriPlugin
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = NOTIFICATIONS)])
 class PhonePlugin(private val activity: Activity) : Plugin(activity) {
   private val clipboard get() = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
   private val pickedFolder get() = File(activity.cacheDir, "picked")
@@ -201,11 +216,19 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     noteAsked(activity.intent)
   }
 
-  override fun onNewIntent(intent: Intent) = noteAsked(intent)
+  /** The note of a notification that was tapped, until the page takes it. */
+  @Volatile private var remindedOf: String? = null
+
+  override fun onNewIntent(intent: Intent) {
+    noteAsked(intent)
+    // (the shade of the notifications covers the page without hiding it, so nothing else tells it)
+    if (remindedOf != null) page.evaluateJavascript(TELL_PAGE, null)
+  }
 
   private fun noteAsked(intent: Intent?) {
     if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
     if (intent.action == Intent.ACTION_VIEW) intent.data?.takeIf { it.scheme == "content" }?.let { opened = it }
+    if (intent.action == Reminders.OPEN_REMINDER) remindedOf = intent.getStringExtra(Reminders.NOTE)
     val widget = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
     Errand.of(intent)?.takeIf { NoteWidget.isOurs(activity, widget) }?.let { errand = it to widget }
   }
@@ -224,6 +247,33 @@ class PhonePlugin(private val activity: Activity) : Plugin(activity) {
     }
     invoke.resolve(JSObject().apply { put("value", answer) })
   }
+
+  @Command
+  fun takeReminder(invoke: Invoke) {
+    val noteId = remindedOf
+    if (noteId != null) activity.intent = Intent(Intent.ACTION_MAIN)
+    remindedOf = null
+    invoke.resolve(value(noteId))
+  }
+
+  @Command
+  fun setReminders(invoke: Invoke) {
+    val args = invoke.parseArgs(RemindersArgs::class.java)
+    answer(invoke) {
+      val list = JSONArray(args.reminders)
+      Reminders.replace(activity, List(list.length()) { Reminder.of(list.getJSONObject(it)) }, args.soon)
+      null
+    }
+  }
+
+  @Command
+  fun mayNotify(invoke: Invoke) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || NotificationManagerCompat.from(activity).areNotificationsEnabled()) return notifyingAnswered(invoke)
+    requestPermissionForAlias(NOTIFICATIONS, invoke, "notifyingAnswered")
+  }
+
+  @PermissionCallback
+  fun notifyingAnswered(invoke: Invoke) = invoke.resolve(JSObject().apply { put("value", NotificationManagerCompat.from(activity).areNotificationsEnabled()) })
 
   @Command
   fun setWidgetPlace(invoke: Invoke) {
