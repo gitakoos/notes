@@ -8,7 +8,7 @@ import { IS_WINDOWS } from "./phone";
 import { catchUp } from "./reading";
 import { saves } from "./saving";
 import { settings } from "./settings";
-import { countUnsaved } from "./state";
+import { countUnsaved, notSentNotes } from "./state";
 import { TEXT } from "./text";
 import { isTransferring } from "./ui/transfer-window";
 import { waitingQueue } from "./waiting";
@@ -27,14 +27,19 @@ let over: TrayWindow | null = null;
 /** Counts the times the window came back, so that an older wait ends. */
 let times = 0;
 
+/** Notes that Proton refused for good: staying awake would not save them. */
+const countGivenUp = (): number => notSentNotes(store.current).filter(({ id, local }) => local === "failed" && !saves.isBusy(id) && !waitingQueue.isBusy(id)).length;
+
 /** Lets the app finish its work out of sight, and then sleep. Without a connection it stays awake, so that what waits is sent when there is one. */
 async function sleepWhenDone(): Promise<void> {
   const mine = times;
+  // (only once: a refused save goes again later and later, which another push would undo)
+  await Promise.allSettled([saves.flushAll(), waitingQueue.flushAll()]);
   for (;;) {
-    await Promise.allSettled([saves.flushAll(), waitingQueue.flushAll(), backgroundDone()]);
+    await backgroundDone();
     await keepNow();
     if (mine !== times) return;
-    if (!countUnsaved(store.current) && !isTransferring() && !isAnswering()) return trayHost.sleep();
+    if (countUnsaved(store.current) === countGivenUp() && !isTransferring() && !isAnswering()) return trayHost.sleep();
     await new Promise((resolve) => setTimeout(resolve, LOOK_EVERY_MS));
     if (mine !== times) return;
   }
