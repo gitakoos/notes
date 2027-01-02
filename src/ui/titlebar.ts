@@ -1,5 +1,6 @@
 import { WINDOW_ICONS } from "../icons";
 import { TEXT } from "../text";
+import { closeWindow } from "../tray";
 import { inApp, windowControls } from "../window";
 import { el, icon, iconButton, type Child } from "./dom";
 import { movesWindow } from "./window-drag";
@@ -17,7 +18,7 @@ export function titlebar(...more: Child[]): HTMLElement {
     el("div", "win-btns", [
       iconButton(TEXT.minimize, WINDOW_ICONS.minimize, () => windowControls.minimize(), "win-btn"),
       maximize,
-      iconButton(TEXT.close, WINDOW_ICONS.close, () => windowControls.close(), "win-btn win-close"),
+      iconButton(TEXT.close, WINDOW_ICONS.close, closeWindow, "win-btn win-close"),
     ]),
   );
   return bar;

@@ -23,6 +23,10 @@ For a release set `RUSTFLAGS` with `--remap-path-prefix` for `CARGO_HOME` and `R
 
 Windows itself shows the notifications, so they come while Notes is closed too. A click starts Notes, or reaches the one that runs, through a COM class (`reminders.rs`). Notes writes what Windows needs for that into `HKCU\Software\Classes` when there is a reminder, and the uninstaller deletes it. Windows drops the first scheduled notification of a sender it does not know, so a silent one goes to it before and is taken away at once. It also drops one when the computer is off at its time and for 5 minutes after it.
 
+## In the tray
+
+With "Close to the system tray" on, the close button hides the window (`tray.rs`). When everything is saved, WebView2 is suspended: its page stands still and uses no processor time, and Windows can take much of its memory back. No `pass-cli` runs meanwhile. A click on the icon, a clicked reminder or starting Notes again brings the window back, covered by the app lock when that is due. An update closes it as it closes the open window.
+
 ## Your own `pass-cli`
 
 Notes does not use one that is installed on the computer, because that one does not know the `note` commands. The two are apart: the session of Notes is in `notes-data\session` beside the program, its key in the Windows credential store under `eu.akoos.notes`. Signing out in Notes leaves your `pass-cli` signed in.

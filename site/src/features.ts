@@ -50,6 +50,7 @@ export const groups: Group[] = [
       both("Daily note", "Creates or opens a note with today's date as its title"),
       both("Reading mode", "Prevents accidental edits. On desktop, switch with Ctrl+E or a double click"),
       desktop("Tabs", "Keep several notes open and switch between them"),
+      desktop("System tray", "On Windows, the close button can keep Notes beside the clock, where it finishes saving and then sleeps"),
       desktop("Text width", "Narrow, medium or full, chosen in the settings"),
       both("Look and language", "Light or dark. In English, German, Spanish, French, Hungarian, Dutch and Polish"),
       both("Character count", "Appears when you get close to Proton's limit of 25,000 characters"),

@@ -1,14 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const host = vi.hoisted(() => ({ kind: vi.fn(), verify: vi.fn(), checkPassword: vi.fn(), setPassword: vi.fn(), hidePreview: vi.fn() }));
 vi.mock("../src/pass/api", () => ({ lockHost: host, localStore: {}, OfflineError: class extends Error {}, SignedOutError: class extends Error {} }));
 vi.mock("../src/phone", () => ({ isPhone: false }));
 
 const { store } = await import("../src/app-store");
-const { askOwner, drawn, Idle, unlock, whenUnlocked } = await import("../src/lock");
+const { askOwner, comeBack, drawn, Idle, leaveApp, unlock, watchLock, whenUnlocked } = await import("../src/lock");
 const { changeSettings, settings } = await import("../src/settings");
 
 const MINUTE = 60_000;
+
+const unlockAsOwner = async (): Promise<void> => {
+  host.verify.mockResolvedValueOnce("verified");
+  await unlock();
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -139,6 +144,51 @@ describe("a question that is refused while the app is open", () => {
   it("locks nothing when the lock comes only with minimizing", async () => {
     changeSettings({ lockAfter: 0 });
     expect(await askedAfter(60)).toBe(false);
+  });
+});
+
+describe("the tray", () => {
+  const curtain = { before: vi.fn(), cover: vi.fn(), ask: vi.fn() };
+  const startOpen = (lockAfter: 0 | 5): void => {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", { addEventListener: () => undefined });
+    vi.stubGlobal("window", {});
+    watchLock(curtain);
+    changeSettings({ lockAfter });
+    store.set({ locked: false });
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("locks at once when the lock comes with minimizing", () => {
+    startOpen(0);
+    leaveApp();
+    expect(store.current.locked).toBe(true);
+    comeBack();
+    expect(curtain.ask).toHaveBeenCalledOnce();
+  });
+
+  it("covers the note, and locks it before it is seen again when the time is over", async () => {
+    startOpen(5);
+    await unlockAsOwner();
+    leaveApp();
+    expect(curtain.cover).toHaveBeenLastCalledWith(true);
+    vi.setSystemTime(Date.now() + 6 * MINUTE);
+    comeBack();
+    expect(store.current.locked).toBe(true);
+    expect(curtain.ask).toHaveBeenCalledOnce();
+  });
+
+  it("opens without a question before its time", async () => {
+    startOpen(5);
+    await unlockAsOwner();
+    leaveApp();
+    comeBack();
+    expect(store.current.locked).toBe(false);
+    expect(curtain.cover).toHaveBeenLastCalledWith(false);
+    expect(curtain.ask).not.toHaveBeenCalled();
   });
 });
 

@@ -6,6 +6,8 @@ const PHONE = "(max-width: 40rem)";
 
 /** Whether the window is laid out for a phone: one column, a bar at the bottom, menus as sheets. */
 export const isPhone = /Android/.test(navigator.userAgent) || matchMedia(PHONE).matches;
+/** The app on Windows, where the system has what the others do not. */
+export const IS_WINDOWS = /Windows/.test(navigator.userAgent) && !isPhone;
 
 /** Gives the system's bars the colours of the page, now and when the system's theme changes. */
 export function followLook(): void {

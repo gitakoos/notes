@@ -23,7 +23,7 @@ import { shownFiles } from "./pass/waiting";
 import { addFolder, addVault, changeVault, dropFolder, dropVault, moveFolder, nameFolder, realId, retryPlace } from "./places";
 import { catchUp, connect, connectSignedIn, isReading, readAll, readIfOld, readVault, start, watchConnection } from "./reading";
 import { putInFolder, rehome, saveAll, saveNotes, saves, trashNotes } from "./saving";
-import { followBack, followKeys, followLook, followPress, isPhone } from "./phone";
+import { followBack, followKeys, followLook, followPress, IS_WINDOWS, isPhone } from "./phone";
 import { dropPicture, holdPicture, watchPictures } from "./pictures";
 import { isResting } from "./refusals";
 import { forgetReminders, watchReminders } from "./reminders";
@@ -31,6 +31,7 @@ import { applyLook, changeSettings, settings } from "./settings";
 import { canShare, canWrite, countUnsaved, findNote, folderBeside, homelessNotes, isRead, lastNotes, openContent, openNote, openPath, openVault, type AppState } from "./state";
 import { besideTab, tabAfter, tabNotes, withNote } from "./tabs";
 import { TEXT } from "./text";
+import { watchTray } from "./tray";
 import { App } from "./ui/app";
 import { showCutNames } from "./ui/whole-names";
 import { openGraph } from "./ui/graph";
@@ -711,6 +712,7 @@ if (isPhone) {
   });
 }
 
+if (IS_WINDOWS) watchTray({ before: () => app.finishTitle(), newNote: () => actions.newNote(null) });
 watchLock({ before: () => app.commit(), cover: (on) => app.cover(on), ask: () => app.askUnlock() });
 
 document.addEventListener("visibilitychange", () => {

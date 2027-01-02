@@ -365,6 +365,15 @@ export const mayNotify = async (): Promise<boolean> => !inApp() || invoke<boolea
 /** The note of a notification that was clicked, once. */
 export const takeReminder = async (): Promise<string | null> => (inApp() ? invoke<string | null>("take_reminder") : null);
 
+/** Only on Windows: hides the window in the tray, and lets its page sleep there. */
+export const trayHost = {
+  hide: (labels: { open: string; newNote: string; quit: string }): Promise<void> => invoke("tray_hide", { labels }),
+  sleep: (): Promise<void> => invoke("tray_sleep"),
+};
+
+/** Tells when the window comes back from the tray, and whether a new note was asked for there. */
+export const onTrayOpened = (opened: (wantsNote: boolean) => void): void => void (inApp() && listen<boolean>("tray-opened", ({ payload }) => opened(payload)));
+
 /** Tells when a notification was clicked while the app runs. */
 export function onReminder(clicked: () => void): void {
   if (inApp()) void listen("reminder-opened", clicked);

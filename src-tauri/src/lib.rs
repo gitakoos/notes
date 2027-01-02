@@ -21,6 +21,8 @@ mod reminders;
 mod single;
 mod storage;
 mod store;
+#[cfg(windows)]
+mod tray;
 mod updates;
 #[cfg(windows)]
 mod webview;
@@ -691,6 +693,20 @@ async fn take_reminder() -> Result<Option<String>, String> {
     Ok(reminders::take_clicked())
 }
 
+/// Hides the window; an icon beside the clock brings it back.
+#[cfg(windows)]
+#[tauri::command]
+async fn tray_hide(app: AppHandle, labels: tray::Labels) -> Result<(), String> {
+    blocking(move || tray::hide(&app, &labels)).await
+}
+
+/// The page is done with its work in the tray, and sleeps until the window is back.
+#[cfg(windows)]
+#[tauri::command]
+async fn tray_sleep(app: AppHandle) -> Result<(), String> {
+    blocking(move || tray::sleep(&app)).await
+}
+
 /// Keeps a phone from stopping the app in the background while something is being saved. At its end a notification tells whether all of it `is_saved`, if that is given.
 #[tauri::command]
 async fn stay_awake(is_saving: bool, is_saved: Option<bool>) -> Result<(), String> {
@@ -1192,6 +1208,16 @@ pub fn run() {
             if let WindowEvent::DragDrop(event) = event {
                 pass_on_files(window, event);
             }
+            #[cfg(windows)]
+            if tray::is_resting() {
+                match event {
+                    // (the page sleeps and could not answer)
+                    WindowEvent::CloseRequested { .. } => window.app_handle().exit(0),
+                    // (Notes was started again, which shows the window of this one)
+                    WindowEvent::Focused(true) => tray::wake(window.app_handle(), false),
+                    _ => {}
+                }
+            }
         })
         .setup(|app| {
             #[cfg(not(target_os = "android"))]
@@ -1277,6 +1303,10 @@ pub fn run() {
             set_look,
             hide_app,
             stay_awake,
+            #[cfg(windows)]
+            tray_hide,
+            #[cfg(windows)]
+            tray_sleep,
             reminders_set,
             reminders_allowed,
             take_reminder,

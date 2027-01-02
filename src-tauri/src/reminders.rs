@@ -69,6 +69,8 @@ fn clicked(app: &AppHandle, note_id: &str) {
     if crate::cli::valid_id(note_id) {
         *CLICKED.lock().unwrap_or_else(PoisonError::into_inner) = Some(note_id.to_string());
     }
+    #[cfg(windows)]
+    crate::tray::wake(app, false);
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize().and_then(|()| window.set_focus());
     }

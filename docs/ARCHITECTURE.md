@@ -16,6 +16,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 - `src/reading.ts` connects, reads the vaults, tries again while offline. `src/places.ts` makes vaults and folders, and renames, moves and deletes folders. `src/saving.ts` saves, moves and trashes notes, `src/waiting.ts` the changes of fields and attached files, `src/background.ts` runs at most four of these at once, `src/save-queue.ts` decides when, `src/refusals.ts` what is not tried again and how long nothing is sent after too many requests, `src/sending.ts` which files go with one call; `src/save-status.ts` what the bottom bar and the line for a missing connection say. `src/keeping.ts` writes and reads the encrypted copy. `src/away.ts` saves everything when the app is left. `src/transfer.ts` imports and exports a vault. `src/attached.ts` reads attached files, from their encrypted copies first; `src/pictures.ts` keeps the pictures of the open note in memory.
 - `src/vaults.ts` which vaults a list shows. `src/settings.ts` theme, language and lists, `src/last.ts` the account and the vaults used last, `src/tabs.ts` the open tabs. `src/field-names.ts` what a field is called, `src/paste.ts` gives the text of the clipboard, `src/format.ts` writes dates and sizes, `src/icons.ts` has the icons. `src/languages/` every word of the window, a file for each language with the names of `en.ts`; `src/text.ts` picks the chosen one.
 - `src/reminders.ts` hands the next reminders to the system whenever the notes change, and opens the note of a notification that was clicked.
+- `src/tray.ts` what the close button does, and when the app in the tray is done and can sleep.
 - `src/licences.json` every program inside the app with its licence, written by `scripts/licences.ts` (`npm run licences`, after a change of the dependencies); `src/licences.ts` searches it.
 - `src/errands.ts` does what the widgets of a phone ask for, `src/pass/widget.ts` whether the place of one is still there.
 - `src/main.ts` the actions the window can ask for (`src/ui/actions.ts`).
@@ -26,7 +27,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 
 ## The Rust host
 
-`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `linux.rs` and `phone.rs` what is different on Linux and Android, `http_rustls.rs` the HTTP client of both, `single.rs` lets only one Notes run at a time, `pages.rs` the web pages it can open, `lock.rs` the question for the owner, `updates.rs` the number of the newest version, `log.rs` the log, `storage.rs` where what is kept, `webview.rs` the engine of the window on Windows, `reminders.rs` the notifications of the reminders, `move_window.rs` moves the window, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
+`src-tauri/src/cli.rs` builds the argument lists and runs the CLI, `store.rs` is the encrypted copy, `files.rs` handles attached files, `clipboard.rs` the clipboard, `assistant.rs` and `http.rs` the assistant, `linux.rs` and `phone.rs` what is different on Linux and Android, `http_rustls.rs` the HTTP client of both, `single.rs` lets only one Notes run at a time, `pages.rs` the web pages it can open, `lock.rs` the question for the owner, `updates.rs` the number of the newest version, `log.rs` the log, `storage.rs` where what is kept, `webview.rs` the engine of the window on Windows, `reminders.rs` the notifications of the reminders, `tray.rs` the icon beside the clock of Windows and the sleep of the window, `move_window.rs` moves the window, `lib.rs` has the commands. Each command builds one fixed argument list; the page can never run an arbitrary command or pass options.
 
 | Command | Runs |
 |---|---|
@@ -75,6 +76,7 @@ page (src/)  --invoke-->  Rust host (src-tauri/src/lib.rs)  --spawn-->  pass-cli
 | `reminders_set` | no CLI, gives the system the next 200 reminders in the place of the ones it has |
 | `reminders_allowed` | no CLI, whether the system shows notifications of the app; a phone asks the user first |
 | `take_reminder` | no CLI, the id of the note whose notification was clicked |
+| `tray_hide`, `tray_sleep` | no CLI, only on Windows: hides the window and shows the icon beside the clock; suspends the engine of the hidden window until it is back |
 | `take_errand`, `set_widget_place` | no CLI, only on a phone: what a widget on the home screen asked for; the vault and folder where it puts today's notes, with the name it shows |
 | `move_window` | no CLI: the window goes with the mouse that holds it |
 | `show_keyboard` | no CLI, only on a phone: the keyboard for a field that got the cursor without a tap |
@@ -149,7 +151,7 @@ The host starts `pass-cli` with `PROTON_PASS_DISABLE_TELEMETRY` and `PROTON_PASS
 
 ## The lock
 
-It is off until it is turned on in the settings. Then the app starts locked, and locks itself after it was not used for 1, 5, 15 or 60 minutes, or as soon as it is minimized. On a phone the time counts from when the app is left, and it locks when it comes back.
+It is off until it is turned on in the settings. Then the app starts locked, and locks itself after it was not used for 1, 5, 15 or 60 minutes, or as soon as it is minimized or put in the tray. On a phone the time counts from when the app is left, and it locks when it comes back.
 
 - On Windows it asks for Windows Hello, on Android for the screen lock of the phone. The app gets a yes or a no, never the PIN or the fingerprint. On Linux it is a password of the app. Only what PBKDF2-HMAC-SHA256 makes of it, with 600 000 rounds and a random salt, is kept, encrypted with the key from the keyring (`lock.bin`).
 - While it is locked a page stands over everything: no key, no dropped file, no message and no widget reaches what is under it. A window or a list that was still on its way opens after the lock. What waits goes on being saved. The content is hidden at once when the window is minimized, before the lock is due. The taskbar shows the icon in place of a picture of the window, and an Android older than 13 keeps no picture in the recent apps either; from 13 on there is never one. Android keeps the last picture of the page while the app is away and shows it first when the app comes back, so with the lock on the page is hidden (`MainActivity.kt`) from when the app is left until it has drawn itself again. The question for the owner waits for that too.

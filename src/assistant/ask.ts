@@ -112,6 +112,10 @@ export interface Asked {
   stop(): void;
 }
 
+let running = 0;
+/** Whether a model is at work on an answer. */
+export const isAnswering = (): boolean => running > 0;
+
 /** Asks the chosen model. `onProgress` gets the answer as it grows; it is empty while the model only thinks. */
 export function ask(messages: readonly ChatMessage[], onProgress: (text: string) => void, tools: readonly Tool[] = []): Asked {
   const { assistant } = settings();
@@ -159,5 +163,6 @@ export function ask(messages: readonly ChatMessage[], onProgress: (text: string)
     if (!answer && !calls.all.length && !isStopped) throw new Error(TEXT.askEmpty);
     return { text: answer, calls: calls.all };
   };
-  return { answer: run(), stop };
+  running++;
+  return { answer: run().finally(() => running--), stop };
 }

@@ -2,7 +2,7 @@ import { message } from "../app-store";
 import { formatSize } from "../format";
 import { ICONS } from "../icons";
 import { decodeText, isProtected, playAgain, shownAs, type Shown } from "../pass/files";
-import { isPhone } from "../phone";
+import { IS_WINDOWS, isPhone } from "../phone";
 import { TEXT } from "../text";
 import { openDialog } from "./dialog";
 import type { Actions } from "./actions";
@@ -14,7 +14,7 @@ const MAX_SHOWN_BYTES = 100_000_000;
 /** A longer text would only slow the window down. */
 const MAX_TEXT_BYTES = 1_000_000;
 /** WebView2 shows a PDF by itself; Android's web view does not, and WebKit's own viewer needs scripts the page does not allow. */
-const HAS_PDF_VIEW = /Windows/.test(navigator.userAgent) && !isPhone;
+const HAS_PDF_VIEW = IS_WINDOWS;
 
 function picture(url: string): HTMLElement {
   const image = el("img", "viewer-image");
